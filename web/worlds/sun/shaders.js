@@ -178,7 +178,7 @@ void main() {
   bool low = d.y < -.0015; if ((!low && (type == 5 || (type < 2 && n > .01)) ? 1 : 0) != uTurn) return; vec3 base = uMode == 0 ? E : uP; float far = 772.; if (low) far = min(${f(SEA)} / d.y + (-base.y) / d.y, 772.) - (type == 6 ? .25 : 0.); if (low && far < 0.) return;
   vec3 X = base + d * far; vec2 q = onCanvas(base == E ? X : E + d * 700.);                       // inside his picture his own strokes do it
   vec2 qs = vec2(d.x / d.z * F + IMG.x * .5, HOR - d.y / d.z * F); if (type != 5 && !open_ && d.z > 0. && qs.x > 0. && qs.x < IMG.x && qs.y > 0. && qs.y < IMG.y) {
-    float edge = clamp((min(min(qs.x, IMG.x - qs.x), qs.y) - 14. - 200. * fract(seed * 5.3)) / 14., 0., 1.), keep = uMode == 0 ? 1. : edge; if (type == 0 || type == 1) keep *= 1. - n; g *= low ? max(1. - keep, max(smoothstep(.08, .30, moved(X) + (fract(seed * 9.1) - .5) * .08), gone(seed))) : 1. - keep; }
+    float edge = clamp((min(min(qs.x, IMG.x - qs.x), qs.y) - 14. - 200. * fract(seed * 5.3)) / 14., 0., 1.), keep = mix(1., edge, over()); if (type == 0 || type == 1) keep *= 1. - n; g *= low ? max(1. - keep, max(smoothstep(.08, .30, moved(X) + (fract(seed * 9.1) - .5) * .08), gone(seed))) : 1. - keep; }
   else if (uMode == 0 && type != 5) g *= smoothstep(.05, 1.3, uP.z / K);
   if (g < .01 || (uMode == 0 && (d.z < .1 || (low && X.z < ZC)))) return;
   vec3 v0 = normalize(d), cr = normalize(cross(v0, ax)); vec2 qv = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; float s = uMode == 0 ? flatten(max(X.z, .1)) : 1.; vec3 C = uMode == 0 ? E + (X - E) * s : X, P = C + (ax * qv.x * L + cr * qv.y * W) * .5 * far * s;
