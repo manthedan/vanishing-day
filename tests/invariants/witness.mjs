@@ -94,6 +94,7 @@ export const WITNESSES = [
   ['idle', 'it goes on', [MAIN, 'order.slice(0, KEEP).find', 'order.find'], null, { x: -1.5, z: -17.2 }],
   ['idle', 'every key is up', [MAIN, 'if (e.metaKey) keys.clear();', ''], null, { keys: 'cmd' }],
   ['idle', 'every key is up', [MAIN, 'keys.delete(e.code)', 'keys.delete(e.key)'], null, { keys: 'plain' }],
+  ['stories', 'the cat sits with nobody', ['worlds/garden/cat.js', "if (c.guided) { c.mode = 'walk'; c.wait = 8;", 'if (c.guided) { c.wait = 8;'], 'garden', { story: 'the cat sits with nobody at its side', seed: 385801 }],
 ];
 
 const { values: o, positionals: asked } = parseArgs({ allowPositionals: true, options: { law: { type: 'string', default: '' }, session: { type: 'string', default: 'museum-bugs' } } }), BENCH = (await readdir(path.join(HERE, 'bench'))).map((f) => f.slice(0, -4));

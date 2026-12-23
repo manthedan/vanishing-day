@@ -48,7 +48,7 @@ export function makeCat(atlas, keep) {
     if (c.want) c.v *= Math.exp(-dt * 7); c.sit += clamp(c.want - c.sit, -dt * 2.2, dt * 1.7); if (c.sit > .5) { const to = Math.atan2(-dx, -dz), off = turn(to - h); if (Math.abs(off) > 1.2) h += clamp(off, -dt * .5, dt * .5); }
     const to = d < 9 ? clamp(turn(Math.atan2(-dx, -dz) - h), -1.15, 1.15) * (c.sit > .4 || Math.sin(c.seen * .6) > .6 ? 1 : 0) : 0; c.look += (to - c.look) * (1 - Math.exp(-dt * 4)); c.at = [x, z, h];
   };
-  const next = (me) => { if (c.guided && Math.hypot(c.at[0] - WAIT[0], c.at[1] - WAIT[1]) > .6) { c.goal = WAIT; return; } if (c.guided) { c.wait = 8; return; } const list = SPOTS.filter((q) => { const m = Math.hypot(q[0] - me.x, q[1] - me.z), l = Math.hypot(q[0] - c.at[0], q[1] - c.at[1]); return m > 2.6 && m < 9 && l > 1.5 && l < 12; }); c.goal = list.length ? list[rnd() * list.length | 0] : SPOTS[rnd() * SPOTS.length | 0]; };
+  const next = (me) => { if (c.guided && Math.hypot(c.at[0] - WAIT[0], c.at[1] - WAIT[1]) > .6) { c.goal = WAIT; return; } if (c.guided) { c.mode = 'walk'; c.wait = 8; return; } const list = SPOTS.filter((q) => { const m = Math.hypot(q[0] - me.x, q[1] - me.z), l = Math.hypot(q[0] - c.at[0], q[1] - c.at[1]); return m > 2.6 && m < 9 && l > 1.5 && l < 12; }); c.goal = list.length ? list[rnd() * list.length | 0] : SPOTS[rnd() * SPOTS.length | 0]; };
   c.home();
   return { data, home: c.home, get at() { return c.at; }, step: (dt, me, open) => { for (let t = Math.min(dt, .1); t > 1e-4; t -= .034) c.advance(Math.min(t, .034), me, open); pose(); }, inner: c };
 }
