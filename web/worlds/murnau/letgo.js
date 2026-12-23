@@ -43,7 +43,7 @@ uniform sampler2D uTab, uExtra3; uniform float uFull; out vec2 vUV, vQ; out vec3
 vec4 P(int id, int k) { return texelFetch(uExtra3, ivec2(id, k), 0); }
 void main() {
   gl_Position = vec4(2, 2, 2, 1); vUV = vQ = vec2(0); vTint = vec3(1); vG = vSeed = 0.;
-  vec3 X = a0.xyz, n = a2.xyz, ax = a1.xyz; if (cut(X) || (uMode == 0 && X.z < ZC + .1)) return;
+  vec3 X = a0.xyz, n = a2.xyz, ax = a1.xyz; bool faces = dot(n, n) < .25; if (faces && (cut(X) || (uMode == 0 && X.z < ZC + .1))) return;
   int id = int(a4.z + .5); vec4 c = P(id, 0), u = P(id, 2); float kind = u.w, layer = floor(a4.w * .5), hid = a4.w - 2. * layer, d = distance(X, uP), l = loose(c.w), L = a1.w, W = a2.w, seed = fract(a0.w * 97.31 + a3.x * .137), sd2 = fract(seed * 57.13 + a0.w * 7.7);
   float keep = clamp(uFull * max(1., a1.w * 1.7) / d, kind == 1. ? .55 : .2, 1.), grow = pow(keep, -.5), g = smoothstep(0., .12, keep * 1.12 - a0.w); if (g < .01) return; L *= grow; W *= grow;
   if (hid < .5) g *= guard(X, L, seed);
@@ -72,11 +72,11 @@ void main() {
   float late = smoothstep(.28, .86, l), swap = step(mix(fract(r5.z * 7.13), sd2, .3), late * 1.02 - .01); int k = int(mix(a3.x, a3.z, swap) + .5); W *= big; if (kind == 1.) W = min(W, .02 + .045 * d); L *= 1. + .25 * swap;
   vec3 v0 = toView(X); if (v0.z < .12) return; if (l > .001 && dot(n, n) > .25) g *= mix(1., smoothstep(.08, .34, abs(dot(n, normalize(X - uP)))), smoothstep(.3, .7, l)); if (g < .01) return; vec4 r = texelFetch(uTab, ivec2(k, 0), 0); uint p = floatBitsToUint(swap > .5 ? a3.w : a3.y);
   vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; float fl = uMode == 0 ? flatten(X.z) : 1.; vec3 C = E + (X - E) * fl; float far = 6e-5 * v0.z * v0.z, over = layer * (.05 + .0022 * v0.z + far);      // far: what the card can still tell apart grows with the square of the distance, so the steps between the strokes of one wall do too
-  if (dot(n, n) < .25) {
+  if (faces) {
     if (kind != 1.) { float close = min(1., .5 * length(v0) / max(L, .001)); L *= close; W *= close; }      // leaves in your face stay the size of a brush mark, as in the engine's solids
     vec2 a = vec2(dot(ax, uR), dot(ax, uU)) - v0.xy / max(v0.z, .1) * dot(ax, uFw); float al = length(a); a = al > 1e-3 ? a / al : vec2(1., 0.); vec2 off = (a * q.x * L * clamp(al, .5, 1.2) * .5 + vec2(-a.y, a.x) * q.y * W * .5) * fl; gl_Position = projCard(C, off, (seed * .04 + over) * fl);
   } else {
-    vec3 cr = normalize(cross(n, ax)), Q = C + (ax * q.x * L * .5 + cr * q.y * W * .5) * fl, w = toView(Q); if (w.z < .06) return;
+    vec3 cr = normalize(cross(n, ax)); if (!trim(X, ax * L * .5, cr * W * .5, q)) return; vec3 Q = C + (ax * q.x * L * .5 + cr * q.y * W * .5) * fl, w = toView(Q); if (w.z < .06) return;
     gl_Position = proj(w); vec4 b = proj(vec3(w.xy, max(w.z - (.012 + (.03 + far) * seed + over) * fl - .0015 * w.z * seed, .055))); gl_Position.z = b.z / b.w * gl_Position.w;
   }
   vUV = r.xy + (q * vec2(1., seed < .5 ? -1. : 1.) * .5 + .5) * r.zw; vQ = q; vG = g; vSeed = seed; vTint = vec3(p & 255u, (p >> 8u) & 255u, (p >> 16u) & 255u) / 128.;

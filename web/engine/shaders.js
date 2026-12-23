@@ -35,6 +35,11 @@ vec4 projCard(vec3 anchor, vec2 off, float bias) {
   c.z = a.z / a.w * c.w; return c;
 }
 bool cut(vec3 X) { return dot(uClip, vec4(X, 1.)) < 0.; }
+// A flat mark that reaches through the plane of a frame is cut off there: left out because of where its middle lies, it would jump into view as you step over. a, b: half its length and width; q: the corner, -1 to 1.
+bool trim(vec3 X, vec3 a, vec3 b, inout vec2 q) {
+  float d = dot(uClip, vec4(X, 1.)), k = dot(uClip.xyz, a), m = dot(uClip.xyz, b); if (d >= abs(k) + abs(m)) return true; if (d <= -abs(k) - abs(m)) return false;
+  if (abs(k) > abs(m)) { float t = clamp(-(d + m * q.y) / k, -1., 1.); q.x = k > 0. ? max(q.x, t) : min(q.x, t); } else { float t = clamp(-(d + k * q.x) / m, -1., 1.); q.y = m > 0. ? max(q.y, t) : min(q.y, t); } return true;
+}
 float flatten(float z) { return 1. / (z / ZC * (1. - uT) + uT); }
 // How far the viewer has moved from E, as a share of the distance to X. 0 at E: there the painting's own strokes must stand alone.
 float moved(vec3 X) { return distance(uP, E) / max(distance(X, E), .01) * smoothstep(.55, 1., uT); }
@@ -242,7 +247,7 @@ uniform sampler2D uTab; uniform float uFull; out vec2 vUV, vQ; out vec3 vTint; o
 ${w.solidTint ?? 'vec3 solidTint(vec3 tint, vec3 X, vec3 n, float seed) { return tint; }'}
 void main() {
   gl_Position = vec4(2, 2, 2, 1); vUV = vQ = vec2(0); vTint = vec3(1); vG = vSeed = 0.;
-  vec3 X = a0.xyz; if (cut(X) || (uMode == 0 && X.z < ZC + .1)) return;
+  vec3 X = a0.xyz; bool faces = dot(a2.xyz, a2.xyz) < .25; if (faces && (cut(X) || (uMode == 0 && X.z < ZC + .1))) return;
   vec3 v0 = toView(X); if (v0.z < .12) return;
   float d = length(v0), keep = clamp(uFull / d, .2, 1.), grow = pow(keep, -.5), g = smoothstep(0., .12, keep * 1.12 - a0.w); if (g < .01) return;   // far off: fewer, larger strokes
   float L = a1.w * grow, W = a2.w * grow, seed = fract(a0.w * 97.31 + a3.x * .137);
@@ -250,13 +255,13 @@ void main() {
   vec4 r = texelFetch(uTab, ivec2(int(a3.x), 0), 0); uint p = floatBitsToUint(a3.y);
   vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.;
   float gs = a3.z == 0. ? 0. : gust(X.xz) * a3.z * smoothstep(.2, 1., uT), fl = uMode == 0 ? flatten(X.z) : 1.; vec3 C = E + (X - E) * fl, n = a2.xyz;
-  if (dot(n, n) < .25) {
+  if (faces) {
     float close = min(1., .5 * d / max(L, .001)); L *= close; W *= close;   // leaves in your face stay the size of a brush mark
     vec2 a = vec2(dot(a1.xyz, uR), dot(a1.xyz, uU)) - v0.xy / max(v0.z, .1) * dot(a1.xyz, uFw); float al = length(a); a = al > 1e-3 ? a / al : vec2(1., 0.);
     a = normalize(a + vec2(-a.y, a.x) * gs * .12); vec2 off = (a * q.x * L * clamp(al, .5, 1.2) * .5 + vec2(-a.y, a.x) * q.y * W * .5 + vec2(gs * .05, 0.)) * fl;
     gl_Position = projCard(C, off, seed * .04 * fl);
   } else {
-    vec3 ax = a1.xyz, cr = normalize(cross(n, ax)), P = C + (ax * q.x * L * .5 + cr * q.y * W * .5) * fl, v = toView(P);
+    vec3 ax = a1.xyz, cr = normalize(cross(n, ax)); if (!trim(X, ax * L * .5, cr * W * .5, q)) return; vec3 P = C + (ax * q.x * L * .5 + cr * q.y * W * .5) * fl, v = toView(P);
     if (v.z < .06) return; gl_Position = proj(v); vec4 b = proj(vec3(v.xy, max(v.z - (.015 + .05 * seed) * fl - .002 * v.z * seed, .055))); gl_Position.z = b.z / b.w * gl_Position.w;
   }
   vUV = r.xy + (q * vec2(1., seed < .5 ? -1. : 1.) * .5 + .5) * r.zw; vQ = q; vG = g; vSeed = seed;
