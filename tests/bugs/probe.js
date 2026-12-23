@@ -44,6 +44,24 @@
     }
     return own.blitFramebuffer.apply(this, a);
   };
+  // Where on the screen every single brush mark lands: set `marks` to a function before drawing, and it is called for every program that draws marks (four corners each) with the program, how many, and their corners as they are given to the card,
+  // 4 x 4 numbers a mark, the fourth of each corner being metres ahead. For that the program is linked once more, to write the corners into a buffer instead of drawing.
+  const twins = new WeakMap(), SET = { 0x1406: 'uniform1f', 0x8B50: 'uniform2fv', 0x8B51: 'uniform3fv', 0x8B52: 'uniform4fv', 0x1404: 'uniform1i', 0x8B53: 'uniform2iv', 0x8B54: 'uniform3iv', 0x8B55: 'uniform4iv', 0x1405: 'uniform1ui', 0x8B5A: 'mat2', 0x8B5B: 'mat3', 0x8B5C: 'mat4', 0x8B56: 'uniform1i', 0x8B5E: 'uniform1i', 0x8DC1: 'uniform1i', 0x8B5F: 'uniform1i', 0x8B60: 'uniform1i' }; let room = null;
+  function twin(g, p) {
+    if (twins.has(p)) return twins.get(p); const q = own.createProgram.call(g); for (const o of own.getAttachedShaders.call(g, p)) { const c = own.createShader.call(g, own.getShaderParameter.call(g, o, g.SHADER_TYPE)); own.shaderSource.call(g, c, own.getShaderSource.call(g, o)); own.compileShader.call(g, c); own.attachShader.call(g, q, c); }
+    own.transformFeedbackVaryings.call(g, q, ['gl_Position'], g.INTERLEAVED_ATTRIBS); own.linkProgram.call(g, q); if (!own.getProgramParameter.call(g, q, g.LINK_STATUS)) throw new Error('probe: ' + own.getProgramInfoLog.call(g, q));
+    const list = []; for (let i = own.getProgramParameter.call(g, q, g.ACTIVE_UNIFORMS); i--;) { const { name, type, size } = own.getActiveUniform.call(g, q, i); if (!SET[type]) throw new Error(`probe: a uniform of kind ${type.toString(16)}, ${name}`); for (let k = 0; k < size; k++) { const n = size > 1 ? name.replace('[0]', `[${k}]`) : name; list.push([own.getUniformLocation.call(g, p, n), own.getUniformLocation.call(g, q, n), SET[type]]); } } twins.set(p, { q, list }); return twins.get(p);
+  }
+  probe.marks = null;
+  G.drawArraysInstanced = function (mode, first, count, n) {
+    if (probe.marks && mode === this.TRIANGLE_STRIP && count === 4 && n) {
+      const g = this, call = (k, ...a) => own[k].apply(g, a), p = call('getParameter', g.CURRENT_PROGRAM), t = twin(g, p), bytes = n * 64; if (!room || room.g !== g || room.n < bytes || !call('isBuffer', room.b)) { if (room?.g === g) call('deleteBuffer', room.b); room = { g, n: bytes, b: call('createBuffer') }; call('bindBuffer', g.TRANSFORM_FEEDBACK_BUFFER, room.b); call('bufferData', g.TRANSFORM_FEEDBACK_BUFFER, bytes, g.STREAM_READ); call('bindBuffer', g.TRANSFORM_FEEDBACK_BUFFER, null); }
+      const values = t.list.map(([a, b, set]) => [set, b, a && call('getUniform', p, a)]); call('useProgram', t.q); for (const [set, b, v] of values) if (b && v !== null) if (set.startsWith('mat')) call(`uniformMatrix${set[3]}fv`, b, false, v); else call(set, b, v);
+      call('bindBufferBase', g.TRANSFORM_FEEDBACK_BUFFER, 0, room.b); call('enable', g.RASTERIZER_DISCARD); call('beginTransformFeedback', g.POINTS); call('drawArraysInstanced', g.POINTS, first, 4, n); call('endTransformFeedback'); call('disable', g.RASTERIZER_DISCARD); call('bindBufferBase', g.TRANSFORM_FEEDBACK_BUFFER, 0, null);
+      const d = new Float32Array(n * 16); call('bindBuffer', g.TRANSFORM_FEEDBACK_BUFFER, room.b); call('getBufferSubData', g.TRANSFORM_FEEDBACK_BUFFER, 0, d); call('bindBuffer', g.TRANSFORM_FEEDBACK_BUFFER, null); call('useProgram', p); probe.marks(p, n, d);
+    }
+    return own.drawArraysInstanced.call(this, mode, first, count, n);
+  };
   // A card that was taken away has taken everything on it along.
   addEventListener('webglcontextlost', () => { live.clear(); kit = null; }, true);
   // Every word written on a wall label, and room to remember every file the page asks for.
