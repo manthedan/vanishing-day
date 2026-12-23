@@ -65,7 +65,7 @@ class Thing {                                                          // anythi
 class FakeAudio {
   static all = []; sampleRate = 100; currentTime = 0; state = 'suspended'; constructor() { FakeAudio.all.push(this); }
   createBuffer(c, n) { return { getChannelData: () => new Float32Array(n + 9001) }; } param() { return { value: 0, setTargetAtTime(v) { this.value = v; } }; }
-  node() { return { gain: this.param(), frequency: this.param(), Q: this.param(), connect() {}, start() {} }; } createBufferSource() { return this.node(); } createGain() { return this.gains = this.node(); } createBiquadFilter() { return this.node(); }
+  node() { return { gain: this.param(), frequency: this.param(), Q: this.param(), connect() {}, start() {} }; } createBufferSource() { return this.node(); } createGain() { const g = this.node(); this.master ??= g.gain; return g; } createBiquadFilter() { return this.node(); }
   get destination() { return {}; } resume() { this.state = 'running'; return Promise.resolve(); }
 }
 

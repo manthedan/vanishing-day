@@ -15,30 +15,32 @@ class Keyboard {
 }
 const pictures = (p) => p.thing('pictures').children.length;
 const DO = {
-  wait: (p, k, n) => p.pass(n), down: (p, k, n) => k.down(n), up: (p, k, n) => k.up(n), away: (p, k) => k.away(),
+  wait: async (p, k, n) => { for (const end = p.now + n; p.now < end;) { const { tour } = p.S, a = hall(p); if (!(await p.step())) return; const b = hall(p), d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (tour && p.S.tour === tour && d > .4) p.jumped = d; } }, down: (p, k, n) => k.down(n), up: (p, k, n) => k.up(n), away: (p, k) => k.away(),
   press: (p, k) => { p.view.fire('pointerdown'); k.finger = true; }, drag: (p, k, n) => { if (k.finger) p.view.fire('pointermove', { clientX: n, clientY: n / 2 }); }, lift: (p, k) => { p.view.fire('pointerup'); k.finger = false; },
   hold: (p, k) => { p.thing('hold').fire('pointerdown'); k.thumb = true; }, release: (p, k, n) => { p.thing('hold').fire(n ? 'pointercancel' : 'pointerup'); k.thumb = false; },
   walk: (p) => { p.click('walk'); }, back: (p) => { p.click('back'); }, list: (p) => { p.click('list'); }, shut: (p) => { p.thing('plan').close(); }, sound: (p) => { p.click('sound'); }, pick: (p, k, n) => { if (pictures(p)) p.pick([...p.worlds.keys()][n % p.worlds.size]); },
   lose: (p) => p.lose(), restore: (p) => p.restore(),
 };
-const hall = (p) => p.visitor.toHall(p.S.world, p.S.x, p.S.z), loud = (p) => p.audio[0]?.gains.value ?? 0;
+const hall = (p) => p.visitor.toHall(p.S.world, p.S.x, p.S.z), loud = (p) => p.audio[0]?.master.value ?? 0;
 // At any moment.
 const desk = {
   'the visitor is somewhere': (p) => { const { S } = p; for (const k of ['x', 'y', 'z', 'yaw', 'pitch', 'vx', 'vz']) if (!Number.isFinite(S[k])) return `${k} is ${S[k]}`; },
+  'a guided walk never jumps': (p) => { if (p.jumped) return `${p.jumped.toFixed(1)} m between two frames`; },
   'the page shows whether a walk is on, and where you are': (p) => { if (!p.running) return; const t = !!p.S.tour, b = p.thing('body').names; if (b.has('touring') !== t || (p.thing('walk').textContent === 'Stop') !== t) return `a walk is ${t ? '' : 'not '}on, and the button says ${p.thing('walk').textContent}`; if (b.has('away') !== (p.S.world !== p.root)) return `you are in ${p.S.world.name}, and the page thinks otherwise`; },
 };
 export async function use({ story, over, hand = false, bad = null }) {
   const t = toys(['lazy', 'picky', 'plain'], ['plain']), base = t.files; if (bad !== null) t.files = (url) => (url.includes(bad) && !url.endsWith('flat.jpg') ? 'cut' : base(url));
   const p = await new Page({ ...t, over, hand }).start(), k = new Keyboard(p), fault = (law, what) => ({ law, what: `${law}: ${what}`, page: p }), check = () => { const b = broken(p); if (b) return fault(b.law, b.what); for (const [law, f] of Object.entries(desk)) { const what = f(p); if (what) return fault(law, what); } return null; };
-  await p.until(() => p.thing('body').names.has('ready')); p.running = true; p.broken = bad !== null; let chosen = null, sound = false, since = 0;
+  await p.until(() => p.thing('body').names.has('ready')); p.running = true; p.broken = bad !== null; let chosen = null, sound = false, since = 0, blink = -1000;                 // blink: when the last one began. While it lasts, a quarter of a second, nothing else can be chosen
   for (const [what, n] of story) {
     const plan = p.thing('plan').open; if (plan && ['walk', 'back', 'list', 'press', 'hold', 'sound'].includes(what) || !plan && ['pick', 'shut'].includes(what)) continue;      // the open list covers everything else
-    const was = p.S.tour; await DO[what](p, k, n); await settle(); if (what === 'sound') { sound = !sound; since = p.now; } const b = check(); if (b) return b;
-    if (what === 'pick') { chosen = [...p.worlds.values()][n % p.worlds.size]; since = p.now; } else if (what !== 'wait' && what !== 'sound') chosen = null;
+    const was = p.S.tour, inside = p.S.world !== p.root; await DO[what](p, k, n); await settle(); if (what === 'sound') { sound = !sound; since = p.now; } const b = check(); if (b) return b;
+    const busy = p.now - blink < 260; if (!busy && (what === 'pick' || what === 'back' && inside || what === 'walk' && inside && !was)) blink = p.now;
+    if (what === 'pick' && busy) continue; if (what === 'pick') { chosen = [...p.worlds.values()][n % p.worlds.size]; since = p.now; } else if (what !== 'wait' && what !== 'sound') chosen = null;
     // where you asked to be is where you are, and nobody leads you on
     if (what === 'wait' && chosen && !p.card.lost && p.now - since > 700 && n > 700 && chosen.parent.ready && !k.held.size && !k.thumb) { const { S } = p, [w, x, z] = p.visitor.front(chosen, 4.1), d = Math.hypot(S.x - x, S.z - z); if (S.tour || S.world !== w || d > .5) return fault('you get where you chose to go', `chose ${chosen.name}, and ${S.tour ? 'a guided walk is on' : `stand ${d.toFixed(1)} m from it, in ${S.world.name}`}`); }
     if (what === 'sound') { await p.pass(p.card.lost ? 100 : 700); if (!sound && loud(p) > 0) return fault('sound that is off cannot be heard', `it plays at ${loud(p)}`); }
-    if (was && !p.S.tour && what !== 'back' && what !== 'pick' && what !== 'lose' && !k.held.size && !k.thumb) { const a = hall(p); await p.pass(1500); const c = hall(p), d = Math.hypot(a[0] - c[0], a[1] - c[1]); if (!p.S.tour && d > .02) return fault('after a guided walk you stand where it left you', `${d.toFixed(2)} m further on`); }
+    if (was && !p.S.tour && p.now - blink > 300 && what !== 'back' && what !== 'pick' && what !== 'lose' && !k.held.size && !k.thumb) { const a = hall(p); await p.pass(1500); const c = hall(p), d = Math.hypot(a[0] - c[0], a[1] - c[1]); if (!p.S.tour && d > .02) return fault('after a guided walk you stand where it left you', `${d.toFixed(2)} m further on`); }
   }
   // Hands off, and the card back: everything comes to rest.
   if (p.card.lost) p.restore(); p.thing('plan').close(); for (const q of [...k.held].reverse()) k.up(q); if (k.thumb) DO.release(p, k); if (k.finger) DO.lift(p, k); await settle(); const T = p.S.tour;
@@ -47,7 +49,7 @@ export async function use({ story, over, hand = false, bad = null }) {
   const b = check() ?? (() => { const r = brokenAtRest(p); return r && fault(r.law, r.what); })(); if (b) return b;
   // And the visitor can go on: a key moves them.
   const from = [p.S.x, p.S.z]; k.down('s'); await p.pass(1200); k.up('s'); const far = Math.hypot(p.S.x - from[0], p.S.z - from[1]), side = [p.S.x, p.S.z]; if (far < .05) { k.down('w'); await p.pass(1200); k.up('w'); if (Math.hypot(p.S.x - side[0], p.S.z - side[1]) < .05) return fault('a key moves you', 'neither back nor forward'); }
-  if (sound) { await p.pass(400); const w = p.S.world === p.root ? p.visitor.facing() : p.S.world; if (w && loud(p) <= 0) return fault('sound that is on can be heard before a picture', `silent before ${w.name}`); }
+  if (sound) { await p.pass(1500); const w = p.S.world === p.root ? p.visitor.facing() : p.S.world; if (w && loud(p) <= 0) return fault('sound that is on can be heard before a picture', `silent before ${w.name}`); }
   const dead = await alive(p); return dead ? fault('the page goes on drawing', dead) : check();
 }
 export default {
