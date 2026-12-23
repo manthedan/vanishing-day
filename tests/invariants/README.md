@@ -34,6 +34,7 @@ The same shape as the families in `tests/bugs/`, run by its `run.mjs --from test
 | `wiring` | A world gives its shaders every number and picture they ask for, all of them numbers; uses nothing another world left bound; leaves the card as it found it; never more than one picture open inside another, and each one closed again. |
 | `across` | In over the frame and straight back out: the same place, height, speed and direction. The maps of hall and world undo each other. |
 | `stride` | A frame that took long carries nobody through what would have stopped them in short ones. |
+| `push` | Whoever presses on against a wall, a person or a tree never gets into it; nothing carries them off faster than twice their own pace; one walk in over the frame takes them over it once. |
 | `loss` | The card goes at any call while a world is being hung, or while you stand in it: it hangs again by itself and looks as before. |
 | `halfway` | A world given back at any moment of its build leaves nothing on the card. |
 | `pick`, `idle` | With the museum running by itself: a picture chosen from the list is where you are a moment later; standing still, everything comes to rest. |
@@ -45,6 +46,7 @@ The same shape as the families in `tests/bugs/`, run by its `run.mjs --from test
 - A world whose files can't be had is given up for the whole visit. When it is the first picture, the page says so and doesn't start. A download that never ends at all is not tried.
 - Two exceptions stand in `page/wiring.js`, with the reason: numbers that a world leaves at 0 on purpose (train, shower), and a mirror its shader doesn't look at when it hasn't been drawn (harbour).
 - `stride` compares one frame of a twentieth of a second, the longest there is, at a run, with 60 to 480 frames a second. Guided walks are not cut into short steps.
+- `push` allows two worlds more than a hand of being pushed aside: somebody comes to stand where you are (stacks), and off the rails when the train comes (train).
 
 ## When you change something
 

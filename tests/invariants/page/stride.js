@@ -4,7 +4,7 @@ import { p, S, move, round, rand } from '/_bugs/kit.js';
 const FAST = { x: 0, z: 1, turn: 0, fast: true }, SHORT = [3, 6, 12, 24];      // the same time in as many frames: 60, 120, 240 and 480 a second
 export default {
   says: 'a frame that took long carries nobody through a wall, a person or a tree that would have stopped them in short frames, and leaves no place that is not a number',
-  cases: (w, r, all) => Array.from({ length: all ? 200 : 4 }, () => ({ seed: r() * 1e6 | 0, trips: 5 })),
+  cases: (w, r, all) => [...w.name === 'winter' ? [{ seed: 296869, trips: 5 }] : [], ...Array.from({ length: all ? 200 : 4 }, () => ({ seed: r() * 1e6 | 0, trips: 5 }))],      // winter: two trunks a hand's breadth apart, which steps of 3 cm got between and shorter ones didn't
   // Wander about from the entrance, and every third step try one long frame at a run, in any direction, against the same way in short ones.
   check(w, { seed, trips }) {
     const r = rand(seed), K = w.D.K, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]); w.reset(); let n = 0;
