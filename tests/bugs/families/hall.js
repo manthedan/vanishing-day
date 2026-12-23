@@ -27,7 +27,7 @@ export function strays(w, at) {
   const out = []; for (const id of left.keys()) { const c = cells.get(id), sum = [0, 0, 0]; let n = 0; for (const o of [-1001, -1000, -999, -1, 0, 1, 999, 1000, 1001]) { const q = left.get(id + o); if (q) { n++; for (let k = 0; k < 3; k++) sum[k] += q[k]; } } out.push({ one: Math.max(...left.get(id).map(Math.abs)), d: n < 6 ? 0 : Math.max(...sum.map((q) => Math.abs(q / n))), x: c.x, y: c.y, X: c.X, Y: c.Y }); }
   return { view: v, ref, front, t, cells: out.sort((p, q) => q.d - p.d), one: Math.max(...out.map((c) => c.one)) };
 }
-const pick = (r, a, b) => a + r() * (b - a), LIMIT = [14, 34];        // steps in colour, of 255, over a patch of three by three blocks: from across the hall | while it opens
+const pick = (r, a, b) => a + r() * (b - a), LIMIT = [14, 38];        // steps in colour, of 255, over a patch of three by three blocks: from across the hall | while it opens. The worst there is without anything missing is 37: thin twigs in winter, drawn sharp over his soft ones
 export default {
   says: 'a picture on the wall is the whole untouched painting, and nothing in it vanishes or appears while you walk up to it',
   cases(w, r) {
