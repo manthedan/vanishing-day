@@ -1,11 +1,16 @@
 // Bugs 14 and 15: leaves right in front of your eyes turned into big blurred slabs, and so did the straw when you stood against a stack.
 import { p, S, probe, view, fresh, see, size, round, rand, mark, placeOf, eyeHeight } from '../kit.js';
 
-const LIMIT = .7, NEAR = 3;                                                                     // of the view (as wide and high as what lies within 45 degrees is 4) | metres
+const LIMIT = .2, NEAR = 3;                                                                     // of the picture on the screen | metres
 // Marks that are meant to be large and soft or flat, and are drawn as such: mist, rain, the thin second coat of paint in the train, the patches of flat colour of a print.
 const SOFT = { train: ['ground', 'veil', 'rain'], rocket: ['veils'], shower: ['pads', 'rain'], jungle: ['rain'] };
 // Things that are only painted to be seen from further off, so that the world promises to keep you away from them: metres, and where they stand.
 const OFF = { stacks: { least: 1, of: 'the straw', at: (w) => w.def.state_.map(([x, z, r]) => [x, z, r]) } };
+// How much of the picture on the screen a mark covers: cut off what lies beyond each of the four sides, then measure what is left.
+function inView(q) {
+  for (const [k, s] of [[0, 1], [0, -1], [1, 1], [1, -1]]) q = q.flatMap((a, i) => { const b = q[(i + 1) % q.length], u = 1 - s * a[k], v = 1 - s * b[k], t = u / (u - v), c = u >= 0 === v >= 0 ? [] : [[a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]]; return u >= 0 ? [a, ...c] : c; });
+  return Math.abs(q.reduce((n, a, i) => { const b = q[(i + 1) % q.length]; return n + a[0] * b[1] - a[1] * b[0]; }, 0)) / 8;
+}
 // Wander about as a visitor would, for some metres. Whoever walks into something tries along it, and stays standing against it in the end.
 function wander(w, c) {
   const { K, ZC } = w.D, r = rand(c.seed); p.place(w, 0, ZC + .5 * K); let a = (r() - .5) * 2, dull = 0;
@@ -22,20 +27,19 @@ export default {
     }
     const a = wander(w, c), soft = SOFT[w.name] ?? []; let worst = { size: 0 };
     for (const turn of c.turn === undefined ? [0, 1.57, 3.14, 4.71] : [c.turn]) {
-      S.yaw = a + turn; S.pitch = -.1; const fx = 1 / Math.min(Math.tan(.7), Math.tan(.47) * view.width / view.height), fy = fx * view.width / view.height, names = new Map(Object.entries(w.P).map(([k, o]) => [o?.p, k]));
+      S.yaw = a + turn; S.pitch = -.1; const names = new Map(Object.entries(w.P).map(([k, o]) => [o?.p, k]));
       probe.marks = (prog, n, d) => {
         const name = names.get(prog), g = probe.gl; if (!name || soft.includes(name) || g.getParameter(g.VIEWPORT)[2] !== view.width) return;                                                // not a mirror or another world
         for (let i = 0; i < n; i++) {
           const o = i * 16, z = d[o + 3]; if (!(z > .05 && z < NEAR && Math.abs(d[o + 7] / z - 1) < 1e-4 && Math.abs(d[o + 11] / z - 1) < 1e-4)) continue;                                    // a mark that faces you is equally far away at all its corners; walls and ground are not
           const X = [d[o] / z, d[o + 4] / z, d[o + 8] / z, d[o + 12] / z], Y = [d[o + 1] / z, d[o + 5] / z, d[o + 9] / z, d[o + 13] / z]; if (Math.min(...X) > 1 || Math.max(...X) < -1 || Math.min(...Y) > 1 || Math.max(...Y) < -1) continue;
-          // a thin line that runs on beyond the view is no slab: at most 2 of its length count
-          const long = Math.hypot((X[1] - X[0]) / fx, (Y[1] - Y[0]) / fy), area = Math.min(1, 2 / long) * Math.abs((X[1] - X[0]) * (Y[2] - Y[0]) - (Y[1] - Y[0]) * (X[2] - X[0])) / fx / fy; if (area > worst.size) worst = { size: area, z, name, turn, x: (Math.max(-1, Math.min(...X)) * .5 + .5) * view.width | 0, y: (Math.max(-1, Math.min(...Y)) * .5 + .5) * view.height | 0 };
+          const area = inView([[X[0], Y[0]], [X[1], Y[1]], [X[3], Y[3]], [X[2], Y[2]]]); if (area > worst.size) worst = { size: area, z, name, turn, x: (Math.max(-1, Math.min(...X)) * .5 + .5) * view.width | 0, y: (Math.max(-1, Math.min(...Y)) * .5 + .5) * view.height | 0 };
         }
       };
       try { p.render(); } finally { probe.marks = null; }
     }
     w.mark = Math.max(w.mark ?? 0, worst.size); if (worst.size <= LIMIT) return null;
-    S.yaw = a + worst.turn; return { what: `a brush mark (${worst.name}) ${worst.z.toFixed(2)} m from your eyes covers ${worst.size.toFixed(2)} of the view (at most ${LIMIT}), at (${S.x.toFixed(1)}, ${S.z.toFixed(1)})`, view: mark(see(), [worst], 40) };
+    S.yaw = a + worst.turn; return { what: `a brush mark (${worst.name}) ${worst.z.toFixed(2)} m from your eyes covers ${worst.size.toFixed(2)} of what you see (at most ${LIMIT}), at (${S.x.toFixed(1)}, ${S.z.toFixed(1)})`, view: mark(see(), [worst], 40) };
   },
   simpler: (c) => (c.far ? [{ ...c, far: round(c.far / 2, 1) }, { ...c, far: round(c.far * .8, 1) }] : []),
   note: (w) => `${w.mark.toFixed(2)} of ${LIMIT}`,
