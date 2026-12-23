@@ -82,7 +82,9 @@ export default {
     if (calm >= 1 && me) { if (s.flashT < 0 && w.time > s.flashAt) { s.flashT = 0; s.boltNew = true; s.boltAt = Math.atan2(me.right[2], me.right[0]); } if (s.flashT >= 0) { s.flashT += dt; const t = s.flashT; s.flash = t < .45 ? ease(0, .45, t) : Math.exp(-(t - .45) * 2.1); if (t > 3.2) { s.flashT = -1; s.flash = 0; s.flashAt = w.time + 9 + s.r() * 11; } } } else { s.flash = 0; if (s.flashT >= 0) { s.flashT = -1; s.flashAt = w.time + 9 + s.r() * 11; } }      // who leaves during a flash has seen it out
     // the tiger
     s.shake[3] = Math.max(0, s.shake[3] - dt * .55); if (!me) return; const p = this.catAt(w), d = Math.hypot(p.x - me.x, p.z - me.z), ahead = (q) => (q[0] - me.x) * -me.right[2] + (q[1] - me.z) * me.right[0]; c.t += dt;
-    if (c.mode === 'sit') { c.up = Math.min(1, c.up + dt * .45); if (d < (c.at < 0 ? 2.5 : 3.7) && c.up > .4) { c.mode = 'leap'; c.t = 0; c.side = c.at < 0 ? -1 : LAIRS[c.at][2] ? -1 : 1; s.shake = [p.x, p.z, 2.6, 1]; } else if ((d > 21 || (d > 12 && ahead([p.x, p.z]) < -4)) && c.t > 5) { c.mode = 'gone'; c.t = 1; } }
+    if (c.mode === 'sit') c.up = Math.min(1, c.up + dt * .45);
+    if (c.mode !== 'leap' && d < (c.at < 0 ? 2.5 : 3.7) && c.up > .4) { c.mode = 'leap'; c.t = 0; c.side = c.at < 0 ? -1 : LAIRS[c.at][2] ? -1 : 1; s.shake = [p.x, p.z, 2.6, 1]; }
+    else if (c.mode === 'sit') { if ((d > 21 || (d > 12 && ahead([p.x, p.z]) < -4)) && c.t > 5) { c.mode = 'gone'; c.t = 1; } }
     else if (c.mode === 'leap') { c.up = 1 - ease(0, .5, c.t); c.dx = c.side * 1.5 * ease(0, .5, c.t); if (c.t > .5) { c.mode = 'gone'; c.t = 0; } }
     // he turns up where you will come by next: every place has a spot on the way from which he shows
     else if (c.t > 2.6) { const list = LAIRS.map((q, i) => [i, Math.hypot(q[0] - me.x, q[1] - me.z), 0, Math.hypot(q[3] - me.x, q[4] - me.z) + (ahead(q) < 2 ? 4 : 0)]).filter(([i, e, , v]) => i !== c.at && e > 7.5 && e < 19 && v < 11).sort((a, b) => a[3] - b[3]); if (list.length) { c.at = list[0][0]; c.up = 0; c.dx = 0; c.mode = 'sit'; } c.t = 0; }

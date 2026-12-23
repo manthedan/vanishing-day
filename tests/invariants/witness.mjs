@@ -96,6 +96,7 @@ export const WITNESSES = [
   ['idle', 'every key is up', [MAIN, 'keys.delete(e.code)', 'keys.delete(e.key)'], null, { keys: 'plain' }],
   ['stories', 'the cat sits with nobody', ['worlds/garden/cat.js', "if (c.guided) { c.mode = 'walk'; c.wait = 8;", 'if (c.guided) { c.wait = 8;'], 'garden', { story: 'the cat sits with nobody at its side', seed: 385801 }],
   ['stories', 'lightning never comes at once', ['worlds/jungle/world.js', 'if (s.flashT >= 0) { s.flashT = -1; s.flashAt = w.time + 9 + s.r() * 11; } }      //', '}      //'], 'jungle', { story: 'lightning never comes at once', seed: 1 }],
+  ['stories', 'no tiger lets you come close', ['worlds/jungle/world.js', "if (c.mode !== 'leap' && d <", "if (c.mode === 'sit' && d <"], 'jungle', { story: 'no tiger lets you come close', seed: 476354 }],
 ];
 
 const { values: o, positionals: asked } = parseArgs({ allowPositionals: true, options: { law: { type: 'string', default: '' }, session: { type: 'string', default: 'museum-bugs' } } }), BENCH = (await readdir(path.join(HERE, 'bench'))).map((f) => f.slice(0, -4));
