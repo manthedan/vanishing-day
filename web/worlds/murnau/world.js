@@ -13,6 +13,8 @@ const together = (x, z) => 1 - ease(.7, 7, Math.hypot(x - TOP[0], (z - TOP[1]) *
 
 // The hill of 1912: his later picture, spread out over the land, far too big to be seen as one.
 const spread = `
+// Right in front of the lowest ground he painted (4.45 m off) the street goes on as it is there, for a step or so, before the shade of the map begins.
+vec2 goesOn(vec2 xz) { float t = 4.45 - xz.y; return t > 0. && t < .7 + .9 * vnoise(xz * 1.3 + 3.) ? vec2(xz.x, 4.55 + t) : xz; }
 vec3 spread(vec2 p, float lod) { vec2 q = vec2(p.x * .8 + p.y * .6, p.y * .8 - p.x * .6) / 36. + vec2(.18, .30); q = abs(fract(q * .5) * 2. - 1.); vec3 c = textureLod(uExtra, vec2(q.x, clamp(q.y, .012, .988) * .5), lod).rgb; float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b)), s = (hi - lo) / max(hi, .1); c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, 1.4); vec3 bare = mix(mix(mix(vec3(.92, .86, .72), vec3(.94, .76, .70), smoothstep(.45, .7, vnoise(p * .13 + 3.))), vec3(.72, .81, .84), smoothstep(.5, .7, vnoise(p * .11 + 41.))), vec3(.95, .84, .50), smoothstep(.52, .72, vnoise(p * .12 + 77.))); return clamp(mix(c, mix(bare, c * mix(.88, .74, step(c.r, c.b)) / max(hi, .3), smoothstep(.08, .34, s)), .75), 0., 1.); }
 `;
 
@@ -29,7 +31,7 @@ export default {
   tone: laws + spread + `
   const float X0 = -60., Z0 = -42., EXT = 150.; const vec3 LAND[11] = vec3[11](vec3(.80, .66, .30), vec3(.68, .46, .42), vec3(.13, .13, .28), vec3(.82, .76, .66), vec3(.42, .52, .30), vec3(.16, .32, .24), vec3(.60, .40, .20), vec3(.36, .26, .36), vec3(.10, .09, .12), vec3(.25, .36, .58), vec3(.62, .26, .16));
   vec3 tone(vec3 X) {
-    float l = loose((X.z - 16.) / 79.), n = vnoise(X.xz * .8), r = vnoise(X.xz * .13); vec2 m = (X.xz + (vec2(n, r) - .5) * 2. - vec2(X0, Z0)) / EXT; vec3 c = LAND[4]; if (all(greaterThan(m, vec2(.002))) && all(lessThan(m, vec2(.998)))) c = LAND[clamp(int(texelFetch(uGround, ivec2(m * 1024.), 0).r * 255. + .5) >> 4, 0, 10)];
+    float l = loose((X.z - 16.) / 79.), n = vnoise(X.xz * .8), r = vnoise(X.xz * .13); vec2 m = (goesOn(X.xz) + (vec2(n, r) - .5) * 2. - vec2(X0, Z0)) / EXT; vec3 c = LAND[4]; if (all(greaterThan(m, vec2(.002))) && all(lessThan(m, vec2(.998)))) c = LAND[clamp(int(texelFetch(uGround, ivec2(m * 1024.), 0).r * 255. + .5) >> 4, 0, 10)];
     float off = distance(X, uP); vec3 bare = spread(X.xz, 5.) * .96;
     return mix(mix(c * (.72 + .2 * n), bare, smoothstep(0., .3, (l - .08) * 1.5 - (.75 * vnoise(X.xz * .16 + 7.) + .25 * n) * .85)), mix(vec3(.24, .33, .40), mix(vec3(.36, .44, .44), vec3(.80, .79, .74), l), smoothstep(-40., 60., X.z)), smoothstep(60., 150., off));
   }`,
@@ -39,7 +41,7 @@ export default {
   const float X0 = -60., Z0 = -42., EXT = 150.;
   uniform sampler2D uExtra;` + spread + `
   void lay(vec2 xz, float d, vec3 h, vec3 k, vec3 e, inout Lay s) {
-    vec2 m = (xz - vec2(X0, Z0)) / EXT; vec3 A = vec3(4. / 16., .5, 1.); if (all(greaterThan(m, vec2(.002))) && all(lessThan(m, vec2(.998)))) A = texelFetch(uGround, ivec2(m * 1024.), 0).rgb;
+    vec2 m = (goesOn(xz) - vec2(X0, Z0)) / EXT; vec3 A = vec3(4. / 16., .5, 1.); if (all(greaterThan(m, vec2(.002))) && all(lessThan(m, vec2(.998)))) A = texelFetch(uGround, ivec2(m * 1024.), 0).rgb;
     int code = int(A.r * 255. + .5), c = code >> 4; float off = float(code & 15) * .25, ta = .5 * atan(A.b * 2. - 1., A.g * 2. - 1.), turn = (e.z - .5) * .5, l = loose((xz.y - 16.) / 79.), n = vnoise(xz * .23 + 7.);
     s.ax = normalize(vec3(cos(ta + turn), 0., sin(ta + turn))); s.y += .02; s.heff = 1.75; s.thin = 1.25; s.L *= .92; s.tint = .45;
     if (xz.y > edge(xz.x)) {                                            // past the edge of the hill there is no ground: every step lays its own
