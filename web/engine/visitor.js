@@ -37,9 +37,18 @@ export function walk(dx, dz) {
 // ---------- guided walks ----------
 // A world's tour is [seconds, x, z, yaw, pitch, world?] in its own metres (or the named world's). It may start in front of its picture and pass through other frames.
 export function tourOf(w) { return (w.def.tour ?? [[0, 0, -4, 0, 0], [5, 0, 0, 0, 0], [8, 0, 0, 0, 0], [14, 0, 6, 0, 0], [22, 0, 12, .6, 0], [30, 0, 14, 2.6, 0], [38, 0, 15, 3.4, 0]].map(([t, x, z, a, p]) => [t, x * w.D.K, z * w.D.K, a, p])).map(([t, x, z, yaw, pitch, name]) => { const v = name ? scene.worlds.get(name) : w; return [t, ...toHall(v, x, z, yaw), pitch, v]; }); }
+// The corners to go by so as not to walk through a bench on the way from one place in the hall to another.
+function roundBenches([x0, z0], [x1, z1]) {
+  const out = []; for (const [bx, bz] of [...scene.root.plan?.benches ?? []].sort((a, b) => Math.abs(a[1] - z0) - Math.abs(b[1] - z0))) {
+    let hit = false; for (let i = 1; i < 60; i++) hit ||= Math.abs(mix(x0, x1, i / 60) - bx) < .62 && Math.abs(mix(z0, z1, i / 60) - bz) < 1.45; if (!hit) continue;
+    const by = (s) => [[x0, z0], [x1, z1]].filter(([, z]) => (z - bz) * s < 1.5).map(([x]) => [bx + (x < bx ? -.7 : .7), bz + s * 1.6]), long = (c) => [...c, [x1, z1]].reduce(([d, x, z], [a, b]) => [d + Math.hypot(a - x, b - z), a, b], [0, x0, z0])[0], [a, b] = [by(1), by(-1)], way = long(a) < long(b) ? a : b;
+    out.push(...way.filter(([x], i) => !i || x !== way[i - 1][0])); [x0, z0] = out.at(-1) ?? [x0, z0];
+  }
+  return out;
+}
 export function startTour(w, { lead = true } = {}) {
-  const keys = tourOf(w), [hx, hz, ha] = toHall(S.world, S.x, S.z, S.yaw); w.reset(); const first = keys[0], gap = Math.hypot(first[1] - hx, first[2] - hz), turnBy = Math.atan2(Math.sin(first[3] - ha), Math.cos(first[3] - ha)), t0 = lead ? clamp(gap / 1.6 + Math.abs(turnBy) * .8, .6, 9) : 0;
-  const all = lead ? [[0, hx, hz, first[3] - turnBy, S.pitch, S.world], ...keys.map(([t, ...r]) => [t + t0, ...r])] : keys;
+  const keys = tourOf(w), [hx, hz, ha] = toHall(S.world, S.x, S.z, S.yaw); w.reset(); const first = keys[0], way = [[hx, hz], ...(lead && !S.world.parent ? roundBenches([hx, hz], [first[1], first[2]]) : []), [first[1], first[2]]], far = way.map(([x, z], i) => (i ? Math.hypot(x - way[i - 1][0], z - way[i - 1][1]) : 0)), gap = far.reduce((a, b) => a + b), turnBy = Math.atan2(Math.sin(first[3] - ha), Math.cos(first[3] - ha)), t0 = lead ? clamp(gap / 1.6 + Math.abs(turnBy) * .8, .6, 9) : 0;
+  let gone = 0; const all = lead ? [...way.slice(0, -1).map(([x, z], i) => { const k = (gone += far[i]) / (gap || 1); return [t0 * k, x, z, first[3] - turnBy * (1 - k), S.pitch * (1 - k), S.world]; }), ...keys.map(([t, ...r]) => [t + t0, ...r])] : keys;
   if (!lead) { const [, x, z, yaw, pitch] = keys[0], [lx, lz, la] = fromHall(w.parent, x, z, yaw); place(w.parent, lx, lz, la, pitch); } S.tour = { world: w, keys: all, t: 0, length: all[all.length - 1][0], goals: [...new Set(keys.map((k) => k[5]))] }; on.tour(S.tour);
 }
 export function stopTour() { if (!S.tour) return; S.tour = null; S.yaw = Math.atan2(Math.sin(S.yaw), Math.cos(S.yaw)); on.tour(null); }
