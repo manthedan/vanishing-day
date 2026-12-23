@@ -38,7 +38,7 @@ function start() {
   });
   for (const w of [root, ...p.worlds.values()]) w.draw = function (V) { const was = STATE.map(get), up = now; now = w; turn++; try { return Object.getPrototypeOf(w).draw.call(w, V); } finally { const is = STATE.map(get), i = is.findIndex((v, i) => !same(v, was[i])); if (i >= 0) fault('a world leaves the card as it found it', `${w.name ?? 'the hall'}: ${STATE[i]} was ${say(was[i])}, is ${say(is[i])}`); if (get('DEPTH_FUNC') !== g.LEQUAL) fault('a world leaves the card as it found it', `${w.name ?? 'the hall'}: what is nearer no longer covers what is further`); now = up; } };
 }
-const view = document.getElementById('view'); let simple = null, none = null;
+const view = document.getElementById('view'); view.addEventListener('webglcontextrestored', () => { seen = false; }); let simple = null, none = null;
 function plain() { if (simple && call('isProgram', simple)) return simple; simple = call('createProgram'); none = call('createVertexArray'); for (const [t, s] of [[g.VERTEX_SHADER, '#version 300 es\nvoid main() { gl_Position = vec4(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1., 0., 1.); }'], [g.FRAGMENT_SHADER, '#version 300 es\nprecision mediump float; out vec4 o; void main() { o = vec4(1); }']]) { const o = call('createShader', t); call('shaderSource', o, s); call('compileShader', o); call('attachShader', simple, o); } call('linkProgram', simple); return simple; }
 async function end() {
   for (const q of left) { while (!call('getQueryParameter', q, g.QUERY_RESULT_AVAILABLE)) await wait(1); if (call('getQueryParameter', q, g.QUERY_RESULT)) fault('every picture that was opened in a frame is closed again', 'some of the screen still counts as inside one'); call('deleteQuery', q); } left = [];

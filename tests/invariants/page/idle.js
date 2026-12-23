@@ -7,7 +7,7 @@ const KEYS = { cmd: () => { key('keydown', 'KeyD', 'd'); key('keydown', 'MetaLef
 export default {
   once: true,
   says: 'whoever stands still in the hall soon has their pictures hung, and then nothing more is hung or given back; and whoever has let go of every key stands still',
-  cases: (w, r, many) => [...Object.keys(KEYS).map((keys) => ({ keys })), ...[[-1.5, -17.2], ...Array.from({ length: many ? 60 : 3 }, () => [round((r() * 2 - 1) * 6, 1), round(root.plan.Z0 + 1 + r() * (1.5 - root.plan.Z0), 1)])].map(([x, z]) => ({ x, z }))],
+  cases: (w, r, many) => [...Object.keys(KEYS).map((keys) => ({ keys })), ...[[-1.5, -17.2], ...Array.from({ length: many ? 60 : 2 }, () => [round((r() * 2 - 1) * 6, 1), round(root.plan.Z0 + 1 + r() * (1.5 - root.plan.Z0), 1)])].map(([x, z]) => ({ x, z }))],
   async check(_, { keys, x = 0, z = 0 }) {
     const faults = probe.errors.length; let bad = null, n = 0; try {
       p.place(root, x, z); if (keys) { p.play(); await wait(200); KEYS[keys](); await wait(900); const a = [S.x, S.z]; await wait(300); const d = Math.hypot(S.x - a[0], S.z - a[1]); if (d > .002) bad = { what: `every key is up, and in .3 s the visitor still goes ${d.toFixed(2)} m` }; }

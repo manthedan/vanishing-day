@@ -42,6 +42,10 @@ A sky that stood still here boiled on a Mac, because that card rounds in another
 
 Two of its three limits don't depend on time at all: no more than 6 MB of a picture and 24 MB of numbers may go to the card in one go. The third is the longest moment the page could do nothing else, at most 160 ms. Other work on the machine can only make that longer. So a fixed piece of work is timed before and after, the quickest of three, and the wait is divided by how much slower than usual that was (at most 4 times), and a world only fails when the best of four tries is too long.
 
+## Families from elsewhere
+
+`--from DIR` runs the families in another folder with the same runner and `kit.js`; `--all` gives them every case they know. `tests/invariants/page` uses this.
+
 ## Adding a world
 
 Nothing needs to be added here. Three lists hold what a program can't know:
@@ -52,7 +56,7 @@ Nothing needs to be added here. Three lists hold what a program can't know:
 ## What it can't see
 
 - Whether a picture is beautiful or like the painter. It only notices what is torn, missing, doubled, stuck or restless.
-- Sound, keys and mouse, phones, and how fast it runs once loaded.
+- Phones, and how fast it runs once loaded. Sound, keys and mouse, and the order in which worlds come and go, are in `tests/invariants/`.
 - Known and left alone: jatte's figures are flat from the side, the people in the shower are flat close up, near leaves in the jungle cut through each other.
 - Numbers close to their limit, so that a small change may cross it: harbour in `still` on the other card (20 of 25), garden in `behind` (22 of 25), harbour in `crossing` (.95 of 1).
 - Other seeds than the default may, about once in two thousand cases, take something harmless for a fault: in `edge` leaves of the garden that happen to end along the canvas edge, in `crossing` two brush marks on Münter's wall that change places at the very rim of the screen. Look at the picture before you look for the bug.

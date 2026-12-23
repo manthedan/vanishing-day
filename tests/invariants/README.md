@@ -1,0 +1,51 @@
+# Laws nobody had written down
+
+`tests/bugs/` holds what has gone wrong before. This holds what must be true of the museum in general: about worlds coming and going, walking, guided walks, drawing pictures inside pictures, files, and the buttons. Everything runs the real code in `web/`; nothing of it is copied here.
+
+    node tests/invariants/run.mjs                    everything, about three minutes
+    node tests/invariants/run.mjs life wiring        these families
+    node tests/invariants/run.mjs wiring --world sun one world (families that run in the page)
+    node tests/invariants/run.mjs life --replay '…'  one case, as printed by a failure
+    EVERY=1 node tests/invariants/run.mjs            every case there is, about an hour
+    node tests/invariants/witness.mjs                does every law notice when it is broken? about ten minutes
+
+A failure is made as small as it goes, and printed with the command that repeats it. The same seed gives the same cases.
+
+## Without a browser: `bench/`
+
+`museum.mjs` runs the real `main.js`, engine and hall in node, against a make-believe page, clock, network, loudspeaker and graphics card. Whatever the page waits for (a timer, a download, a picture being unpacked, the next frame, the card) becomes a task, and one step runs exactly one of them. So the graphics card can go at every single place where the page waits, or during any call, and every run can be repeated. The card knows each thing made on it, on which card, by whom, and whether it was given back.
+
+| family | law | what it goes through |
+|---|---|---|
+| `life` | Whatever the card does and wherever the visitor goes, the museum comes to rest: the world you stand in, the one round it and every picture open before you are ready; no world is given up that could be had; nothing is drawn with what was given back; nothing is left on the card that no world knows of; never more worlds than fit; the page goes on drawing. | The card lost at every step of five openings and visits, and back after 1 to 60 more; lost during every call of the first 1500; a world given back at every step; stories of up to nine events. |
+| `places` | The same from everywhere you can stand, with the real plan and the real frames; and then nothing more is hung or given back. | A grid over the hall, three places in every world, walks between up to five places; computers and phones. |
+| `desk` | Whatever is pressed, in any order: you go where you asked; every guided walk ends, doesn't jump, and leaves you standing; with every key up nothing moves; off is silent and on is as loud as the place you are in. | Every two things after one another from five beginnings; stories of up to 17 events. The keyboard behaves like a Mac's: with Cmd down, no key is said to come up; with Option down, it comes up under another name. |
+| `downloads` | Whichever files are missing, cut off or nine seconds late: the others hang, nothing is asked for over and over, a world that lacks a file isn't shown, and who can't be shown anything is told so. | Every file alone in three ways; up to seven at once. |
+| `files` | What Python wrote is what the page reads: files, sizes, frames, strokes, packed numbers (both ways a browser can unpack them), colours, order. | Every world and every packed file. |
+
+The worlds in the first, third and fourth are toys (`toys.mjs`) with the habits of the real ones on the card, and next to nothing in them.
+
+## In the page: `page/`
+
+The same shape as the families in `tests/bugs/`, run by its `run.mjs --from tests/invariants/page`, for every real world.
+
+| family | law |
+|---|---|
+| `wiring` | A world gives its shaders every number and picture they ask for, all of them numbers; uses nothing another world left bound; leaves the card as it found it; never more than one picture open inside another, and each one closed again. |
+| `across` | In over the frame and straight back out: the same place, height, speed and direction. The maps of hall and world undo each other. |
+| `stride` | A frame that took long carries nobody through what would have stopped them in short ones. |
+| `loss` | The card goes at any call while a world is being hung, or while you stand in it: it hangs again by itself and looks as before. |
+| `halfway` | A world given back at any moment of its build leaves nothing on the card. |
+| `pick`, `idle` | With the museum running by itself: a picture chosen from the list is where you are a moment later; standing still, everything comes to rest. |
+
+## What is assumed
+
+- The make-believe card loses everything at once, at any call. Browsers do less than that. Half the runs hand out `null` for things made on a lost card, as some do. It draws nothing: whether a picture is right is for the page.
+- A page may lose the card any number of times, but gets it back only after it has heard that it went.
+- A world whose files can't be had is given up for the whole visit. When it is the first picture, the page says so and doesn't start. A download that never ends at all is not tried.
+- Two exceptions stand in `page/wiring.js`, with the reason: numbers that a world leaves at 0 on purpose (train, shower), and a mirror its shader doesn't look at when it hasn't been drawn (harbour).
+- `stride` compares one frame of a twentieth of a second, the longest there is, at a run, with 60 to 480 frames a second. Guided walks are not cut into short steps.
+
+## When you change something
+
+A new law needs a line in `witness.mjs`: which text in `web/` upholds it. The text is taken out in a copy, and the law must fail by its own name. If the text isn't there any more, `witness.mjs` says so.

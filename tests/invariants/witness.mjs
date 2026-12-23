@@ -69,7 +69,7 @@ export const WITNESSES = [
   ['wiring', 'every number that goes to the card is one', ['worlds/keitele/world.js', 'max(-1, 1 - 2 * (i + r()) / N)', '1 - 2 * (i + r()) / N'], 'keitele'],
   ['wiring', 'a world leaves the card as it found it', [WORLD, '// late: marks painted over his canvas\n    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);', '\n'], 'sun'],
   ['wiring', 'every picture that was opened in a frame is closed again', [SCENE, '    seal(c ?? w, H, ref);\n', ''], 'sun'],
-  ['wiring', 'no two pictures of a world want the same slot', [WORLD, 'T(UNIT.uGround,', 'T(UNIT.uSky,'], 'sun'],
+  ['wiring', 'no two pictures of a world want the same slot', [WORLD, 'T(UNIT.uGround,', 'T(UNIT.uSky,'], 'field'],
   ['wiring', 'every picture has a slot that every card has', [GL, 'uTab: 6', 'uTab: 16'], 'sun'],
   ['across', 'a place moves by', [GL, 'rot(v, Math.cos(p.yaw), -Math.sin(p.yaw)); return [q[0] + p.x', 'rot(v, Math.cos(p.yaw), -Math.sin(p.yaw)); return [q[0] + p.x + 1e-6'], 'sun'],
   ['across', 'beside where it led', [VISITOR, 'world: c, x: x * K,', 'world: c, x: x * K + .001,'], 'sun'],
@@ -80,9 +80,9 @@ export const WITNESSES = [
   ['stride', 'one long frame carries you', [VISITOR, 'n = Math.ceil(v * dt / size / .03)', 'n = 1'], 'jatte'],
   ['loss', 'errors on the page', [MAIN, 'if (S.frozen || lost || gl.isContextLost()) return;', 'if (S.frozen || lost) return;'], 'keitele', { inside: true, back: 0 }],
   ['loss', 'given up', [WORLD, 'catch (e) { if (!gone()) throw e; } finally', 'finally'], 'sun'],
-  ['loss', 'is not as it was in the beginning', [WORLD, "canvas.addEventListener('webglcontextlost', () => { empty = null; });", ''], 'sun', { inside: true, back: 0 }],
+  ['loss', 'is not as it was in the beginning', [WORLD, "await T(UNIT.uAtlas, 'atlas');", "if (!this.once) await T(UNIT.uAtlas, 'atlas'); this.once = true;"], 'sun', { inside: true, back: 0 }],
   ['halfway', 'stay behind', [WORLD, 'if (!this.building) this.#clear(); }', 'this.#clear(); }'], 'rocket', { at: .749 }],
-  ['halfway', 'ready all the same', [WORLD, 'this.ready = !gone();', 'this.ready = true;'], 'sun', { at: .97 }],
+  ['halfway', 'ready all the same', [WORLD, 'this.ready = !gone();', 'this.ready = true;'], 'sun', { at: .5 }],
   ['pick', 'errors on the page', [MAIN, 'if (ready) { move(dt, want()); render(S); }', '{ move(dt, want()); render(S); }'], 'garden', {}],
   ['pick', 'and not before', [MAIN, 'const before = (w, back = 4.1) => { stopTour();', 'const before = (w, back = 4.1) => {'], 'sun', { walk: true }],
   ['pick', 'it is still on', [VISITOR, 'if (held && next.failed) return stopTour();', ''], 'sun', { gone: true }],
@@ -101,7 +101,7 @@ const list = WITNESSES.filter(([f, law]) => (!asked.length || asked.includes(f))
     for (const [f, from, to] of edits) { const b = done.get(f) ?? await readFile(web(f)); if (typeof from === 'function') { done.set(f, await from(b, (g) => readFile(web(g)))); continue; } const s = b.toString(), n = s.split(from).length - 1; if (n !== 1) throw new Error(`${f} has ${n} times: ${from}`); done.set(f, Buffer.from(s.replace(from, () => to))); }
     for (const [f, b] of done) { await mkdir(path.dirname(path.join(over, f)), { recursive: true }); await writeFile(path.join(over, f), b); }
     let hit, also = []; if (BENCH.includes(family)) { const { failures } = await run(path.join(HERE, 'bench', family + '.mjs'), { over, small: false }); hit = failures.find((q) => q.law.startsWith(law)); if (hit) hit = `${hit.count} cases, ${hit.what}`; also = failures.map((q) => q.law); }
-    else { const out = await page(family, over, world, one); also = out.split('\n').filter((l) => l.startsWith('      ') && !l.includes('again:') && !l.includes('picture:')).map((l) => l.trim()); hit = also.find((l) => l.includes(law)); if (!also.length) also = [out.trim().split('\n').at(-1)]; }
+    else { const out = await page(family, over, world, one); also = out.split('\n').filter((l) => /^ {7}(?!again: |picture: )/.test(l)).map((l) => l.trim()); hit = also.find((l) => l.includes(law)); if (!also.length) also = [out.trim().split('\n').at(-1)]; }
     console.log(`${hit ? 'fails, as it should' : 'NOT NOTICED        '}  ${family.padEnd(9)} ${law}  (${((performance.now() - t) / 1000).toFixed(0)} s)\n       ${(hit ?? also.join('; ')).slice(0, 260)}`); if (!hit) still.push(`${family}: ${law}`);
   } catch (e) { console.log(`COULD NOT BE TRIED   ${family.padEnd(9)} ${law}\n       ${e.message}`); still.push(`${family}: ${law}`); } finally { await rm(over, { recursive: true }); }
 }
