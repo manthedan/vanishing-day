@@ -62,7 +62,7 @@ export function tourAt(keys, t) {
 // want: { x, z, turn, fast } from the keys, the mouse or a thumb.
 export function move(dt, want) {
   if (S.tour) {
-    const T = S.tour, next = T.goals.find((g) => !g.ready); let held = false; if (next && next !== S.world) { const [x, z] = fromHall(next.parent, ...toHall(S.world, S.x, S.z)), [a, , b] = inward(next.pose, [x, 0, z]); held = Math.abs(a) < 4 && b > -.2 && b < 3.2; } if (!held) T.t += dt;
+    const T = S.tour, next = T.goals.find((g) => !g.ready); let held = false; if (next && next !== S.world) { const [x, z] = fromHall(next.parent, ...toHall(S.world, S.x, S.z)), [a, , b] = inward(next.pose, [x, 0, z]); held = Math.abs(a) < 4 && b > -.2 && b < 3.2; } if (held && next.failed) return stopTour(); if (!held) T.t += dt;     // wait before a picture that is still being hung; one that can't be had is as far as this walk goes
     const [hx, hz, ha, pitch] = tourAt(T.keys, T.t), [x, z] = fromHall(S.world, hx, hz); walk(x - S.x, z - S.z); S.yaw = fromHall(S.world, hx, hz, ha)[2]; S.pitch = pitch; if (T.t > T.length) stopTour();
   } else {
     S.yaw += want.turn * dt * 1.5; const size = Math.max(1, S.world.eye(S.x, S.z) / 1.6), sp = (want.fast ? 4.6 : 2.1) * size / Math.max(1, Math.hypot(want.x, want.z)), k = 1 - Math.exp(-dt * 9), c = Math.cos(S.yaw), s = Math.sin(S.yaw);
