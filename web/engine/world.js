@@ -97,8 +97,8 @@ export class World {
   }
   // Give up what is being built for a card that has gone. Resolves once nothing works on this world any more.
   stop() { this.turn++; this.ready = false; return this.building?.done.catch(() => {}); }
-  // Give the card's memory back. load() has kept the files, so build() can hang it again quickly.
-  free() { this.turn++; this.ready = false; this.#clear(); }
+  // Give the card's memory back. load() has kept the files, so build() can hang it again quickly. While a build is at work, what it has made stays with it; it stops at its next pause, and gives everything back then.
+  free() { this.turn++; this.ready = false; if (!this.building) this.#clear(); }
   #clear() { this.def.free?.(this); for (const [, t] of this.tex) gl.deleteTexture(t); for (const k in this.B) { gl.deleteBuffer(this.B[k].b); gl.deleteVertexArray(this.B[k].a); } for (const k in this.P) if (this.P[k]) gl.deleteProgram(this.P[k].p); this.tex = []; this.B = {}; this.P = {}; }
   // Pictures standing in this world, for trodden() in the ground shader: canvas centre, half width, facing.
   doors() { const d = this.doorData ??= new Float32Array(16); d.fill(0); this.kids.slice(0, 4).forEach(({ pose: p, D }, i) => d.set([p.x + 3.2 * Math.sin(p.yaw), p.z + 3.2 * Math.cos(p.yaw), D.hung.HW, p.yaw], i * 4)); return d; }
