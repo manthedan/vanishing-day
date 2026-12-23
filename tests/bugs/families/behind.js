@@ -27,8 +27,11 @@ async function look(w) {
     far[o] = v.z[b * v.w + a]; hit[o] = 1; for (let k = 0; k < 3; k++) for (let q = -1; q <= 1; q++) for (let r = -1; r <= 1; r++) seen[o * 3 + k] += v.c[((b + q) * v.w + a + r) * 4 + k] / 9;
   }
   // Some worlds keep a picture from which the things in front were taken out already. There it isn't what he saw, and needs no cleaning: own: most of the thing this cell belongs to is really there.
-  let first = null; const pics = pictures(w).sort((a, b) => a.e[0] - b.e[0]).map(({ e, full }) => {      // the painting itself comes first
-    const x = board(G, H); x.imageSmoothingQuality = 'high'; x.drawImage(full, 0, 0, G, H); const c = x.getImageData(0, 0, G, H).data, off = (o, d, n) => Math.abs(d[o * n] - c[o * 4]) + Math.abs(d[o * n + 1] - c[o * 4 + 1]) + Math.abs(d[o * n + 2] - c[o * 4 + 2]), same = hit.map((h, o) => +(h && off(o, seen, 3) < 90 && (!first || off(o, first, 4) < 24))); first ??= c;
+  // The whole painting is the one most like what he saw. (Seurat's world dips its colours from an island without people: a dark skirt taken for dark grass, and she would seem to be in it still.)
+  let first = null; const off = (c, o, d, n) => Math.abs(d[o * n] - c[o * 4]) + Math.abs(d[o * n + 1] - c[o * 4 + 1]) + Math.abs(d[o * n + 2] - c[o * 4 + 2]), pics = pictures(w).map(({ e, full }) => {
+    const x = board(G, H); x.imageSmoothingQuality = 'high'; x.drawImage(full, 0, 0, G, H); const c = x.getImageData(0, 0, G, H).data; return { e, full, c, unlike: hit.reduce((s, h, o) => s + (h && off(c, o, seen, 3)), 0) };
+  }).sort((a, b) => a.unlike - b.unlike).map(({ e, full, c }) => {
+    const same = hit.map((h, o) => +(h && off(c, o, seen, 3) < 90 && (!first || off(c, o, first, 4) < 24))); first ??= c;
     return { e, full, c, own: same.map((_, o) => { let n = 0, m = 0; for (let y = -12; y <= 12; y += 3) for (let x = -12; x <= 12; x += 3) { const a = o % G + x, b = (o / G | 0) + y, q = b * G + a; if (a >= 0 && b >= 0 && a < G && b < H && Math.abs(far[q] / far[o] - 1) < .25) { n++; m += same[q]; } } return m > n * .8 ? 1 : 0; }) };
   }), whole = far.map((_, o) => +pics.some((q) => q.own[o]));
   const edges = [[], []]; for (let j = 0; j < H; j++) for (let i = 6; i < G - 6; i++) { const o = j * G + i; if (whole[o] && far[o] < 40 * D.K) for (const e of [0, 1]) if (far[o + (e ? 4 : -4)] > 2 * far[o]) edges[e].push(o); }                  // where something stands before something much farther away: its left edges and its right edges
