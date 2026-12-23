@@ -165,7 +165,8 @@ float guard(vec3 X, float reach, float seed) {
 // The ground: strokes laid on a grid that follows the viewer. The world says what grows where, in w.lay:
 //   void lay(vec2 xz, float d, vec3 h, vec3 k, vec3 e, inout Lay s)
 // xz: place, d: metres from the viewer, h k e: nine random numbers. h.xy place the stroke in its cell, so use h.z, k and e.
-export const groundStrokes = (D, w, ranges) => [common(D, w.terrain) + palette(ranges) + guard + `
+// w.strip: how far past his spot, in metres of the hall, the strokes along the edge of the canvas may come right up to it. Until then a strip of bare ground is seen there: come sooner where that has another colour than what he painted.
+export const groundStrokes = (D, w, ranges) => [common(D, w.terrain) + palette(ranges) + guard.replace('.1, 1.3', w.strip ?? '.1, 1.3') + `
 uniform sampler2D uTab, uGround, uPaint; uniform int uN, uLevel; uniform float uCell, uR0, uR1, uCov;
 out vec2 vUV, vQ; out vec3 vTint; out float vG, vSeed;
 struct Lay {

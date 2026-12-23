@@ -41,7 +41,7 @@ export default {
   },
   frame: { H: 2065, HOR: 1530, HW: 1.42 },
   files: { sprites: 'sprites.webp', walls: 'walls.bin', bricks: 'bricks.bin', church: 'church.png', flat: 'flat.jpg' },
-  height, terrain, skyish: 0, sound: { wind: .7, leaves: .35 }, light: [1, .99, .95],
+  height, terrain, skyish: 0, strip: '.02, .35', sound: { wind: .7, leaves: .35 }, light: [1, .99, .95],
   tone: plan + `vec3 tone(vec3 X) {
     vec2 m = X.xz; if (river(m) < 0.) return vec3(.22, .36, .62);
     if (!onPlan(m)) return mix(vec3(.44, .51, .18), vec3(.62, .49, .13), smoothstep(-10., 30., X.z + 20. * vnoise(m * .02)));

@@ -24,7 +24,7 @@ export default {
   },
   frame: { H: 1104, HOR: 700, HW: 2.4 },
   files: { sky2: 'sky2.png', rowing: 'rowing.jpg', forms: 'forms.bin', small: 'small.jpg' },
-  height, terrain, reach: 290, lift: 0, skyish: 0, sound: { wind: 1 }, light: [1, .97, .9], cover: 1.05, rings: 8,
+  height, terrain, reach: 290, lift: 0, skyish: 0, sound: { wind: 1 }, light: [1, .97, .9], cover: 1.05, rings: 8, strip: '.02, .35',
   background, sky: false,
   tone: laws + spread + `
   const float X0 = -60., Z0 = -42., EXT = 150.; const vec3 LAND[11] = vec3[11](vec3(.80, .66, .30), vec3(.68, .46, .42), vec3(.13, .13, .28), vec3(.82, .76, .66), vec3(.42, .52, .30), vec3(.16, .32, .24), vec3(.60, .40, .20), vec3(.36, .26, .36), vec3(.10, .09, .12), vec3(.25, .36, .58), vec3(.62, .26, .16));

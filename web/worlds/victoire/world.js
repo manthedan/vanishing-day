@@ -30,7 +30,7 @@ export default {
   },
   frame: { H: 1274, HOR: 800, HW: 1.7, EYE: 2.4 },
   files: { mount: 'mount.bin', view2: 'view2.bin', courtauld: 'courtauld.jpg' },
-  height: land, terrain: `float x = p.x, z = p.y; return ${lie};`,
+  height: land, strip: '.02, .35', terrain: `float x = p.x, z = p.y; return ${lie};`,
   reach: 380, rings: 8, cover: 1, skyish: 0, full: 44,
   sound: { wind: .5, leaves: .25 }, light: [1, .97, .9], sky: false,
   sway: `float swayOf(float kind, vec3 X) { return kind == 9. ? .45 : kind >= 10. && kind < 14. ? .22 : 0.; }`,
