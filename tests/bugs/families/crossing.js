@@ -2,10 +2,12 @@
 import { S, p, before, see, patches, fresh, size, mark, round } from '../kit.js';
 
 export const STEP = .001;                                              // hall metres before and beyond the canvas: so little that nothing may have shifted
+// A hair of time passes as well: a world that is only posed for a picture may show at once what a visitor sees come up slowly (the storm in ejiri).
+const anew = (w) => { fresh(); w.step(1e-6, null); };
 // The same eye, a hand's breadth before the canvas and just as far beyond it.
 export function pair(w, { x, yaw, pitch }) {
-  size(960, 540); before(w, x, 3.2 - STEP, yaw, pitch); const y = S.y; fresh(); S.y = y; const out = see(true);
-  const K = w.D.K; p.place(w, x * K, (3.2 + STEP) * K, yaw, pitch); S.y = (y - (w.pose.y || 0)) * K; const Y = S.y; fresh(); S.y = Y; const inn = see(true), near = .6, side = (i, x, y) => { const a = ((x + .5) / inn.w * 2 - 1) / inn.foc[0], b = ((y + .5) / inn.h * 2 - 1) / inn.foc[1]; return (inn.r[2] * a + inn.u[2] * b + inn.f[2]) / Math.hypot(a, b, 1) < .15; };
+  size(960, 540); before(w, x, 3.2 - STEP, yaw, pitch); const y = S.y; anew(w); S.y = y; const out = see(true);
+  const K = w.D.K; p.place(w, x * K, (3.2 + STEP) * K, yaw, pitch); S.y = (y - (w.pose.y || 0)) * K; const Y = S.y; anew(w); S.y = Y; const inn = see(true), near = .6, side = (i, x, y) => { const a = ((x + .5) / inn.w * 2 - 1) / inn.foc[0], b = ((y + .5) / inn.h * 2 - 1) / inn.foc[1]; return (inn.r[2] * a + inn.u[2] * b + inn.f[2]) / Math.hypot(a, b, 1) < .15; };
   const skip = (i, x, y) => out.z[i] < near || inn.z[i] < near * K || side(i, x, y);
   const big = patches(out, inn, { r: 2, skip }).map((b) => ({ ...b, over: b.d / LIMIT })), small = patches(out, inn, { skip }).map((b) => ({ ...b, over: b.d / (8 + b.rest) / STANDS_OUT }));
   return { out, inn, bad: [...big, ...small].sort((a, b) => b.over - a.over) };   // (the frame itself is within arm's reach, and right along the canvas you see its edge)
