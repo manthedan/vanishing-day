@@ -57,6 +57,8 @@ export default {
     const raw = await files.reeds.arrayBuffer(), [n, lib] = new Float32Array(raw, 0, 4), half = new Uint16Array(raw, 16 + lib * 16), f16 = (h) => { const e = (h >> 10) & 31, f = h & 1023, g = h >> 15 ? -1 : 1; return e ? g * 2 ** (e - 15) * (1 + f / 1024) : g * 2 ** -14 * f / 1024; };
     s.shapes = new Float32Array(raw.slice(16, 16 + lib * 16)); const r = s.reeds = new Float32Array(n * 8); for (let i = 0; i < n; i++) { if (!(i & 255)) await breathe(); const v = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => f16(half[i * 8 + k])); r.set([v[0], v[1], v[2], v[7], v[3], v[4], v[5], v[6]], i * 8); }
 
+    // Some leaves and twigs were measured a hand nearer than the paper, where nothing is drawn from the hall: they go just behind it, and stay in the same order.
+    const behind = (z) => (z < 7.1 ? 7.1 - (7.1 - z) * .3 : z); for (const c of scene.cards) { if (c.kind === 'tuft') c.z = behind(c.z); if (c.line) for (const p of c.line) p[2] = behind(p[2]); }
     const rnd = random(5), all = [-2, -1, 1e3, 1e4], cards = [], card = (c, kind, z, seen = all, { at, size = 1 } = {}) => { const [x0, y0, x1, y1] = c.box, p = at ?? place(D, (x0 + x1) / 2, (y0 + y1) / 2, z); cards.push(...p, kind, (x1 - x0) / 2 / D.F * z * size, (y1 - y0) / 2 / D.F * z * size, rnd() * 6.28, 0, ...c.uv, ...seen); return p; };
     const of = (k) => scene.cards.filter((c) => c.kind === k), by = Object.fromEntries(scene.cards.map((c) => [c.name, c]));
     for (const c of of('man')) { const p = card(c, 1, c.z); BLOCK.push([p[0], p[2], .36]); }
