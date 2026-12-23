@@ -31,7 +31,7 @@ void main() {
   if (X.y < terrain(X.xz) || (onBridge(X.xz) && X.y < -2.6 && uP.y < -2.) || k.x < uOpen * .93) return;
   vec2 a = vec2(dot(W, uR), dot(W, uU)) - v.xy / v.z * dot(W, uFw); float al = length(a); a /= max(al, 1e-3); float L = (id % 3 == 0 ? mix(4., 13., k.y) : mix(1.2, 4.6, k.y)) * clamp(al, .35, 1.3), wd = L * mix(.02, .07, k.z * k.z);
   vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1., off = a * q.x * L * .5 + vec2(-a.y, a.x) * q.y * wd * .5; gl_Position = projCard(X, off, 0.);
-  vA = (uMode == 0 ? .12 : mix(.16, .40, k.x)) * smoothstep(0., .18, ph) * (1. - smoothstep(.55, 1., ph)) * smoothstep(1.2, 4., d) * (1. - smoothstep(box.x * .38, box.x * .5, d)); vWipe = ph * 3.2 - (q.x * .5 + .5);
+  vA = mix(.12, mix(.16, .40, k.x), uMode == 0 ? smoothstep(.3, 3.1, uP.z / uK) : 1.) * smoothstep(0., .18, ph) * (1. - smoothstep(.55, 1., ph)) * smoothstep(1.2, 4., d) * (1. - smoothstep(box.x * .38, box.x * .5, d)); vWipe = ph * 3.2 - (q.x * .5 + .5);
   int tile = 20 + int(k.z * 3.99); vUV = (vec2(tile % ${COLS}, tile / ${COLS}) + vec2(q.x * .495 + .5, .5 - q.y * .495)) / vec2(${COLS}., ${ROWS}.);
   vec3 c = skyTo(normalize(vec3(v.x * uR + v.y * uU + v.z * uFw) + vec3(0., .25 * d, 0.))); vTint = mix(c, vec3(.93, .91, .84), .35 + .3 * k.x) * (k.y < .22 ? vec3(.66, .70, .80) : vec3(1.05));
 }`, sh.common(D) + `
@@ -48,19 +48,19 @@ export class Weather {
   puff(p, v, size, life, warm, near = 1.6, soot = 0) { if (this.puffs.length < 260) this.puffs.push({ p, v, size, life, age: 0, warm, near, soot, turn: Math.random() * 6.28, spin: (Math.random() - .5) * .3, tile: 12 + Math.random() * 8 | 0 }); }
   step(dt) { for (const q of this.puffs) { q.age += dt; const slow = Math.exp(-q.age * .5); for (let i = 0; i < 3; i++) q.p[i] += (q.v[i] * slow + [-1.5, .35, -.5][i] * (1 - slow)) * dt; } this.puffs = this.puffs.filter((q) => q.age < q.life); }
   // Everything that hangs in the air as seen from V, farthest first.
-  gather(V, time, { flash = 0, open = 0, sun = 0, inside = true, height, fire = null }) {
+  gather(V, time, { flash = 0, open = 0, sun = 0, air = 1, height, fire = null }) {
     const [px, py, pz] = V.pos, f = V.f, rows = this.rows; let n = 0; const put = (x, y, z, a, w, h, turn, tile, c, near) => {
       if (n >= MOST || a < .01) return; const dx = x - px, dy = y - py, dz = z - pz, q = dx * f[0] + dy * f[1] + dz * f[2]; if (q < .4) return; if (Math.abs(dx * V.r[0] + dz * V.r[2]) > q / V.foc[0] + w * .7) return;
       const r = rows[n++], m = this.mean[tile]; r[0] = q; r[1] = x; r[2] = y; r[3] = z; r[4] = a; r[5] = w; r[6] = h; r[7] = turn; r[8] = tile; for (let i = 0; i < 3; i++) r[9 + i] = clamp(c[i] / m[i], .3, 2.2); r[12] = near;
     };
-    if (inside) {
+    if (air > 0) {
       const S = 15, R = 7, ci = Math.floor(px / S), cj = Math.floor(pz / S);
       for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) for (let k = 0; k < 3; k++) {
         const a = hash(i, j, k), b = hash(i, j, k + 17), c = hash(i, j, k + 31), e = hash(i, j, k + 53); if (e < .12 + (k === 2 ? .2 : 0)) continue;
         const x = (i + a) * S + 5 * Math.sin(time * .05 * (1 + c) + b * 6), z = (j + b) * S + 4 * Math.sin(time * .04 + a * 6), d = Math.hypot(x - px, z - pz); if (d > R * S) continue;
         const y = k === 0 ? height(x, z) + 1.5 + 3 * c : k === 1 ? -3 + 5 * c : 4 + 8 * c, az = Math.atan2(x - px, z - pz), col = this.colour(az, .03 + .05 * k + .1 * c, open, sun), l = .9 + .22 * b, gold = flash * .8, breath = .72 + .28 * Math.sin(time * .11 + e * 40);
         const clear = open > 0 ? 1 - .8 * ease(0, 1, open * 2 - .5 + .6 * Math.cos(az - sun)) : 1;
-        put(x, y, z, (.34 + .22 * c) * breath * clear * (1 + .5 * flash) * (1 - ease(R * S * .72, R * S, d)), 15 + 15 * c, 6 + 6 * a, -Math.cos(az) * (.42 + .3 * b) * (b < .8 ? -1 : .2), a * 12 | 0, col.map((v, q) => mix(v * l, [250, 233, 184][q], gold)), 13 - 5 * flash);
+        put(x, y, z, air * (.34 + .22 * c) * breath * clear * (1 + .5 * flash) * (1 - ease(R * S * .72, R * S, d)), 15 + 15 * c, 6 + 6 * a, -Math.cos(az) * (.42 + .3 * b) * (b < .8 ? -1 : .2), a * 12 | 0, col.map((v, q) => mix(v * l, [250, 233, 184][q], gold)), 13 - 5 * flash);
       }
       if (flash > .02) for (let i = 0; i < 26; i++) { const a = i * 2.4 + time * .1, d = 3.5 + 9 * hash(i, 3, 1), y = py - 1.2 + 4 * hash(i, 5, 2); put(px + Math.sin(a) * d, y, pz + Math.cos(a) * d, flash * (.4 + .35 * hash(i, 1, 7)), 5 + 6 * hash(i, 2, 2), 2.6 + 3 * hash(i, 9, 2), .6 * Math.sin(i), 12 + (i % 8), [252, 236 - 16 * (i % 3), 190 - 34 * (i % 3)], 2.4); }
     }

@@ -142,6 +142,7 @@ function home(S, x, z, lo, near) { for (let r = .3; r < 14; r += .35) for (let a
 
 function drawAir(w, V) {
   const s = w.state, { gl } = drawAir, inside = V.mode === 1; if (V.t < .6 || !w.P.veil) return;
+  const air = inside ? 1 : ease(.3, 3.1, V.pos[2] / w.D.K);              // from his spot to the frame the weather comes up, so that stepping over changes nothing
   gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
   if (w.P.heaven && V.t > .6) { const u = w.use(w.P.heaven, V); gl.uniform1f(u.uSoft, .9); gl.bindVertexArray(w.B.heaven.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w.B.heaven.n); }
   if (inside && s.open > .001) { const u = w.use(w.P.sunset, V); s.sunset.uniforms(u, gl, s); gl.bindVertexArray(w.B.sunset.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w.B.sunset.n); }
@@ -152,7 +153,7 @@ function drawAir(w, V) {
     if (s.phase !== 'gone' && s.paint < 1) { u = w.use(w.P.train, V); gl.uniform3f(u.uMove, TX * s.dz, 0, s.dz); gl.uniform1f(u.uFull, 20); gl.uniform1f(u.uLaid, 1 - s.paint); gl.uniform1f(u.uSoft, .4); gl.bindVertexArray(w.B.train.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w.B.train.n); }
     for (const k of ['ground', 'solids', 'train']) { gl.useProgram(w.P[k].p); gl.uniform1f(w.P[k].u.uSoft, 0); }
   }
-  const n = s.weather.gather(V, w.time, { flash: s.flash, open: s.open, sun: SUNWARD, inside, height: (x, z) => at.ground(x, z), fire: s.phase === 'run' ? [MID + TX * (HOME + s.dz), RAIL + 1.7, HOME + s.dz, s.fire] : null });
+  const n = s.weather.gather(V, w.time, { flash: s.flash, open: s.open, sun: SUNWARD, air, height: (x, z) => at.ground(x, z), fire: s.phase === 'run' ? [MID + TX * (HOME + s.dz), RAIL + 1.7, HOME + s.dz, s.fire] : null });
   if (n) { w.use(w.P.veil, V); gl.bindVertexArray(w.B.veil.a); gl.bindBuffer(gl.ARRAY_BUFFER, w.B.veil.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, s.weather.data, 0, n * 12); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); }
   if (s.open < .97) { w.use(w.P.rain, V); gl.bindVertexArray(w.B.veil.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round(720 * (1 - .9 * s.open))); }
   gl.disable(gl.BLEND); gl.depthMask(true);
