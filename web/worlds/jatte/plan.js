@@ -29,7 +29,7 @@ export function keep(x, z, S, w) {
   for (let n = 0; n < 3; n++) {
     for (const [ax, az, bx, bz, r] of solid) { if (Math.abs(x - ax) > 3 + r || Math.abs(z - az) > 3 + r) continue; const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz + 1e-6), 0, 1), px = ax + dx * t, pz = az + dz * t, d = Math.hypot(x - px, z - pz); if (d < r) { const k = d > 1e-4 ? r / d : 0; x = px + (x - px) * k + (d > 1e-4 ? 0 : r); z = pz + (z - pz) * k; } }
     const deckish = z > DECK.z0 - .05 && z < DECK.z1 + .05 && x > DECK.x0 - 1.5 && x < DECK.x1 + 1.5, [u, v] = local2(x, z), t = shore2(v) - u; onW = t > -.5;
-    if (deckish && !(x - shore(z) > .9) && !(t > .55)) { const m = -.05 + .27 * clamp(Math.min(.9 - x + shore(z), .55 - t) / .4, 0, 1); z = clamp(z, DECK.z0 + m, DECK.z1 - m); continue; }
+    if (deckish && !(x - shore(z) > .9) && !(t > .55)) { const m = -.05 + .27 * clamp(Math.min(.9 - x + shore(z), .55 - t) / .4, 0, 1); z = clamp(z, DECK.z0 + m, DECK.z1 - m - .22 * (1 - ss(.3, 1.2, Math.abs(x - DECK.x0)))); continue; }      // at its far end the bank falls away beside the last plank
     if (onW && !(x - shore(z) > .5)) { const v2 = clamp(v, -9, 24), u2 = clamp(u, -13, shore2(v2) - .55); if (!deckish || t < .55) [x, z] = world2(u2, v2); else { [x, z] = world2(clamp(u, -13, 99), v2); } continue; }
     z = clamp(z, -43, 72); if (!deckish) x = Math.max(x, shore(z) + .95); x = Math.min(x, edge(z) - .6);
   }
