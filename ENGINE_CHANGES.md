@@ -21,3 +21,10 @@
 - New in a world's definition: `strip` (ground strokes come up to the edge of the canvas sooner) and `enter()` (called when a visitor steps over the frame).
 - A guided walk that starts behind a bench now goes round it (`roundBenches` in visitor.js).
 - `free()` gives back everything a world had on the card, programs and vertex arrays too, also when it is freed half way through loading.
+
+## Laws nobody had written down
+- `tests/invariants/`: what must be true of the museum in general, tried out in every order. `node tests/invariants/run.mjs wiring --world <name>` tells you whether your world gives its shaders all they ask for (and no NaN) and leaves the graphics card as it found it.
+- `build()` (world.js): one build of a world at a time. One that was overtaken, because the world was freed or the card went, stops at its next pause, gives back what it made, and is no failure; the next one waits for it. `free()` during a build leaves the clearing up to that build, so `w.tex`, `w.B` and `w.P` stay what they are until your `build()` has ended. New: `stop()`.
+- A new card gets nothing until the work for the last one has ended (`open()` in main.js), and nothing is drawn or walked in that isn't ready (`show()`).
+- Only what may stay is hung (`stock()`): standing still between many pictures no longer builds and frees for ever.
+- visitor.js: a guided walk starts from standing, and ends before a picture that can't be had. Walking goes in steps of three centimetres at most (times the size of the world), so `walk()` in your world is called several times in a slow frame.
