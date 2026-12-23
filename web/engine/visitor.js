@@ -17,7 +17,7 @@ export function eyeHeight() {
 export function place(w, x, z, yaw = 0, pitch = 0) { const from = S.world; Object.assign(S, { world: w, x, z, yaw, pitch, vx: 0, vz: 0 }); S.y = eyeHeight(); if (from !== w) on.cross(w, from); }
 export const front = (w, back = 0) => [w.parent, ...((q) => [q[0], q[2]])(outward(w.pose, [0, 0, -back])), w.pose.yaw];      // standing before a picture
 
-function enter(c, [x, , z]) { const K = c.D.K, from = S.world; Object.assign(S, { world: c, x: x * K, z: z * K, y: (S.y - (c.pose.y || 0)) * K, yaw: S.yaw - c.pose.yaw }); [S.vx, S.vz] = turn(S.vx * K, S.vz * K, c.pose.yaw); on.cross(c, from); }
+function enter(c, [x, , z]) { const K = c.D.K, from = S.world; c.def.enter?.(); Object.assign(S, { world: c, x: x * K, z: z * K, y: (S.y - (c.pose.y || 0)) * K, yaw: S.yaw - c.pose.yaw }); [S.vx, S.vz] = turn(S.vx * K, S.vz * K, c.pose.yaw); on.cross(c, from); }
 function leave(x, z) { const w = S.world, K = w.D.K, q = outward(w.pose, [x / K, 0, z / K]); Object.assign(S, { world: w.parent, x: q[0], z: q[2], y: S.y / K + (w.pose.y || 0), yaw: S.yaw + w.pose.yaw }); [S.vx, S.vz] = turn(S.vx / K, S.vz / K, -w.pose.yaw); on.cross(w.parent, w); }
 const turn = (x, z, a) => [x * Math.cos(a) - z * Math.sin(a), x * Math.sin(a) + z * Math.cos(a)];
 

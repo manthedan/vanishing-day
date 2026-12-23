@@ -103,6 +103,7 @@ export default {
   },
 
   reset(w) { const s = w.state; Object.assign(s, { phase: 'home', dz: 0, v: 0, first: true, paint: 1, inside: 0, away: 9, gone: 0, passed: 0, fire: 0, flash: 0, open: 0, waited: 0, since: 0, hare: { x: 0, z: 17, home: true }, t: 0 }); if (s.weather) s.weather.puffs = []; low = false; shake = 0; S0 = null; },
+  enter() { low = false; },                                              // over the frame you come onto the bridge, whatever was last time
   walk(x, z, S, w) {
     S0 = S; const s = w.state; if (S.z < at.ZC - .01 && z < at.ZC - .01 && S.world !== w) return [x, z];
     const near = s.phase === 'run' && HOME + s.dz < S.z + 70 && HOME + s.dz + LENGTH > S.z - 6, inn = [Math.max(-71, Math.min(87, S.x)), S.z];
