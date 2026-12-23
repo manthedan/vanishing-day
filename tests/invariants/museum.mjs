@@ -1,0 +1,136 @@
+// The museum without a browser: the real main.js, engine and hall from web/, run in node against a make-believe page, clock and graphics card.
+// Nothing happens by itself here. Whatever the page is waiting for (a timer, a download, a picture being unpacked, the next frame) becomes a task, and step() runs exactly one of them, always in the same order. So a run is its list of outside events, and can be repeated.
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+
+export const ROOT = path.join(import.meta.dirname, '../..');
+const sources = new Map(), source = (dirs, p) => { const key = dirs.join('|') + '|' + p; if (!sources.has(key)) sources.set(key, dirs.map((d) => { try { return readFileSync(path.join(d, p), 'utf8'); } catch { return null; } }).find((t) => t !== null) ?? (() => { throw new Error('no file ' + p); })()); return sources.get(key); };
+
+// ---------- the graphics card ----------
+// Knows every object made on it, which card it was made on (cards: how many there have been), and whether it was given back.
+const KINDS = ['Texture', 'Buffer', 'Program', 'Shader', 'VertexArray', 'Framebuffer', 'Renderbuffer'];
+const WRITES = ['texSubImage2D', 'texImage2D', 'texStorage2D', 'texSubImage3D', 'texStorage3D', 'texParameteri', 'texParameterf', 'generateMipmap', 'bufferData', 'bufferSubData', 'renderbufferStorage'];
+// Who is at work: the build of a world, followed through all its pauses, or nobody in particular (a frame, the page itself).
+export const who = new AsyncLocalStorage(); let builds = 0;
+export function name(w) { const build = w.build; w.build = function () { return who.run(`build ${++builds} of ${w.name}`, () => build.call(w)); }; }
+const NAMES = { ACTIVE_UNIFORMS: 'ACTIVE_UNIFORMS', LINK_STATUS: 'LINK_STATUS', TEXTURE0: 0, TEXTURE_2D: 'TEXTURE_2D', TEXTURE_2D_ARRAY: 'TEXTURE_2D_ARRAY' };
+export class Card {
+  live = new Set(); cards = 1; lost = false; calls = 0; made = 0; gone = 0; wrong = []; loseAt = 0; program = null; unit = 0; bound = new Map();
+  // nulls: on a card that has gone, some browsers hand out null for a new object, others an object that does nothing.
+  constructor({ nulls = false, onlost }) {
+    this.nulls = nulls; this.onlost = onlost; const card = this;
+    this.gl = new Proxy({}, { get(t, k) { if (typeof k !== 'string') return undefined; if (k in t) return t[k]; if (/^[A-Z]/.test(k)) return t[k] = k in NAMES ? NAMES[k] : /^TEXTURE\d+$/.test(k) ? +k.slice(7) : k; const f = card[k] ?? card.#plain(k); return t[k] = (...a) => { card.calls++; if (card.loseAt && card.calls === card.loseAt) card.lose(); return f.apply(card, a); }; } });
+  }
+  lose() { if (this.lost) return; this.lost = true; this.live.clear(); this.bound.clear(); this.onlost(); }
+  giveBack() { this.lost = false; this.cards++; this.live.clear(); this.bound.clear(); this.program = null; }
+  #plain(k) {
+    const made = k.match(/^create(\w+)$/)?.[1], gone = k.match(/^delete(\w+)$/)?.[1], bind = k.match(/^bind(\w+)$/)?.[1];
+    if (KINDS.includes(made)) return () => { if (this.lost) return this.nulls ? null : { kind: made, card: -1 }; const o = { kind: made, card: this.cards, dead: false, by: who.getStore() }; this.live.add(o); this.made++; return o; };
+    if (KINDS.includes(gone)) return (o) => { if (!o) return; if (o.kind !== gone) this.wrong.push(`${k} was given a ${o.kind}`); o.dead = true; this.gone++; this.live.delete(o); for (const [at, q] of this.bound) if (q === o) this.bound.delete(at); };
+    if (bind === 'VertexArray') return (o) => { if (o) this.use(o, k); };
+    // As on a real card: what can't be bound leaves in place what was bound before, and whatever is written next goes there.
+    if (bind) return (at, o) => { if (this.lost) return; const slot = bind === 'Texture' ? `${at} ${this.unit}` : at; if (!o) this.bound.delete(slot); else if (this.use(o, k)) this.bound.set(slot, o); };
+    if (WRITES.includes(k)) return (at) => { if (this.lost) return; const o = this.bound.get(/^tex|Mipmap/.test(k) ? `${at} ${this.unit}` : at), me = who.getStore(); if (o && me && o.by !== me) this.wrong.push(`${me} writes into a ${o.kind} of ${o.by ?? 'everybody'} (${k})`); };
+    return () => undefined;
+  }
+  // Can it be used? In a frame it must be: drawing with something that was given back, or that was made on an earlier card, is a fault. A build that was overtaken may still try.
+  use(o, how) { if (this.lost) return false; const bad = o.dead ? 'that was already given back' : o.card !== this.cards ? `from ${o.card < 0 ? 'a card that had gone' : 'an earlier card'}` : ''; if (bad && !who.getStore()) this.wrong.push(`${how}: a ${o.kind} ${bad}`); return !bad; }
+  isContextLost() { return this.lost; }
+  activeTexture(u) { this.unit = u; }
+  useProgram(p) { if (p) this.use(p, 'useProgram'); this.program = p; }
+  // A browser refuses these outright when they are given nothing.
+  shaderSource(o) { if (!o) throw new TypeError("Failed to execute 'shaderSource': parameter 1 is not of type 'WebGLShader'"); }
+  compileShader(o) { if (!o) throw new TypeError("Failed to execute 'compileShader': parameter 1 is not of type 'WebGLShader'"); }
+  attachShader(p, o) { if (!p || !o) throw new TypeError("Failed to execute 'attachShader': parameter 1 is not of type 'WebGLProgram'"); }
+  linkProgram(p) { if (!p) throw new TypeError("Failed to execute 'linkProgram': parameter 1 is not of type 'WebGLProgram'"); }
+  getExtension(n) { return this.lost ? null : n === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: 'COMPLETION' } : n === 'EXT_texture_filter_anisotropic' ? { TEXTURE_MAX_ANISOTROPY_EXT: 'ANISO' } : null; }
+  // A program is ready the second time it is asked for.
+  getProgramParameter(p, k) { if (!p) throw new TypeError("Failed to execute 'getProgramParameter': parameter 1 is not of type 'WebGLProgram'"); if (this.lost) return null; if (k === 'COMPLETION') return (p.asked = (p.asked ?? 0) + 1) > 1; return k === 'LINK_STATUS' ? true : 0; }
+  getShaderInfoLog() { return ''; } getProgramInfoLog() { return ''; } getUniformLocation() { return this.lost ? null : {}; } getActiveUniform() { return this.lost ? null : { name: 'x' }; }
+  getParameter(k) { return this.lost ? null : k === 'MAX_SAMPLES' ? 4 : null; } isTexture(o) { return !!o && !o.dead && !this.lost && o.card === this.cards; }
+}
+
+// ---------- the page ----------
+class Thing {                                                          // anything in the page
+  constructor(tag, page) { this.tag = tag; this.page = page; this.style = {}; this.on = {}; this.hidden = false; this.textContent = ''; this.open = false; this.children = []; this.names = new Set(); this.attributes = {}; const names = this.names; this.classList = { add: (n) => { names.add(n); }, remove: (n) => { names.delete(n); }, contains: (n) => names.has(n), toggle: (n, y = !names.has(n)) => { y ? names.add(n) : names.delete(n); return y; } }; this.clientWidth = 640; this.clientHeight = 360; this.width = 640; this.height = 360; }
+  addEventListener(what, f, o) { (this.on[what] ??= []).push(f); }
+  // An event reaches what listens here and then the window. It says what happened to it.
+  fire(what, e = {}) { const ev = { type: what, target: this, key: '', code: '', pointerId: 1, pointerType: 'touch', clientX: 0, clientY: 0, prevented: false, preventDefault() { ev.prevented = true; }, ...e }; for (const f of [...this.on[what] ?? []]) this.page.guard(() => f(ev), what); return ev; }
+  append(...c) { this.children.push(...c); } setAttribute(k, v) { this.attributes[k] = String(v); } setPointerCapture() {} showModal() { this.open = true; } close() { this.open = false; }
+  getContext(k) { return k === 'webgl2' ? this.page.card.gl : { fillRect() {}, fillText() {}, drawImage() {}, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(128) }) }; }
+}
+// What the page plays. value: where each volume is heading, at once.
+class FakeAudio {
+  static all = []; sampleRate = 100; currentTime = 0; state = 'suspended'; constructor() { FakeAudio.all.push(this); }
+  createBuffer(c, n) { return { getChannelData: () => new Float32Array(n + 9001) }; } param() { return { value: 0, setTargetAtTime(v) { this.value = v; } }; }
+  node() { return { gain: this.param(), frequency: this.param(), Q: this.param(), connect() {}, start() {} }; } createBufferSource() { return this.node(); } createGain() { return this.gains = this.node(); } createBiquadFilter() { return this.node(); }
+  get destination() { return {}; } resume() { this.state = 'running'; return Promise.resolve(); }
+}
+
+let sandbox = null, current = null;
+const context = () => sandbox ??= vm.createContext({});
+process.on('unhandledRejection', (e) => { if (current) current.errors.push('unhandled: ' + (e?.message ?? e)); else throw e; });
+// Let every promise that can go on do so.
+export const settle = () => new Promise((ok) => setImmediate(ok));
+
+export class Page {
+  now = 0; seq = 0; tasks = []; frame = null; errors = []; said = []; calm = 0; steps = 0; wrongs = [];
+  // defs: { name: source text of a world.js }, or null for the worlds in web/. museum: { hall, inside }. files(url): what the server answers. over: a folder whose files come before those in web/.
+  constructor({ defs = null, museum = null, files, over = null, hand = false, nulls = false, search = '?full', tick = 50, eager = false }) {
+    Object.assign(this, { defs, museum, files, tick, dirs: [...over ? [path.resolve(over)] : [], path.join(ROOT, 'web')], over, hand, search, eager }); this.hung = 0; this.clock = 0;
+    this.card = new Card({ nulls, onlost: () => this.later(0, () => { this.told = this.view.fire('webglcontextlost').prevented; }, 'the page hears that the card has gone') });
+    this.ids = {}; this.view = this.thing('view'); this.view.id = 'view'; this.window = new Thing('window', this); this.document = new Thing('document', this); this.audio = [];
+  }
+  thing(id) { return this.ids[id] ??= new Thing(id, this); }
+  guard(f, what) { try { return f(); } catch (e) { this.errors.push(`${what}: ${e.message}`); this.trace ??= e.stack; } }
+  later(ms, run, what) { const t = { at: this.now + ms, n: this.seq++, run, what }; this.tasks.push(t); return t.n + 1; }
+  globals() {
+    const page = this, el = (t) => new Thing(t, page), loc = { search: this.search, hash: '' };
+    // Asked for the time, the clock always says that a long while has passed, so that every place in the code that may pause does (eager: that none does).
+    const performance = { now: () => (page.eager ? page.now : page.clock += 1000) };
+    return { document: Object.assign(this.document, { getElementById: (id) => page.thing(id), createElement: el, body: this.thing('body'), pointerLockElement: null }), location: loc, matchMedia: (q) => ({ matches: q.includes('coarse') ? page.hand : false }), addEventListener: (w, f) => page.window.addEventListener(w, f), devicePixelRatio: 1, innerWidth: 640, innerHeight: 360, performance,
+      requestAnimationFrame: (f) => { page.frame = { at: Math.max(page.now + page.tick, 0), run: f }; return 1; }, setTimeout: (f, ms = 0) => page.later(Math.max(1, ms), f, `timer ${ms}`), clearTimeout: (id) => { page.tasks = page.tasks.filter((t) => t.n + 1 !== id); },
+      fetch: (url) => new Promise((ok, no) => page.later(5, () => { const f = page.files(url); if (f === 'never') return; if (f === 'cut') return no(new TypeError('Failed to fetch')); const body = (v) => new Promise((ok) => page.later(1, () => ok(v), 'body ' + url)); ok({ ok: f !== null, status: f === null ? 404 : 200, blob: () => body({ name: url }), json: () => body(structuredClone(f)), text: () => body(f) }); }, 'download ' + url)),
+      createImageBitmap: (b) => new Promise((ok) => page.later(3, () => ok({ width: 64, height: 64, close() {} }), 'unpack ' + b?.name)), AudioContext: class extends FakeAudio { constructor() { super(); page.audio.push(this); } }, URLSearchParams, URL, Blob, structuredClone,
+      console: { log() {}, warn: (...a) => page.said.push(a.map((x) => x?.message ?? x).join(' ')), error: (...a) => page.said.push(a.map((x) => x?.message ?? x).join(' ')) } };
+  }
+  async start() {
+    current = this; const c = context(); for (const k of Object.keys(c)) delete c[k]; Object.assign(c, this.globals()); c.window = c; c.globalThis = c; const made = new Map();
+    const text = (p) => (p === 'museum.js' && this.museum ? `export const hall = ${JSON.stringify(this.museum.hall)}, inside = ${JSON.stringify(this.museum.inside ?? {})};` : this.defs && /^worlds\/(?!gallery)/.test(p) ? this.defs[p.split('/')[1]] ?? (() => { throw new Error('no world ' + p); })() : source(this.dirs, p));
+    const get = (p) => { if (!made.has(p)) made.set(p, new vm.SourceTextModule(text(p), { context: c, identifier: p, importModuleDynamically: async (s) => { const m = get(path.join(path.dirname(p), s)); if (m.status === 'unlinked') await m.link(link); if (m.status === 'linked') await m.evaluate(); return m; } })); return made.get(p); }, link = (s, from) => get(path.join(path.dirname(from.identifier), s));
+    const main = get('main.js'); await main.link(link); this.done = main.evaluate(); this.done.catch((e) => { this.errors.push('main.js stopped: ' + e.message); }); await settle();
+    this.engine = made.get('engine/scene.js').namespace; this.visitor = made.get('engine/visitor.js').namespace; this.gljs = made.get('engine/gl.js').namespace; this.quality = made.get('engine/world.js').namespace.quality; return this;
+  }
+  get S() { return this.visitor.S; } get scene() { return this.engine?.scene; } get worlds() { return this.scene?.worlds; } get root() { return this.scene.root; }
+  // Run the next thing the page is waiting for. False when there is nothing at all.
+  async step() {
+    if (!this.named && this.worlds?.size) { this.named = true; for (const w of this.worlds.values()) name(w); }
+    let t = null; for (const q of this.tasks) if (!t || q.at < t.at || q.at === t.at && q.n < t.n) t = q; this.steps++;
+    if (this.frame && (!t || this.frame.at < t.at)) { const f = this.frame; this.frame = null; this.now = Math.max(this.now, f.at); this.last = 'frame'; this.guard(() => f.run(this.now), 'frame'); await settle(); return true; }
+    if (!t) return false; this.tasks.splice(this.tasks.indexOf(t), 1); this.now = Math.max(this.now, t.at); this.last = t.what; this.guard(t.run, t.what); await settle(); return true;
+  }
+  async until(yes, most = 20000) { const end = this.now + most; while (!yes()) { if (this.now > end || !(await this.step())) return false; } return true; }
+  async pass(ms) { const end = this.now + ms; while (this.now < end && await this.step()); }
+  // Wait until the museum has come to rest: nothing made or given back, nothing under way, for as long as it takes to look round five times. False when it never does.
+  async rest(most = 60000) {
+    const end = this.now + most; let from = this.now, was = ''; while (this.now < end) { if (!(await this.step())) return true; const is = `${this.card.made} ${this.card.gone} ${this.card.lost}`; if (is !== was || this.tasks.length) { was = is; from = this.now; } if (this.now - from > 1600) return true; } return false;
+  }
+  lose() { this.card.lose(); }
+  // Only a page that asked for it gets the card back, and only once it has heard that it was gone.
+  restore() { if (this.card.lost) this.later(1, () => { if (!this.card.lost) return; if (!this.told) return this.restore(); this.card.giveBack(); this.told = false; this.view.fire('webglcontextrestored'); }, 'the card comes back'); }
+  click(id) { return this.thing(id).fire('click'); }
+  pick(name) { const b = this.thing('pictures').children[[...this.worlds.keys()].indexOf(name)]; return b.fire('click'); }
+  key(what, key, o = {}) { return this.window.fire(what, { key, code: /^[a-z]$/i.test(key) ? 'Key' + key.toUpperCase() : key, ...o }); }
+}
+
+// ---------- what is on the card, and who holds it ----------
+const isThing = (o) => o && typeof o === 'object' && KINDS.includes(o.kind) && 'card' in o;
+export function heldBy(w) { const out = new Set(), look = (o, d) => { if (!o || typeof o !== 'object' || d < 0) return; if (isThing(o)) return void out.add(o); for (const v of Array.isArray(o) ? o : Object.values(o)) look(v, d - 1); }; for (const o of [w.tex, w.B, w.P, w.state, w.array, w.label]) look(o, 3); return out; }
+// Everything on the card that no world knows about any more: only what all of them share may be left. (four programs, the picture being drawn, its copy, and one empty vertex array)
+export const SHARED = { Program: 4, Framebuffer: 2, Renderbuffer: 2, Texture: 1, VertexArray: 1 };
+export function strays(page) {
+  const known = new Set(); for (const w of [page.root, ...page.worlds.values()]) { for (const o of heldBy(w)) known.add(o); for (const o of [w.small, ...Object.values(w.frame ?? {}).flatMap((m) => [m.a, m.b])]) if (o) known.add(o); }
+  const n = {}; for (const o of page.card.live) if (!known.has(o)) n[o.kind] = (n[o.kind] ?? 0) + 1; return Object.entries(n).filter(([k, c]) => c > (SHARED[k] ?? 0)).map(([k, c]) => `${c - (SHARED[k] ?? 0)} ${k}`);
+}
