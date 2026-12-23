@@ -99,6 +99,7 @@ export const WITNESSES = [
   ['stories', 'no tiger lets you come close', ['worlds/jungle/world.js', "if (c.mode !== 'leap' && d <", "if (c.mode === 'sit' && d <"], 'jungle', { story: 'no tiger lets you come close', seed: 476354 }],
   ['stories', 'every visit has its sheets', ['worlds/ejiri/world.js', 'else { s.land = null; s.T', 'else { s.T'], 'ejiri', { story: 'every visit has its sheets', seed: 1 }],
   ['stories', 'what lies on the ground stays there', ['worlds/ejiri/world.js', 's.land === null && T > 2', '!(s.land >= 0) && T > 2'], 'ejiri', { story: 'what lies on the ground stays there', seed: 1 }],
+  ['stories', 'the rower is put back whole', ['worlds/keitele/world.js', 's.solid = 1; s.hide = 0;', 's.solid = 1;'], 'keitele', { story: 'the rower is put back whole', seed: 1 }],
 ];
 
 const { values: o, positionals: asked } = parseArgs({ allowPositionals: true, options: { law: { type: 'string', default: '' }, session: { type: 'string', default: 'museum-bugs' } } }), BENCH = (await readdir(path.join(HERE, 'bench'))).map((f) => f.slice(0, -4));

@@ -38,7 +38,7 @@ The same shape as the families in `tests/bugs/`, run by its `run.mjs --from test
 | `loss` | The card goes at any call while a world is being hung, or while you stand in it: it hangs again by itself and looks as before. |
 | `halfway` | A world given back at any moment of its build leaves nothing on the card. |
 | `pick`, `idle` | With the museum running by itself: a picture chosen from the list is where you are a moment later; standing still, everything comes to rest. |
-| `stories` | What happens in a world by itself never contradicts itself, however you come, go and turn back: the cat in the garden sits with nobody at its side; lightning in the jungle comes up softly, and no tiger lets you come close; the sheets at Ejiri come down on every visit, and once. |
+| `stories` | What happens in a world by itself never contradicts itself, however you come, go and turn back: the cat in the garden sits with nobody at its side; lightning in the jungle comes up softly, and no tiger lets you come close; the sheets at Ejiri come down on every visit, and once; the rower on Keitele is put back whole. |
 
 ## What is assumed
 

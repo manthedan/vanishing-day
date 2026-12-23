@@ -31,6 +31,10 @@ const STORIES = {
     // A still picture has them on the ground; letting the time run from there doesn't throw them up again.
     'what lies on the ground stays there'(w) { const at = [w.state.homes[0].at[0], w.state.homes[0].at[2] + 3], who = me(w, ...at), all = w.state.homes.length; for (const time of [15, 20, 59, 61]) { start(w); w.time = time; w.step(0, who); for (let i = 0; i < 60; i++) { w.step(DT, who); const k = TELL.landed(w, ...at); if (k !== all) return `a picture taken ${time} s in, and ${round((i + 1) * DT, 2)} s later: ${k} of ${all} are down`; } } },
   },
+  keitele: {
+    // Put back while he is dissolving into the lake: he rows on as if nobody had ever been there.
+    'the rower is put back whole'(w) { const s = w.state; for (const secs of [0, .1, .5, 1, 1.7, 1.9, 2.1, 2.3, 4]) { start(w); const [x, z] = s.at(s.s); stay(w, secs, me(w, x + 10, z)); w.reset(); for (let i = 0; i < 180; i++) { w.step(DT, null); if (s.solid < 1) return `put back ${secs} s after somebody came near, and ${round((i + 1) * DT, 2)} s later there is ${s.solid.toFixed(2)} of him`; } } },
+  },
 };
 export default {
   says: 'what happens in a world by itself never contradicts itself, however you come, go and turn back',

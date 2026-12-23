@@ -280,7 +280,7 @@ export default {
     put(0, [1.5, .72, 0], [.3, .1, 1], .7, .2, [150, 104, 60], ['rust']); for (let i = 0; i < 170; i++) { const t = r() ** 1.5, u = (r() * 2 - 1) * (1 - .35 * t); put(4, [u * 15, .1 + 3.4 * t, r()], [1, (r() - .5) * .04, 0], (2.4 + 3 * r()) * (1 - .45 * abs(u)), .3 + .26 * r(), lerp(lerp([150, 160, 176], [204, 207, 202], r()), [92, 106, 120], clamp(.15 + .75 * t * t + .75 * u * u + (r() - .5) * .3, 0, .85)), ['still_light', 'still_mid', 'still_dark']); }   // a bank of haze that goes along behind him
     w.state.crew = { data: o.data, parts };
   },
-  reset(w) { const s = w.state, L = w.files.lake; s.steps.fill(0); s.last = null; s.s = L.rest; s.shown = L.rest; s.solid = 1; s.fade = 0; s.beat = 0; s.pace = 0; },
+  reset(w) { const s = w.state, L = w.files.lake; s.steps.fill(0); s.last = null; s.s = L.rest; s.shown = L.rest; s.solid = 1; s.hide = 0; s.beat = 0; s.pace = 0; },
   build(w, { UNIT, buffer, addTexture }) {
     const st = w.state, c = w.canvasData, far = [];
     for (let i = 0; i < c.length; i += 8) if (c[i + 6] >= 6 && c[i + 6] <= 8) far.push(...c.subarray(i, i + 8)); w.B.far = buffer(new Float32Array(far), [4, 4], true); st.woods.forEach(([a, b], i) => { w.B['wood' + i] = buffer(w.solidData.subarray(a, b), [4, 4, 4, 4], true); }); w.B.boat = buffer(new Float32Array(st.crew.data.length), [4, 4, 4, 4], true, gl.DYNAMIC_DRAW);
