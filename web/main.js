@@ -9,13 +9,13 @@ import * as museum from './museum.js';
 const ask = new URLSearchParams(location.search), only = ask.get('world')?.split(','), hall = only ?? museum.hall, inside = only ? {} : museum.inside;   // ?world=name hangs just that one, for working on it; &full never lowers the quality
 
 // Browsers can take the graphics card away (at start-up, after sleep) and give it back a moment later. Wait for it, then rebuild.
-let lost = false, waiting = 0, running = false;
+let lost = true, waiting = 0, running = false, card = 0;                 // lost: there is no card to draw on, or not everything that all worlds share is on it yet. card: how many there have been
 const say = (m) => { $('note').textContent = m; $('note').hidden = false; $('loading').hidden = true; };
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; clearTimeout(waiting); waiting = setTimeout(() => say('The graphics card let go of the picture. Reload the page to hang it again.'), 6000); });
-canvas.addEventListener('webglcontextrestored', () => { lost = false; clearTimeout(waiting); if (scene.root) open(); });
+canvas.addEventListener('webglcontextrestored', () => { clearTimeout(waiting); if (scene.root) open(); });
 
 // ---------- hanging the pictures ----------
-const wanted = [...hall, ...Object.values(inside).flat().map((c) => c.world)], bar = (x) => { $('bar').style.transform = `scaleX(${x})`; };
+const wanted = [...hall, ...Object.values(inside).flat().map((c) => c.world)], bar = (x) => { $('bar').style.transform = `scaleX(${x})`; }, hanging = (x) => bar(.1 + .8 * x);
 const found = await Promise.all(wanted.map(async (name) => {
   try { const def = (await import(`./worlds/${name}/world.js`)).default, w = new World(name, def); await fetchThumb(w); return w; } catch (e) { console.warn('not hung:', name, e); if (only) say(`${name}: ${e.message}`); }
 }));
@@ -33,7 +33,7 @@ function distance(w) { if (w === S.world) return -2; if (w.parent === S.world ||
 async function hang(w, tick) { await w.load(tick); return w.ready || w.build(); }
 function stock() {
   const goals = S.tour?.goals ?? [], order = [...W.values()].filter((w) => !w.failed).map((w) => [distance(w) - (goals.includes(w) ? 30 : 0), w]).sort((a, b) => a[0] - b[0]);
-  if (!busy) { const next = order.find(([d, w], i) => !w.ready && (d < 14 || i < 2)); if (next) busy = hang(next[1]).catch(() => { next[1].failed = true; }).finally(() => { busy = null; }); }
+  if (!busy) { const next = order.find(([d, w], i) => !w.ready && (d < 14 || i < 2)); if (next) busy = hang(next[1], next[1] === S.world ? hanging : undefined).catch(() => { next[1].failed = true; }).finally(() => { busy = null; }); }
   order.filter(([, w]) => w.ready).slice(KEEP).forEach(([, w]) => w.free());
 }
 
@@ -56,7 +56,7 @@ const hold = $('hold'); hold.addEventListener('pointerdown', (e) => { stopTour()
 const want = () => { const k = (...n) => n.some((x) => keys.has(x)); return { z: k('w', 'arrowup') - k('s', 'arrowdown') + (holding ? 1 : 0), x: k('d') - k('a'), turn: k('arrowright') - k('arrowleft'), fast: keys.has('shift') }; };
 
 // A blink between places, so that jumping across the building doesn't look like a fault.
-let blinking = false; function blink(then) { if (blinking) return; blinking = true; canvas.classList.add('blink'); setTimeout(() => { then(); canvas.classList.remove('blink'); blinking = false; }, 260); }
+let blinking = false; function blink(then) { if (blinking) return; blinking = true; canvas.classList.add('blink'); setTimeout(() => { blinking = false; then(); }, 260); }
 const before = (w, back = 4.1) => { const [p, x, z, yaw] = front(w, back); place(p, x, z, yaw, -.02); };
 const outer = (w) => { while (w.parent && w.parent !== root) w = w.parent; return w; };
 let last = hung[0];                                                    // the picture the visitor was with most recently
@@ -81,20 +81,26 @@ function listen() {
   const w = S.world === root ? facing() : S.world; let near = 1; if (S.world === root && w) near = .22 * openness(inward(w.pose, [S.x, 0, S.z]), w.D.hung); sound.play(w?.def.sound, w ? near : 0, w?.time ?? 0);
 }
 let then = 0, slow = 0, tock = 0;
+// You can only walk in, and look at, a world that is ready. Until it is (chosen from the list from far away, or the card has just come back) the picture stays hidden; if it can't be had, you are back before its picture in the hall.
+function show(dt) {
+  if (S.world.failed) before(outer(S.world)); const ready = S.world.ready; canvas.classList.toggle('blink', blinking || !ready); $('loading').hidden = ready || blinking; if (ready) { move(dt, want()); render(S); }
+}
 function frame(now) {
   requestAnimationFrame(frame); const raw = (now - then) / 1000; then = now; if (S.frozen || lost) return;
-  move(Math.min(raw, .05), want()); render(S); if (now > tock) { tock = now + 300; stock(); caption(); listen(); }
+  show(Math.min(raw, .05)); if (now > tock) { tock = now + 300; stock(); caption(); listen(); }
   // Slower machines get fewer pixels, then fewer strokes: every second or so spent below 27 frames a second takes one step down. Time spent hanging a new world doesn't count.
   slow = busy || ask.has('full') ? 0 : raw > 1 / 27 ? slow + Math.min(raw, .4) : Math.max(0, slow - raw * 2);
   if (slow > 1.1) { slow = 0; if (scene.scale > .5) scene.scale = Math.max(.5, scene.scale * .8); else if (quality.cells > 32) quality.cells -= 16; }
 }
+// Everything all worlds share goes on the card here: when the page opens, and again whenever the card comes back. The first time, the loop below waits for the first picture; after that stock() hangs the worlds again.
+// Nothing touches a new card before everything that was being built for the last one has come to its end: it would write into the wrong pictures.
 async function open() {
-  let first; try {
-    if (lost || gl.isContextLost() || !rebuild()) return; busy = null; first = S.world === root ? facing() ?? hung[0] : S.world;
-    await hang(first, (x) => bar(.1 + .8 * x)); if (lost || gl.isContextLost()) return; bar(1); if (S.world.parent && !S.world.ready) return;
+  const mine = ++card; try {
+    await Promise.all([...W.values()].map((w) => w.stop())); if (mine !== card || gl.isContextLost() || !rebuild()) return; lost = false;
+    if (!running) { await hang(S.world === root ? facing() ?? hung[0] : S.world, hanging); if (lost || gl.isContextLost()) return; bar(1); }
   } catch (e) { if (gl.isContextLost()) return; say('Part of the painting didn’t load. Reload the page to try again.'); throw e; }   // opens again when the card comes back
-  move(0, want()); render(S); $('loading').hidden = $('note').hidden = true; document.body.classList.add('ready'); caption();
-  if (!running) { running = true; requestAnimationFrame((t) => { then = t; frame(t); }); }
+  $('loading').hidden = $('note').hidden = true; document.body.classList.add('ready'); if (running) return;
+  running = true; show(0); caption(); requestAnimationFrame((t) => { then = t; frame(t); });
 }
 const [p0, x0, z0] = front(hung[0], 4.1); place(p0, x0 + .7, z0, -.075, -.02); on.cross(root);
 const named = W.get(location.hash.slice(1)); if (named) before(named);

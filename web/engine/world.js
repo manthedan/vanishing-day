@@ -95,6 +95,8 @@ export class World {
     const B = { canvas: buffer(this.canvasData, [4, 4], true) }; if (this.solidData?.length) B.solids = buffer(this.solidData, [4, 4, 4, 4], true); if (this.skyData) B.sky = buffer(this.skyData, [4, 4, 1], true); if (this.spriteData) B.sprites = buffer(this.spriteData, [4, 4, 4], true, gl.DYNAMIC_DRAW);
     this.P = P; this.B = B; await def.build?.(this, { gl, UNIT, texture, buffer, unpack, addTexture: (u, t) => this.tex.push([u, t]) });
   }
+  // Give up what is being built for a card that has gone. Resolves once nothing works on this world any more.
+  stop() { this.turn++; this.ready = false; return this.building?.done.catch(() => {}); }
   // Give the card's memory back. load() has kept the files, so build() can hang it again quickly.
   free() { this.turn++; this.ready = false; this.#clear(); }
   #clear() { this.def.free?.(this); for (const [, t] of this.tex) gl.deleteTexture(t); for (const k in this.B) { gl.deleteBuffer(this.B[k].b); gl.deleteVertexArray(this.B[k].a); } for (const k in this.P) if (this.P[k]) gl.deleteProgram(this.P[k].p); this.tex = []; this.B = {}; this.P = {}; }
