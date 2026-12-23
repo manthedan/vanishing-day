@@ -58,7 +58,7 @@ const want = () => { const k = (...n) => n.some((x) => keys.has(x)); return { z:
 
 // A blink between places, so that jumping across the building doesn't look like a fault.
 let blinking = false; function blink(then) { if (blinking) return; blinking = true; canvas.classList.add('blink'); setTimeout(() => { blinking = false; then(); }, 260); }
-const before = (w, back = 4.1) => { const [p, x, z, yaw] = front(w, back); place(p, x, z, yaw, -.02); };
+const before = (w, back = 4.1) => { stopTour(); const [p, x, z, yaw] = front(w, back); place(p, x, z, yaw, -.02); };
 const outer = (w) => { while (w.parent && w.parent !== root) w = w.parent; return w; };
 let last = hung[0];                                                    // the picture the visitor was with most recently
 $('walk').addEventListener('click', () => { if (S.tour) return stopTour(); if (S.world === root) startTour(facing() ?? last); else { const w = outer(S.world); blink(() => startTour(w, { lead: false })); } });
