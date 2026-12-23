@@ -1,7 +1,7 @@
 // The far bank belongs to Van Gogh. In 1887 he painted a copy of this print; walk across the bridge and his copy takes over, stroke by stroke. Walk back and it is a print again.
 // All strokes here are cut out of his canvas (strokes.webp). They are only drawn once he has begun.
 import * as P from './plan.js';
-import { mix, clamp, random, breathe } from '../../engine/gl.js';
+import { mix, clamp, random, inOrder, breathe } from '../../engine/gl.js';
 import { M } from './timber.js';
 export const START = -14, SPAN = 44;                                          // he begins when the visitor is this far across the river, and needs this many metres more
 export const begun = (x, z) => clamp((P.river(x, z)[1] - START) / SPAN, 0, 1);
@@ -46,11 +46,10 @@ export async function sky(w) {
     if (!(i & 511)) await breathe(); const s = mix(-.03, .9995, ((i + rnd()) / n) ** 1.12), az = (i * 2.399963 + rnd() * .02) % (2 * Math.PI), el = Math.asin(s), pick = R.sky[0] + (rnd() * R.sky[1] | 0), t = strokes[pick], L = size * (.075 + .065 * rnd()) * (.8 + .5 * clamp(el, 0, .8));
     out.push(Math.cos(el) * Math.sin(az), s, Math.cos(el) * Math.cos(az), (68 + 22 * (rnd() - .5) + 10 * Math.sin(az * 3 + el * 5)) * Math.PI / 180, L, L * clamp(t[3] / t[2], .11, .19), pick, rnd(), 0);
   }
-  return new Float32Array(out);
+  return inOrder(out, (_, at) => out[at + 7] * 91.7 % 1);               // each stroke keeps its place in the pile, however you turn your head
 }
 export const skyTint = `
 vec3 skyTint(vec3 tint, vec3 dir, float seed) {
-  gl_Position.z -= fract(seed * 91.7) * 4e-5 * gl_Position.w;                                                                      // each stroke keeps its place in the pile, however you turn your head
   float el = dir.y / max(length(dir.xz), .02); vec3 want = vanSky(el); want = mix(want, want * vec3(.80, .86, .98), smoothstep(.5, 1.4, atan(el))) * (.88 + .24 * fract(seed * 13.7));
   vG *= van(dot(normalize(dir.xz + 1e-5), RM) * 50., fract(seed * 5.3)) * float(uMode); vec3 Y = vec3(-dir.x, dir.y, -dir.z); if (Y.z > 0.) { vec2 q = onCanvas(E + Y), e = min(q, 1. - q) * IMG; if (min(e.x, e.y) > -30. - a1.x * F * .6) vG *= smoothstep(.02, .2, uOpen2 + (seed - .5) * .1 - .05); }
   vec3 c = texelFetch(uTab, ivec2(int(a1.z), 1), 0).rgb; return clamp(want / max(c, .06), .35, 1.9);

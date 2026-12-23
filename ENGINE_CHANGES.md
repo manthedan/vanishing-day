@@ -5,3 +5,9 @@
 
 - `whole: true` in a world's definition: until the picture opens, the engine shows `flat.jpg` (the untouched painting) and not `painting.jpg`, which may have lost whatever was lifted out of it (crows, a cat, flowers).
 - Raw `.bin` files are packed as text (`x.bin.json`) by `tools/pack_bins.py`, because the hosted page doesn't give `.bin` files to visitors on a public link. World code still says `'x.bin'` and still gets the same bytes. Run the tool after a build script that writes a `.bin`.
+
+## Skies that stand still
+- Every sky stroke lies on the far plane, so the order of painting decides which one is on top, never the depth buffer. `inOrder(rows, key)` in gl.js sorts rows; `makeSky` returns them shuffled. The library sky is drawn before the canvas. New hook: `def.late(w, V, gl)`, after the canvas.
+- keitele, shower, murnau and sun had their own ways of layering the sky by depth; now they sort their rows. sun paints its light in two passes, day and night, over the canvas.
+- church: the whorls no longer break off at the edge of his canvas where a tree or a roof reaches it (`sky.png`, `build.py`).
+- jatte: the dots on the lawn changed colour from frame to frame, because the number their colour is drawn from was interpolated. It is `flat` now.

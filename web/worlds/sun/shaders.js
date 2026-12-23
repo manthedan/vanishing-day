@@ -71,7 +71,7 @@ void main() {
   vCorner = uMode == 0 ? smoothstep(.05, 1.3, uP.z / K) : 1.; vNight = turned(h.z); vSky = sky ? smoothstep(1., .35, r) * .5 + .4 : sea ? .45 : 0.; off += slide;
   float s = flatten(z); vec3 C = E + (X - E) * s; if (sky && uMode > 0) C += (uP - E) * smoothstep(7., 26., distance(uP, E)); float zz = z * s;       // the sky goes along with you
   vec3 W = C + vec3(off / F * zz, 0.); if (sea) { vec2 q2 = vec2(a0.x + off.x - IMG.x * .5, max(a0.y - off.y - HOR, 4.)); W = E + vec3(q2.x, -q2.y, F) * min((E.y - ${f(SEA)}) / q2.y, 700. / F) * s; }     // the water lies flat
-  vec3 v = toView(W), a = toView(C); gl_Position = proj(v); vec4 ac = proj(vec3(a.xy, a.z * (1. - .0006 * a1.w))); if (a.z > .06) gl_Position.z = ac.z / ac.w * gl_Position.w;
+  vec3 v = toView(W), a = toView(C); gl_Position = proj(v); vec4 ac = proj(vec3(a.xy, a.z * (1. - .0006 * a1.w))); if (sky) gl_Position.z = gl_Position.w; else if (a.z > .06) gl_Position.z = ac.z / ac.w * gl_Position.w;
   vQ = q; vG = g; vSeed = h.z; vAsp = len / wid; if (g < .01 || (!sky && cut(X)) || (uMode == 0 && z < ZC)) ${none}
 }`, sh.common(D) + light(sun) + `
 uniform sampler2D uPaint; in vec2 vUV, vQ; in float vG, vSeed, vAsp, vNight, vSky, vGlow, vCorner; out vec4 o;
@@ -157,9 +157,10 @@ void main() {
 
 // ---------- the light: rings, rays, clouds, far mountains, the sun's road, the moon ----------
 // a0: place (angle from the sun and way round it, or azimuth and elevation), turn, type. a1: length, width (radians), stroke, seed. a2: colour.
-// types: 0 wash, 1 ring dash, 2 ray, 3 cloud, 4 far mountains, 5 moon, 6 the road on the water.
+// types: 0 wash, 1 ring dash, 2 ray, 3 cloud, 4 far mountains, 5 moon, 6 the road on the water, 7 the open sea.
+// All that hangs in the sky lies on the far plane, so the order of painting decides what is on top. All of it is painted after his canvas, whose edge it covers; uTurn 0: the day, 1: the night over it.
 export const sky = (D, sh, sun) => [sh.common(D) + light(sun) + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; layout(location = 2) in float a2; uniform sampler2D uTab; out vec2 vUV, vQ; out vec3 vTint; out float vG, vSeed;
+layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; layout(location = 2) in float a2; uniform sampler2D uTab; uniform int uTurn; out vec2 vUV, vQ; out vec3 vTint; out float vG, vSeed;
 void main() {
   ${none} vUV = vQ = vec2(0); vTint = vec3(1); vG = vSeed = 0.; int type = int(a0.w); bool open_ = fract(a0.w) > .1; float seed = a1.w, g = 1., L = a1.x, W = a1.y, b = 0., ph = fract(uTime * mix(.02, .045, fract(seed * 7.7)) * uCalm + seed * 3.1), fade = smoothstep(0., .12, ph) * (1. - smoothstep(.88, 1., ph));
   uint pk = floatBitsToUint(a2); vec3 want = vec3(pk & 255u, (pk >> 8u) & 255u, (pk >> 16u) & 255u) / 255., d, ax; bool polar = type == 1 || type == 2 || type == 5, water = type == 7; float n = turned(seed);
@@ -174,14 +175,14 @@ void main() {
     if (type == 6) { g *= .55 + .45 * smoothstep(-.6, .4, sin(uTime * 1.3 * uCalm + seed * 40.)); g = mix(g, 1., n * .7); }
   }
   if (water) { g *= fade; }
-  bool low = d.y < -.0015; vec3 base = uMode == 0 ? E : uP; float far = type == 5 ? 190. : type == 0 ? mix(812., 640., step(.01, n)) : type == 1 ? mix(772., 600., step(.01, n)) : type == 3 || type == 4 ? 788. : 772.; if (low) far = min(${f(SEA)} / d.y + (-base.y) / d.y, 772.) - (type == 6 ? .25 : 0.); if (low && far < 0.) return;
+  bool low = d.y < -.0015; if ((!low && (type == 5 || (type < 2 && n > .01)) ? 1 : 0) != uTurn) return; vec3 base = uMode == 0 ? E : uP; float far = 772.; if (low) far = min(${f(SEA)} / d.y + (-base.y) / d.y, 772.) - (type == 6 ? .25 : 0.); if (low && far < 0.) return;
   vec3 X = base + d * far; vec2 q = onCanvas(base == E ? X : E + d * 700.);                       // inside his picture his own strokes do it
   vec2 qs = vec2(d.x / d.z * F + IMG.x * .5, HOR - d.y / d.z * F); if (type != 5 && !open_ && d.z > 0. && qs.x > 0. && qs.x < IMG.x && qs.y > 0. && qs.y < IMG.y) {
     float edge = clamp((min(min(qs.x, IMG.x - qs.x), qs.y) - 14. - 200. * fract(seed * 5.3)) / 14., 0., 1.), keep = uMode == 0 ? 1. : edge; if (type == 0 || type == 1) keep *= 1. - n; g *= low ? max(1. - keep, max(smoothstep(.08, .30, moved(X) + (fract(seed * 9.1) - .5) * .08), gone(seed))) : 1. - keep; }
   else if (uMode == 0 && type != 5) g *= smoothstep(.05, 1.3, uP.z / K);
   if (g < .01 || (uMode == 0 && (d.z < .1 || (low && X.z < ZC)))) return;
   vec3 v0 = normalize(d), cr = normalize(cross(v0, ax)); vec2 qv = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; float s = uMode == 0 ? flatten(max(X.z, .1)) : 1.; vec3 C = uMode == 0 ? E + (X - E) * s : X, P = C + (ax * qv.x * L + cr * qv.y * W) * .5 * far * s;
-  vec3 a = toView(C); if (a.z < .1) return; gl_Position = proj(toView(P)); vec4 ac = proj(vec3(a.xy, a.z - (low ? .08 + .05 * seed + a.z * .004 : 0.))); gl_Position.z = ac.z / ac.w * gl_Position.w;
+  vec3 a = toView(C); if (a.z < .1) return; gl_Position = proj(toView(P)); vec4 ac = proj(vec3(a.xy, a.z - .08 - .05 * seed - a.z * .004)); gl_Position.z = low ? ac.z / ac.w * gl_Position.w : gl_Position.w;
   if (type != 5) { want = mix(want, want + (want - dot(want, vec3(.33))) * .7 + .03, b); vec3 nn = type == 6 ? mix(vec3(.88, .74, .36), vec3(.98, .93, .72), fract(seed * 13.)) : nightly(mix(want, vec3(.58, .57, .60) + .16 * exp(-max(d.y, 0.) * 5.), type == 0 ? .35 : type == 4 ? .2 : .62)); if (type < 5) nn += vec3(.17, .09, .06) * exp(-max(d.y, 0.) * 6.) * (.6 + .6 * fract(seed * 17.)) - vec3(.05, .05, .02) * smoothstep(.2, .9, d.y); if (low && (type == 7 || type < 3 && type > 0)) nn = nightly(mix(want, vec3(.34, .46, .60), .55)); want = mix(want, nn, n); }
   vec4 rc = texelFetch(uTab, ivec2(int(a1.z), 0), 0), mean = texelFetch(uTab, ivec2(int(a1.z), 1), 0); vTint = clamp(want / max(mean.rgb, .06), .06, 2.6); vUV = rc.xy + (qv * vec2(1., seed < .5 ? -1. : 1.) * .5 + .5) * rc.zw; vQ = qv; vG = g; vSeed = seed;
 }`, sh.atlasFrag(D)];

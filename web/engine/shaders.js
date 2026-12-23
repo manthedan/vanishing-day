@@ -115,7 +115,8 @@ void main() {
   float s = flatten(z); vec3 C = E + (X - E) * s; float zz = z * s;
   vec3 W = C + vec3(off / F * zz, 0.);
   vec3 v = toView(W), a = toView(C); gl_Position = proj(v); vec4 ac = proj(vec3(a.xy, a.z * (1. - .0006 * a1.w)));
-  if (a.z > .06) gl_Position.z = ac.z / ac.w * gl_Position.w;
+  if (sky) gl_Position.z = gl_Position.w;                             // on the far plane, all alike: the order of painting alone decides which stroke lies on top, wherever you look
+  else if (a.z > .06) gl_Position.z = ac.z / ac.w * gl_Position.w;
   vQ = q; vG = g; vSeed = h.z; vAsp = len / wid;
   if (g < .01 || cut(X) || (uMode == 0 && z < ZC)) gl_Position = vec4(2, 2, 2, 1);
 }`, common(D) + `
@@ -270,7 +271,7 @@ void main() {
   vG = smoothstep(0., .12, ph) * (1. - smoothstep(.88, 1., ph));
   vec3 X = E + dir * 400.; float s = uMode == 0 ? flatten(max(X.z, .1)) : 1.; vec3 base = uMode == 0 ? E : mix(E, vec3(uP.x, E.y, uP.z), smoothstep(${f((w.skyFollow?.[0] ?? 3.2) * D.K)}, ${f((w.skyFollow?.[1] ?? 12) * D.K)}, ${w.skyFollow ? 'length(uP.xz)' : 'uP.z'}));
   vec3 C = base + dir * 400. * s, W = C + (east * off.x + north * off.y) * 400. * s, a = toView(C);
-  gl_Position = proj(toView(W)); vec4 ac = proj(a); if (a.z > .06) gl_Position.z = ac.z / ac.w * gl_Position.w;
+  gl_Position = proj(toView(W)); gl_Position.z = gl_Position.w;       // on the far plane, like the sky strokes of the canvas, which are drawn after these
   vec4 r = texelFetch(uTab, ivec2(int(a1.z), 0), 0);
   vUV = r.xy + (q * .5 + .5) * r.zw; vQ = q; vSeed = a1.w;
   uint p = floatBitsToUint(a2); vTint = skyTint(vec3(p & 255u, (p >> 8u) & 255u, (p >> 16u) & 255u) / 128., dir, a1.w);

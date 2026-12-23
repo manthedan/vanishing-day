@@ -78,7 +78,7 @@ export default {
   solids(b, w) { … },                    // or *solids(b, w) with yield now and then for long jobs
   sky: { groups, layers: [[8000, 1.5], [24000, 1]], size: 1, pull: .62, jitter: .35 },   // false = no sky strokes
   setup(w) {}, step(w, dt, me, calm) {}, reset(w) {},   // w.state is yours; me = { x, y, z, right } or null when nobody is inside
-  programs: (D, def, sh, R) => ({ name: [vertex, fragment] }), build(w, tools) {}, draw(w, V, gl) {}, uniforms(u, w, V, gl) {},
+  programs: (D, def, sh, R) => ({ name: [vertex, fragment] }), build(w, tools) {}, draw(w, V, gl) {}, late(w, V, gl) {}, uniforms(u, w, V, gl) {},
   sound: { wind: 1, leaves: 0, rain: 0, water: 0 }, light: [1, 1, 1],   // light: colour of daylight on frames standing in this world
   tour: [[seconds, x, z, yaw, pitch], …],
 };
@@ -91,6 +91,8 @@ export default {
 **`solids(b, w)`**, a `Brush`: every stroke is picked from the groups you name, closest to the colour you ask for (0–255 rgb), then tinted towards it (`pull`). Take colours from the painting: `const px = await w.pixels('paint')` in `setup` (async), or numbers in `scene.json`.
 - `b.face(o, u, v, { L, dir: (s, t) => [along u, along v], colour: (s, t, p) => rgb, groups, inside: (s, t) => bool, flip })`: a flat four-sided face. Strokes with a normal are only drawn as seen from both sides, so build both sides if it is a thin wall.
 - `b.drum([x, 0, z], y0, y1, r0, r1, …)`: cone or cylinder. `b.blob(centre, [rx, ry, rz], …)`: foliage. `b.band(r, y0, y1, …)`: hills, woods or a town all the way round. `b.stroke(p, dir, L, { n, W, groups, rgb, sway })`: anything else.
+- **Strokes that hang at one distance flicker** unless their order is fixed: their depths differ by less than the depth buffer can tell, so the one on top changes with every small turn of the head. Sky strokes therefore lie exactly on the far plane (`gl_Position.z = gl_Position.w`), where the order of the rows decides, last on top. The engine does this for the sky strokes of the canvas and for `skyData`. If you hang your own strokes in the sky, do the same, and order the rows with `inOrder(rows, key)` from gl.js. Order of drawing: background, sprites, ground, solids, `def.draw`, library sky, canvas, `def.late(w, V, gl)` (for marks painted over his canvas).
+- A number used to pick something at random in a fragment shader (`hash3(int(v * big))`) must arrive `flat`, or it picks something else from one frame to the next.
 - Strokes the painter could see from E are held back until you walk away, automatically (`hidden`), so solids never spoil the view from the frame. That test uses the canvas strokes' depths, so put solids at the same depth as the paint they continue.
 
 **Sprites** (from `lift`): fill `w.spriteData = new Float32Array(n * 12)` in `setup`, one row each: x, y, z, wing (0), width, height, roll, 1 = turns to face the viewer / 0 = flat to the canvas, u0, v0, u1, v1 (from `w.scene.sprites[i].uv`), and call `w.updateSprites()` in `step` when they move. Bottom of the sprite at `y − height/2`.

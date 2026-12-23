@@ -1,5 +1,5 @@
 // A painted world: loads its files, keeps its buffers, and draws itself for any camera.
-import { gl, canvas, UNIT, compile, texture, textureInSteps, buffer, file, numbers, unpack, json, pixelsInSteps, dims, clamp, mix, random, breathe } from './gl.js';
+import { gl, canvas, UNIT, compile, texture, textureInSteps, buffer, file, numbers, unpack, json, pixelsInSteps, inOrder, dims, clamp, mix, random, breathe } from './gl.js';
 import * as sh from './shaders.js';
 import { Brush, packTint } from './brush.js';
 let empty = null; canvas.addEventListener('webglcontextlost', () => { empty = null; });
@@ -60,7 +60,7 @@ export class World {
       const t = at.strokes[pick], ang = .5 * Math.atan2(px[b + 1] / 127.5 - 1, px[b] / 127.5 - 1) + (rnd() - .5) * jitter, L = size * sz * (.075 + .055 * rnd()) * (.75 + .6 * clamp(el, 0, .7)), Wd = L * clamp(t[3] / t[2], .16, .42);
       out.push(...d, ang, L, Wd, pick, rnd(), packTint(...[0, 1, 2].map((k) => clamp(mix(1, col[k] / Math.max(t[4 + k], 12), pull), .39, 1.72))));
     }
-    return new Float32Array(out);
+    return inOrder(out, random(11));                                    // shuffled, so that no pattern shows in how they overlap
   }
   // Put everything on the graphics card, a piece at a time. Runs again if the card drops out and comes back.
   build() { return this.building ??= this.#build().finally(() => { this.building = null; }); }
@@ -101,8 +101,8 @@ export class World {
     }
     if (P.solids && V.t > .3) { const u = this.use(P.solids, V); gl.uniform1f(u.uFull, (def.full ?? 16) * quality.cells / 64); inst(B.solids); }
     def.draw?.(this, V, gl);
-    this.drawCanvas(V, def.show?.(this) ?? 1);
-    if (P.sky && V.t > .3) { this.use(P.sky, V); inst(B.sky); }
+    if (P.sky && V.t > .3) { this.use(P.sky, V); inst(B.sky); }          // before the canvas, whose own sky strokes lie on top of these
+    this.drawCanvas(V, def.show?.(this) ?? 1); def.late?.(this, V, gl);     // late: marks painted over his canvas
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
   }
   // Called every frame while the world is in sight. me: { x, y, z, right } in this world's metres, or null when nobody is inside.

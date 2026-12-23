@@ -70,6 +70,11 @@ export async function unpack(blob, most = 0) {
   try { const i = await createImageBitmap(blob, how); let k = 1; while (most && Math.max(i.width, i.height) * k > most) k /= 2; if (k === 1) return i; const s = await createImageBitmap(i, { ...how, resizeWidth: Math.round(i.width * k), resizeHeight: Math.round(i.height * k), resizeQuality: 'high' }); i.close(); return s; }
   catch { const u = URL.createObjectURL(blob); try { return await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('picture')); i.src = u; }); } finally { URL.revokeObjectURL(u); } }
 }
+// Sky strokes all lie at the same depth, so the one painted later covers the one before. This puts rows of numbers (n to a row) in the order of key(row number, where it starts).
+export function inOrder(rows, key, n = 9) {
+  const m = rows.length / n, k = Float64Array.from({ length: m }, (_, i) => key(i, i * n)), order = Uint32Array.from({ length: m }, (_, i) => i).sort((a, b) => k[a] - k[b] || a - b), all = new Float32Array(rows.length);
+  for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) all[i * n + j] = rows[order[i] * n + j]; return all;
+}
 export const picture = (url) => file(url).then(unpack);
 export const json = (url) => got(url, 'json');
 export function pixels(img, w = img.width, h = img.height) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h); return { w, h, d: x.getImageData(0, 0, w, h).data }; }

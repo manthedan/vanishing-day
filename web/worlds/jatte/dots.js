@@ -42,7 +42,7 @@ void main() {
 // ---------- the dots on the ground and on the water ----------
 export const ground = (D, def, sh) => [sh.common(D) + dip + `
 uniform ivec4 uRect; uniform vec4 uRing; uniform int uSalt;              // which cells | size of a cell, from, to, height of the eye
-out vec3 vUV; out vec2 vQ, vHalf; out vec4 vS;
+out vec3 vUV; out vec2 vQ, vHalf; flat out vec4 vS;                    // flat: a dot's colour is drawn from vS.x, which must be the same number in every pixel and every frame
 void main() {
   gl_Position = vec4(2, 2, 2, 1); vUV = vec3(0); vQ = vHalf = vec2(0); vS = vec4(0);
   ivec2 id = uRect.xy + ivec2(gl_InstanceID % uRect.z, gl_InstanceID / uRect.z); vec3 h = hash3(ivec3(id, uSalt)); vec2 xz = (vec2(id) + h.xy) * uRing.x, to = xz - uP.xz; float d = length(to);
@@ -61,7 +61,7 @@ void main() {
   if (vUV.z > .5) { L *= 1. - .18 * a2; W *= 1. - .18 * a2; } vQ = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; float gs = sqrt(g) * beat, fl = uMode == 0 ? flatten(X.z) : 1.; vec2 off = (ax * vQ.x * L + vec2(-ax.y, ax.x) * vQ.y * W) * .62 * gs * fl;
   vec3 C = E + (X - E) * fl; gl_Position = projCard(C, off, (.02 + .02 * e.y + (kind == 2. ? 0. : L * .3)) * fl);
   vHalf = vec2(4.2, 2.4) / (vUV.z > .5 ? IMG2 : IMG); vS = vec4(e.y, kind, smoothstep(.15, .8, X.z < ZC ? 1. : moved(X)), a2);
-}`, sh.common(D) + `uniform sampler2D uPaint, uExtra2; in vec3 vUV; in vec2 vQ, vHalf; in vec4 vS; out vec4 o;
+}`, sh.common(D) + `uniform sampler2D uPaint, uExtra2; in vec3 vUV; in vec2 vQ, vHalf; flat in vec4 vS; out vec4 o;
 void main() {
   float r = length(vQ) + (vnoise(vQ * 2.4 + vS.x * 61.) - .5) * .42, a = clamp((.86 - r) / max(fwidth(r), .02) + .5, 0., 1.); if (a < .1) discard;
   vec2 uv = vUV.xy + vQ * vHalf; vec3 c, m; if (vUV.z > .5) { c = texture(uExtra2, uv).rgb; m = textureLod(uExtra2, vUV.xy, 5.).rgb; } else { c = textureLod(uPaint, uv, 1.2).rgb; m = textureLod(uPaint, vUV.xy, 5.5).rgb; }

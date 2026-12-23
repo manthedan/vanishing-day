@@ -1,6 +1,6 @@
 // Wassily Kandinsky, Murnau, Village Street, 1908. A Bavarian street in burning colour. The further you walk, the more the world lets go of things,
 // until at the top of the hill there is only what he painted four years later: colours, lines and rhythms. Walk back and the village puts itself together again.
-import { clamp, mix, ease, random, breathe } from '../../engine/gl.js';
+import { clamp, mix, ease, random, inOrder, breathe } from '../../engine/gl.js';
 import { packTint } from '../../engine/brush.js';
 import { guard, laws, thingsV, skyV, formsV, formsF, background } from './letgo.js';
 import { village } from './village.js';
@@ -65,7 +65,7 @@ export default {
     // What the painter's strokes show at each spot of the canvas; the sky of 1908 all the way round, and the bare canvas of 1912, which goes on below the horizon.
     const kind = s.kind = new Uint8Array(200 * 138), C = w.canvasData; for (let i = 0; i < C.length; i += 8) { if (!(i & 16383)) await breathe(); if (C[i + 7] !== 1) continue; const x = C[i] / 8 | 0, y = C[i + 1] / 8 | 0; if (x >= 0 && x < 200 && y >= 0 && y < 138) kind[y * 200 + x] = C[i + 6]; }
     s.skyA = await w.makeSky({ groups: ['sky_deep', 'sky_blue', 'sky_green', 'sky_cloud', 'sky_pink'], layers: [[8000, 1.5], [21000, 1]], size: .66, keep: [9999, 0], jitter: .4, pull: .7 });
-    s.skyB = await dome(w); s.scan = await w.pixels('small');
+    s.skyB = await dome(w); for (const k of ['skyA', 'skyB']) { const d = s[k]; s[k] = inOrder(d, (_, at) => d[at + 7] * 31.7 % 1); } s.scan = await w.pixels('small');
     Object.assign(s, await hang(w)); w.files.forms = null;
   },
   *solids(b, w) { Object.assign(w.state, yield* village(b, w, far)); w.state.scan = null; },
@@ -83,7 +83,7 @@ export default {
     const s = w.state, f = V.mode === 1 ? s.far ?? far(V.pos[2]) : 0, inst = (b) => { gl.bindVertexArray(b.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b.n); }; if (V.t <= .3) { s.shown = 1; return; }
     let u = w.use(w.P.things, V); gl.uniform1f(u.uFull, 30 * (w.quality ?? 1)); inst(w.B.things);
     if (f > .3) { w.use(w.P.forms, V); inst(w.B.forms); }
-    u = w.use(w.P.dome, V); gl.uniform1i(u.uLate, 0); inst(w.B.skyA); if (f > .08) { gl.uniform1i(u.uLate, 1); inst(w.B.skyB); }
+    u = w.use(w.P.dome, V); if (f > .08) { gl.uniform1i(u.uLate, 1); inst(w.B.skyB); } gl.uniform1i(u.uLate, 0); inst(w.B.skyA);
     s.shown = 1 - ease(.22, .5, f);
   },
   reset(w) { Object.assign(w.state, { far: null, near: null, stride: 0, at: null }); },

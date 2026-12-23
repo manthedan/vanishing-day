@@ -1,5 +1,5 @@
 // Edvard Munch, The Sun. A bare coast in Norway, and a sun that every mark in the world turns to.
-import { clamp, mix, ease, random, unpack, breathe } from '../../engine/gl.js';
+import { clamp, mix, ease, random, unpack, inOrder, breathe } from '../../engine/gl.js';
 import * as mine from './shaders.js';
 const [X0, Z0, SIZE] = mine.MAP, SEA = mine.SEA, ZC = 6.4, HW = 4.6, EYE = 3.2, TAU = 2 * Math.PI, bits = new Uint32Array(1), word = new Float32Array(bits.buffer);
 const pack = (r, g, b) => { bits[0] = clamp(r, 0, 255) | clamp(g, 0, 255) << 8 | clamp(b, 0, 255) << 16; return word[0]; };
@@ -56,7 +56,7 @@ async function lightMarks(w) {
     const near = Math.pow(rnd(), 1.9), el = -mix(.004, 1.15, near), wide = mix(.024, .040, clamp(near * 3, 0, 1)), up = near < .11 && rnd() < .62, edge = up && rnd() < .6, u = edge ? (rnd() < .5 ? -1 : 1) * mix(.86, 1.04, rnd()) : (rnd() * 2 - 1) * (up ? .8 : 1.25), gold = edge || rnd() < .42;
     add(6, u * wide, el, up ? Math.PI / 2 : (rnd() - .5) * .08, up ? mix(.016, .034, rnd()) : mix(.03, .062, rnd()) * (1 + near * 2.2), (up ? .0052 : mix(.0038, .0062, rnd())) * (1 + near * 4.5), gold ? 'yellow' : 'white', gold ? [220, 184, 62] : [246, 240, 222]);
   }
-  return new Float32Array(out);
+  const turn = [0, 3, 4, 1, 2, 7, 6, 5]; return inOrder(out, (_, at) => turn.indexOf(out[at + 3] | 0) + out[at + 7] * 57.3 % 1);   // wash, clouds, far shore, rings, rays, water, moon: painted in this order
 }
 
 // ---------- things that stand ----------
@@ -138,7 +138,9 @@ export default {
     for (const [k, u] of [['cover', UNIT.uExtra2], ['plan', UNIT.uExtra3]]) { gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); const i = await unpack(w.files[k]); addTexture(u, texture(i, { mips: false })); i.close?.(); }
     w.B.his = buffer(w.state.hisData, [4, 4, 4, 1], true); w.B.light = buffer(w.state.lightData, [4, 4, 1], true);
   },
-  draw(w, V, gl) { if (V.t < .3) return; w.use(w.P.his, V); gl.bindVertexArray(w.B.his.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w.B.his.n); w.use(w.P.light, V); gl.bindVertexArray(w.B.light.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w.B.light.n); },
+  draw(w, V, gl) { if (V.t < .3) return; w.use(w.P.his, V); gl.bindVertexArray(w.B.his.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w.B.his.n); },
+  late(w, V, gl) { if (V.t < .3) return; this.marks(w, V, gl, 0); if (w.state.night > 0) this.marks(w, V, gl, 1); },
+  marks(w, V, gl, turn) { const u = w.use(w.P.light, V); gl.uniform1i(u.uTurn, turn); gl.bindVertexArray(w.B.light.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w.B.light.n); },
 
   // ---------- morning and night ----------
   reset(w) { Object.assign(w.state, { night: 0, dwell: 0, dark: false, sun: [...SUN], rings: [9, 9, 9], t: 0 }); },
