@@ -39,7 +39,8 @@ export default {
     return [{ list: [...mixed, ['build'], ['stay', 4]] }, long(), long(), { list: Array.from({ length: 6 }, () => some(r)) }];
   },
   async check(w, { list }) {
-    w.free(); await live(w, list); try { await settle(w); } catch (e) { return { what: `it could not be hung again: ${e.message}` }; } const now = views(w), old = before.get(w);
+    w.free(); try { await live(w, list); } catch (e) { return { what: `it could not be built on the way: ${e.message}` }; } try { await settle(w); } catch (e) { return { what: `it could not be hung again: ${e.message}` }; }
+    const now = views(w), old = before.get(w);
     for (const [i, v] of now.entries()) {
       const a = old[i]; let n = 0; for (let j = 0; j < v.c.length; j += 4) if (Math.abs(v.c[j] - a.c[j]) + Math.abs(v.c[j + 1] - a.c[j + 1]) + Math.abs(v.c[j + 2] - a.c[j + 2]) > 12) n++;
       if (n > .001 * v.w * v.h) return { what: `${(n / v.w / v.h * 100).toFixed(1)} % of the picture from ${i < 2 ? 'before the frame' : 'inside'} (${VIEWS[i][0]} m, looking ${VIEWS[i][1]}) is not as it was in the beginning`, view: v };
