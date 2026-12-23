@@ -7,7 +7,7 @@
 //   node tests/invariants/run.mjs life --replay '…'  one case, as printed by a failure
 //   --seed N       other random cases (default 1)    --over DIR   take files in DIR before those in web/, to see a law fail
 //   --list         what there is                     --session S  name for the browser sessions
-//   EVERY=1 node tests/invariants/run.mjs            every case there is, about an hour
+//   EVERY=1 node tests/invariants/run.mjs            every case there is, about forty minutes
 import { spawn } from 'node:child_process';
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';

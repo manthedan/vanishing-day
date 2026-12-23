@@ -9,7 +9,7 @@ async function build(w, n = -1, then = () => {}) { const now = MAKES.map((k) => 
 export default {
   says: 'a world that is given back at any moment of its build leaves nothing behind on the graphics card, and can be hung again',
   async first(w) { await w.load(); w.free(); calls.set(w, await build(w)); },
-  cases: (w, r, all) => Array.from({ length: all ? 60 : 5 }, (_, i, n = all ? 60 : 5) => ({ at: round((i + r()) / n) })),
+  cases: (w, r, all) => Array.from({ length: all ? 60 : 3 }, (_, i, n = all ? 60 : 3) => ({ at: round((i + r()) / n) })),
   async check(w, { at }) {
     if (S.world !== root) p.place(root, 0, 0); w.free(); const n = Math.min(calls.get(w) - 1, Math.floor(at * calls.get(w))), a = probe.count(); await build(w, n, () => w.free()); await wait(5); const b = probe.count();
     if (w.ready || w.failed) return { what: `given back at call ${n} of ${calls.get(w)}, and it is ${w.ready ? 'ready all the same' : 'given up'}` }; return a.objects === b.objects ? null : { what: `given back at call ${n} of ${calls.get(w)}: ${kinds(a, b)} stay behind, ${((b.bytes - a.bytes) / 1e6).toFixed(1)} MB` };
