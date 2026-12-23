@@ -108,7 +108,7 @@ void main() {
     float ph = fract(uTime * mix(.02, .04, h.y) * uCalm + h.x), k = live * step(.5, a1.w); slide = dir * (ph - .5) * len * .4 * k; g *= mix(1., smoothstep(0., .2, ph) * (1. - smoothstep(.8, 1., ph)), k);
   } else if (uMode > 0) g *= clamp((min(a0.x, IMG.x - a0.x) - 10. - 300. * h.z) / 40., 0., 1.);
   off += slide; float s = flatten(z); vec3 base = sky ? skyBase() : E, Cc = base + (X - E) * s, W = Cc + vec3(off / F * z * s, 0.), v = toView(W), a = toView(Cc);
-  gl_Position = proj(v); vec4 ac = proj(vec3(a.xy, a.z * (sky ? 1. : ice ? .975 : .97 - .001 * a1.w))); if (a.z > .06) gl_Position.z = ac.z / ac.w * gl_Position.w;
+  gl_Position = proj(v); vec4 ac = proj(vec3(a.xy, a.z * (sky ? 1. : mix(1., ice ? .975 : .97 - .001 * a1.w, uT * s * s)))); if (a.z > .06) gl_Position.z = ac.z / ac.w * gl_Position.w;
   vQ = q; vG = g; vSeed = h.z; vAsp = len / wid; if (g < .01 || (!sky && cut(X)) || (uMode == 0 && z < ZC)) gl_Position = vec4(2, 2, 2, 1);
 }`, C + `
 uniform sampler2D uPaint; uniform float uSoft; in vec2 vUV, vQ; in float vG, vSeed, vAsp; out vec4 o;
