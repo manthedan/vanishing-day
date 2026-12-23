@@ -33,7 +33,8 @@ function distance(w) { if (w === S.world) return -2; if (w.parent === S.world ||
 async function hang(w, tick) { await w.load(tick); return w.ready || w.build(); }
 function stock() {
   const goals = S.tour?.goals ?? [], order = [...W.values()].filter((w) => !w.failed).map((w) => [distance(w) - (goals.includes(w) ? 30 : 0), w]).sort((a, b) => a[0] - b[0]);
-  if (!busy) { const next = order.find(([d, w], i) => !w.ready && (d < 14 || i < 2)); if (next) busy = hang(next[1], next[1] === S.world ? hanging : undefined).catch(() => { next[1].failed = true; }).finally(() => { busy = null; }); }
+  // Never hang what would be given back at once: standing still in the middle of the hall, more pictures are near than may stay.
+  if (!busy) { const next = order.slice(0, KEEP).find(([d, w], i) => !w.ready && (d < 14 || i < 2)); if (next) busy = hang(next[1], next[1] === S.world ? hanging : undefined).catch(() => { next[1].failed = true; }).finally(() => { busy = null; }); }
   order.filter(([, w]) => w.ready).slice(KEEP).forEach(([, w]) => w.free());
 }
 
