@@ -35,7 +35,7 @@ float show(vec3 A, vec3 B, vec3 C, float r, float seed) {               // as gu
     vec2 q = onCanvas(P[i]) * IMG; float e = r / P[i].z * F * .8; if (q.x > -e && q.x < IMG.x + e && q.y > -e && q.y < IMG.y + e) inside = 1.;
     side = min(side, over() * (1. - clamp((min(q.x, IMG.x - q.x) - 30. - 130. * seed) / 14., 0., 1.)));
   }
-  return inside > 0. ? max(m, side) : uMode == 0 ? smoothstep(.02, .2, m) : 1.;
+  return inside > 0. ? max(m, side) : mix(smoothstep(.02, .2, m), 1., over());
 }
 vec3 p1, p2, p3; vec3 bez(float s) { float t = 1. - s; return a0.xyz * (t * t * t) + p1 * (3. * t * t * s) + p2 * (3. * t * s * s) + p3 * (s * s * s); }
 // one wind for all: the whole plant bows, then each leaf shakes at its tip, and now and then a heavy drop knocks one down; and leaves make way for you, and close again after you
@@ -50,9 +50,9 @@ vec3 at(float s, float len, float ground, float gs, float blow, float seed, vec3
 void main() {
   gl_Position = vec4(2, 2, 2, 1); vUV = vQ = vec2(0); vW = vec4(0, 1, 0, 0); vE = vZ = 0.; vTint = vec3(1); vX = vec3(0); vG = vSeed = vFog = 0.;
   p1 = a1.xyz; p2 = a2.xyz; p3 = a3.xyz; float slim = 1., edge = 1.;
-  if (a4.w < 2. && a4.z > 0. && uMode > 0) {                           // he never foreshortens a leaf: one that points at you swings round to lie flat, like stage scenery
-    vec2 v0 = normalize(uP.xz - a0.xz + 1e-4), l0 = vec2(-v0.y, v0.x), hd = p3.xz - a0.xz + 1e-4; float R0 = length(hd), al = dot(hd, v0) / R0, la = dot(hd, l0) / R0; vec2 q = normalize(vec2(al, la * 3.2) + vec2(1e-4, 0.));
-    float co = al * q.x + la * q.y, si = al * q.y - la * q.x; mat2 turn = mat2(v0, l0) * mat2(co, si, -si, co) * transpose(mat2(v0, l0)); p1.xz = a0.xz + turn * (p1.xz - a0.xz); p2.xz = a0.xz + turn * (p2.xz - a0.xz); p3.xz = a0.xz + turn * (p3.xz - a0.xz); float side = abs(q.y) + max(0., 1. - R0 / (abs(p3.y - a0.y) + .01)); slim = mix(.45, 1., smoothstep(0., .5, side)); edge = smoothstep(.10, .26, side);
+  if (a4.w < 2. && a4.z > 0.) {                           // he never foreshortens a leaf: one that points at you swings round to lie flat, like stage scenery
+    vec2 v0 = normalize(uP.xz - a0.xz + 1e-4), l0 = vec2(-v0.y, v0.x), hd = p3.xz - a0.xz + 1e-4; float R0 = length(hd), al = dot(hd, v0) / R0, la = dot(hd, l0) / R0; vec2 q = normalize(vec2(al, la * mix(1., 3.2, over())) + vec2(1e-4, 0.));
+    float co = al * q.x + la * q.y, si = al * q.y - la * q.x; mat2 turn = mat2(v0, l0) * mat2(co, si, -si, co) * transpose(mat2(v0, l0)); p1.xz = a0.xz + turn * (p1.xz - a0.xz); p2.xz = a0.xz + turn * (p2.xz - a0.xz); p3.xz = a0.xz + turn * (p3.xz - a0.xz); float side = abs(q.y) + max(0., 1. - R0 / (abs(p3.y - a0.y) + .01)); slim = mix(1., mix(.45, 1., smoothstep(0., .5, side)), over()); edge = mix(1., smoothstep(.10, .26, side), over());
   }
   vec3 M = bez(.5); float seed = fract(a0.w * 97.31 + a2.w * .137), kind = floor(a4.w), taper = fract(a4.w), rank = a0.w;
   if (uMode == 0 && min(min(a0.z, a3.z), M.z) < ZC + .12) return; if (cut(M) && cut(a0.xyz) && cut(a3.xyz)) return;
@@ -76,9 +76,9 @@ void main() {
   vX = X; if (kind != 3. && X.y < terrain(X.xz) && uMirror < .5) X.y = mix(X.y, terrain(X.xz) + .01, .8);
   float fl = uMode == 0 ? flatten(X.z) : 1.; vec3 W = E + (X - E) * fl, vw = toView(W); gl_Position = proj(vw);
   if (fl == 1. && kind != 3.) { vec4 c = proj(vec3(vw.xy, max(vw.z * (1. - .0012 * seed) , .055))); gl_Position.z = c.z / c.w * gl_Position.w; }
-  vUV = vec2(r.x + i * r.z, r.y + (v * .5 + .5) * r.w); vQ = vec2(i, v); vSeed = seed; vG = diss * (kind == 3. ? 1. : uMode == 0 ? 1. : smoothstep(kind == 2. ? .55 : .34, kind == 2. ? .80 : .54, d0 + (seed - .5) * .1)) * (kind < 3. && a4.z > 0. && uMode > 0 ? mix(1., smoothstep(.13, .24, sl / d0), smoothstep(2.6, 1.3, d0)) * mix(1., edge, smoothstep(4.5, 3., d0)) : 1.);           // and a blade that points straight at your eye, or is just swinging past it, steps back
+  vUV = vec2(r.x + i * r.z, r.y + (v * .5 + .5) * r.w); vQ = vec2(i, v); vSeed = seed; vG = diss * (kind == 3. ? 1. : mix(1., smoothstep(kind == 2. ? .55 : .34, kind == 2. ? .80 : .54, d0 + (seed - .5) * .1), over())) * (kind < 3. && a4.z > 0. ? mix(1., mix(1., smoothstep(.13, .24, sl / d0), smoothstep(2.6, 1.3, d0)) * mix(1., edge, smoothstep(4.5, 3., d0)), over()) : 1.);           // and a blade that points straight at your eye, or is just swinging past it, steps back
   uint p = floatBitsToUint(a3.w); vTint = vec3(p & 255u, (p >> 8u) & 255u, (p >> 16u) & 255u) / 128.;
-  float low = kind == 2. || kind == 3. ? 1. : mix(.66, 1., smoothstep(-.05, 1.3, h)) * (a4.z > 0. ? mix(.82, 1., smoothstep(0., .3, i)) : 1.); vTint *= mix(1., low, uMode == 0 ? .7 : 1.);
+  float low = kind == 2. || kind == 3. ? 1. : mix(.66, 1., smoothstep(-.05, 1.3, h)) * (a4.z > 0. ? mix(.82, 1., smoothstep(0., .3, i)) : 1.); vTint *= mix(1., low, mix(.7, 1., over()));
   vFog = kind == 3. ? 0. : smoothstep(7., 36., d0) * .64;
 }`, sh.common(D, w.terrain) + pool + `
 uniform sampler2D uExtra; uniform float uMirror; uniform vec3 uHaze; uniform float uSeg; in vec2 vUV, vQ; in float vE; flat in float vZ; in vec4 vW; in vec3 vTint, vX; in float vG, vSeed, vFog; out vec4 o;
