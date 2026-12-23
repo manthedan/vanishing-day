@@ -44,7 +44,7 @@ export default {
   frame: { H: 1055, HOR: 503, HW: 2.1, EYE: 3.45 }, terrain: 'return 0.;', light: [1, .975, .92], sound: { wind: 1, leaves: .4 }, sky: false,
   files: { atlas: 'plate.jpg', sprites: 'cards.webp', sky: null, ground: null, map: 'map.png', grain: 'grain.jpg', views: 'views.jpg', reeds: 'reeds.bin' },
   height, background, programs, show: () => 0,
-  eye(x, z) { return mix(3.45 - height(x, z), 1.6, ease(6.9, 11.4, z) + (z < 6.9 && Math.abs(x) > 5 ? 1 : 0)); },
+  eye(x, z) { return mix(3.45 - height(x, z), 1.6, ease(0, 4.5, Math.hypot(Math.max(0, Math.abs(x) - 4.6), z - 6.9))); },        // his height at the frame, your own a few steps from it, on every side
   walk(x, z, S) {
     for (let n = 0; n < 3; n++) for (const [a, b, r] of BLOCK) { const dx = x - a, dz = z - b, d = Math.hypot(dx, dz); if (d < r) { if (d < 1e-3) x = a + r; else { x = a + dx / d * r; z = b + dz / d * r; } } }
     return [x, z];

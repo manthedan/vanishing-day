@@ -8,7 +8,7 @@ let relief = null, N = 832;                                              // the 
 const sample = (a, x, z) => { if (!a) return 0; const u = clamp((x - X0) / SIZE * N - .5, 0, N - 1.001), v = clamp((z - Z0) / SIZE * N - .5, 0, N - 1.001), i = u | 0, j = v | 0, s = u - i, t = v - j, k = j * N + i; return (a[k] * (1 - s) + a[k + 1] * s) * (1 - t) + (a[k + N] * (1 - s) + a[k + N + 1] * s) * t; };
 const height = (x, z) => Math.max(sample(relief?.h, x, z), SEA - .1), free = (x, z) => sample(relief?.ok, x, z) > .5;
 const PINES = [];
-const eye = (x, z) => (z < ZC - .01 ? 1.6 : 1.6 + (EYE - height(x, z) - 1.6) * (1 - ease(ZC, ZC + 9, z)) * (1 - ease(HW, HW + 2, Math.abs(x))));
+const eye = (x, z) => 1.6 + (EYE - height(x, z) - 1.6) * (1 - ease(0, z < ZC ? 3 : 9, Math.abs(z - ZC))) * (1 - ease(HW, HW + 2, Math.abs(x)));
 
 // ---------- the light: where he put a mark in the sky, the world keeps his; round it the same rings and rays go on, all the way to the point opposite the sun ----------
 async function lightMarks(w) {
