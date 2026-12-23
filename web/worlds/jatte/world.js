@@ -1,6 +1,6 @@
 // Georges Seurat, A Sunday on La Grande Jatte. Everybody stands still, everything is dots, and across the river are the Bathers.
 import { clamp, mix, ease, random, breathe } from '../../engine/gl.js';
-import { quality, emptyArray, hand } from '../../engine/world.js';
+import { quality, emptyArray, hand, layStrokes } from '../../engine/world.js';
 import { FRAME, D, D2, TWO, WATER, height, eye, keep, land, shore } from './plan.js';
 import { sky, base, ground, ring } from './dots.js';
 import { people, leaves, fringe, FRINGE, built, motes } from './bodies.js';
@@ -104,7 +104,7 @@ export default {
     w.use(P.ring, V); gl.drawArrays(E, 0, 128 * 6); w.use(P.base, V); gl.drawArrays(E, 0, 96 * 56 * 6);
     // the second picture, only from close to the place where it was painted
     if (V.mode === 1 && Math.hypot(V.pos[0] - TWO.x, V.pos[1] - TWO.y, V.pos[2] - TWO.z) < 2.8) {
-      const at = into2([V.pos[0] - TWO.x, V.pos[1] - TWO.y, V.pos[2] - TWO.z]); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s.tex2); u = w.use(P.second, { ...V, pos: [at[0], at[1] + 1.6, at[2]], r: into2(V.r), u: into2(V.u), f: into2(V.f) }); gl.uniform1f(u.uShow, 1); gl.bindVertexArray(B.second.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, B.second.n); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s.tex1);
+      const at = into2([V.pos[0] - TWO.x, V.pos[1] - TWO.y, V.pos[2] - TWO.z]); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s.tex2); u = w.use(P.second, { ...V, pos: [at[0], at[1] + 1.6, at[2]], r: into2(V.r), u: into2(V.u), f: into2(V.f) }); gl.uniform1f(u.uShow, 1); layStrokes(u, B.second); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s.tex1);
     }
   },
   tour: [[0, 0, -4.1, 0, 0], [5, 0, 0, 0, 0], [7.2, 0, 0, 0, 0], [9.8, .25, 3.5, -.02, 0], [11.8, .16, 5.2, -.12, -.03], [14.8, -.55, 6.4, .10, -.08], [18, -.64, 8.6, -.16, 0], [21.5, -.72, 11, -.50, .02], [26.8, -.95, 11.3, -2.95, -.02], [28.6, -.85, 10.9, -3.05, -.04], [31.6, -.64, 8.7, -3.16, -.06], [34.8, -1.15, 6.4, -2.6, -.02], [38, -2.9, 5, -2.25, 0], [42.4, -2.85, -.4, -2.2, 0],

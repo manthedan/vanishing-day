@@ -2,6 +2,7 @@
 // until at the top of the hill there is only what he painted four years later: colours, lines and rhythms. Walk back and the village puts itself together again.
 import { clamp, mix, ease, random, inOrder, breathe } from '../../engine/gl.js';
 import { packTint } from '../../engine/brush.js';
+import { laySky } from '../../engine/world.js';
 import { guard, laws, thingsV, skyV, formsV, formsF, background } from './letgo.js';
 import { village } from './village.js';
 const TOP = [4, 98], EYES = 1.6;                                        // where the hill ends: from here the forms in the air fall into place
@@ -83,7 +84,7 @@ export default {
     const s = w.state, f = V.mode === 1 ? s.far ?? far(V.pos[2]) : 0, inst = (b) => { gl.bindVertexArray(b.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b.n); }; if (V.t <= .3) { s.shown = 1; return; }
     let u = w.use(w.P.things, V); gl.uniform1f(u.uFull, 30 * (w.quality ?? 1)); inst(w.B.things);
     if (f > .3) { w.use(w.P.forms, V); inst(w.B.forms); }
-    u = w.use(w.P.dome, V); if (f > .08) { gl.uniform1i(u.uLate, 1); inst(w.B.skyB); } gl.uniform1i(u.uLate, 0); inst(w.B.skyA);
+    u = w.use(w.P.dome, V); if (f > .08) { gl.uniform1i(u.uLate, 1); laySky(w.B.skyB); } gl.uniform1i(u.uLate, 0); laySky(w.B.skyA);
     s.shown = 1 - ease(.22, .5, f);
   },
   reset(w) { Object.assign(w.state, { far: null, near: null, stride: 0, at: null }); },

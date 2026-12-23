@@ -1,5 +1,6 @@
 // Edvard Munch, The Sun. A bare coast in Norway, and a sun that every mark in the world turns to.
 import { clamp, mix, ease, random, unpack, inOrder, breathe } from '../../engine/gl.js';
+import { laySky } from '../../engine/world.js';
 import * as mine from './shaders.js';
 const [X0, Z0, SIZE] = mine.MAP, SEA = mine.SEA, ZC = 6.4, HW = 4.6, EYE = 3.2, TAU = 2 * Math.PI, bits = new Uint32Array(1), word = new Float32Array(bits.buffer);
 const pack = (r, g, b) => { bits[0] = clamp(r, 0, 255) | clamp(g, 0, 255) << 8 | clamp(b, 0, 255) << 16; return word[0]; };
@@ -140,7 +141,7 @@ export default {
   },
   draw(w, V, gl) { if (V.t < .3) return; w.use(w.P.his, V); gl.bindVertexArray(w.B.his.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w.B.his.n); },
   late(w, V, gl) { if (V.t < .3) return; this.marks(w, V, gl, 0); if (w.state.night > 0) this.marks(w, V, gl, 1); },
-  marks(w, V, gl, turn) { const u = w.use(w.P.light, V); gl.uniform1i(u.uTurn, turn); gl.bindVertexArray(w.B.light.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w.B.light.n); },
+  marks(w, V, gl, turn) { const u = w.use(w.P.light, V); gl.uniform1i(u.uTurn, turn); laySky(w.B.light); },
 
   // ---------- morning and night ----------
   reset(w) { Object.assign(w.state, { night: 0, dwell: 0, dark: false, sun: [...SUN], rings: [9, 9, 9], t: 0 }); },

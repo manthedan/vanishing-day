@@ -2,6 +2,7 @@
 // The water is the painting: a mirror picture of this world is drawn first, small, and every upright stroke of the lake takes its colour from it.
 import { clamp, mix, ease, random, inOrder, gl } from '../../engine/gl.js';
 import { packTint } from '../../engine/brush.js';
+import { layStrokes } from '../../engine/world.js';
 const { abs, sin, cos, hypot, exp, PI, min, max, floor, atan2, sqrt } = Math, TAU = 2 * PI, f = (v) => (Number.isInteger(v) ? v + '.' : String(v));
 const STRETCH = 2.5, WIDE = .86;                                       // reflections are 2.5 times as long as the things (measured on the island); the mirror sees a little wider than the eye
 const NEAR = [-48, 0, 96, 4], FAR = [-280, -10, 560, 16];              // ground.png: two maps of the ribbons. x0, z0, size, metres spanned by the distance
@@ -150,7 +151,7 @@ function mirror(w, V) {
   gl.depthFunc(gl.ALWAYS); gl.bindVertexArray(m.none); w.use(P.mirrorSky, M); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LEQUAL);
   if (V.mode && V.pos[2] > w.D.ZC) { w.use(P.mirrorFrame, M); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   let u = w.use(P.mirrorSolids, M); gl.uniform1f(u.uFull, 26); strip(B.solids); if (w.state.boat.n) { gl.uniform1f(u.uFull, 1e4); gl.bindVertexArray(B.boat.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w.state.boat.n); }
-  u = w.use(P.canvas, M); gl.uniform1f(u.uShow, 1); strip(B.far);
+  u = w.use(P.canvas, M); gl.uniform1f(u.uShow, 1); layStrokes(u, B.far);
   gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(...vp); if (st) gl.enable(gl.STENCIL_TEST); gl.activeTexture(gl.TEXTURE0 + m.unit); gl.bindTexture(gl.TEXTURE_2D, m.tex); gl.generateMipmap(gl.TEXTURE_2D);
 }
 

@@ -7,6 +7,13 @@ export const emptyArray = () => empty ??= gl.createVertexArray();
 export const hand = matchMedia('(pointer: coarse)').matches || /[?&]hand\b/.test(location.search);            // phones and tablets: smaller pictures on the graphics card, fewer worlds at once
 export const quality = { cells: 64, cover: 15 }, calm = matchMedia('(prefers-reduced-motion: reduce)').matches ? .3 : 1;
 
+// Sky strokes all hang at one distance. No card can tell which of them is nearer, and cards round differently, so they must never be compared:
+// they are drawn without leaving their depth, and each simply lies on top of the ones before it. Land and things in front still hide them.
+const quads = (b) => { gl.bindVertexArray(b.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b.n); };
+export function laySky(...bs) { gl.depthMask(false); bs.forEach(quads); gl.depthMask(true); }
+// Strokes of a canvas, sky and land mixed: first the sky, then the rest. u: the uniforms of a program made from canvasStrokes().
+export function layStrokes(u, b) { if (!u.uPart) return quads(b); gl.uniform1i(u.uPart, 1); laySky(b); gl.uniform1i(u.uPart, 2); quads(b); }
+
 export class World {
   // def: the default export of worlds/<name>/world.js. See ENGINE.md.
   constructor(name, def) { Object.assign(this, { name, def, D: dims(def.frame), base: `worlds/${name}/`, kids: [], parent: null, pose: null, ready: false, loading: null, building: null, time: 0, B: {}, P: {}, tex: [], state: {} }); }
@@ -89,7 +96,7 @@ export class World {
     gl.uniform4fv(u.uClip, V.clip); gl.uniform1f(u.uT, V.t); gl.uniform1f(u.uTime, this.time); gl.uniform1f(u.uCalm, calm); gl.uniform1i(u.uMode, V.mode); this.def.uniforms?.(u, this, V, gl); return u;
   }
   bind() { for (const [u, t] of this.tex) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); } }
-  drawCanvas(V, show = 1) { const u = this.use(this.P.canvas, V); gl.uniform1f(u.uShow, show); gl.bindVertexArray(this.B.canvas.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.B.canvas.n); }
+  drawCanvas(V, show = 1) { const u = this.use(this.P.canvas, V); gl.uniform1f(u.uShow, show); layStrokes(u, this.B.canvas); }
   draw(V) {
     const { P, B, def } = this, inst = (b, n = 4) => { gl.bindVertexArray(b.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, n, b.n); }; this.bind();
     gl.depthFunc(gl.ALWAYS); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.bindVertexArray(emptyArray()); this.use(P.bg, V); gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -101,7 +108,7 @@ export class World {
     }
     if (P.solids && V.t > .3) { const u = this.use(P.solids, V); gl.uniform1f(u.uFull, (def.full ?? 16) * quality.cells / 64); inst(B.solids); }
     def.draw?.(this, V, gl);
-    if (P.sky && V.t > .3) { this.use(P.sky, V); inst(B.sky); }          // before the canvas, whose own sky strokes lie on top of these
+    if (P.sky && V.t > .3) { this.use(P.sky, V); laySky(B.sky); }          // before the canvas, whose own sky strokes lie on top of these
     this.drawCanvas(V, def.show?.(this) ?? 1); def.late?.(this, V, gl);     // late: marks painted over his canvas
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
   }

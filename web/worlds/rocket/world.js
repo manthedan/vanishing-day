@@ -1,5 +1,6 @@
 // James McNeill Whistler, Nocturne in Black and Gold: The Falling Rocket. The fireworks at Cremorne Gardens, and the river after them.
 import { clamp, mix, ease, random, dims, inward, turnIn, breathe, textureInSteps } from '../../engine/gl.js';
+import { laySky, layStrokes } from '../../engine/world.js';
 import { SHORE, QUAY, STAGE, HEAD, RAMP, DECK, FIRES, TOWER, KIOSK, OLD, onDeck, onRamp, height, eye, terrain, inland } from './plan.js';
 import { night, map, deck, blueSky, veils, dabs } from './paint.js';
 
@@ -245,9 +246,9 @@ export default {
   },
   draw(w, V, gl) {
     const { P, B, state: s } = w, inst = (b) => { gl.bindVertexArray(b.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b.n); };
-    if (s.blue < 1) { const u = w.use(P.mine, V); gl.uniform1f(u.uShow, 1 - s.blue); inst(B.canvas); }
-    if (V.t > .3) { w.use(P.sky2, V); inst(B.sky); }
-    if (s.blue > .3 && V.mode === 1) { const [a, b, c, d] = V.clip, n = turnIn(OLD, [a, b, c]), u = w.use(P.old, { ...V, pos: inward(OLD, V.pos), r: turnIn(OLD, V.r), u: turnIn(OLD, V.u), f: turnIn(OLD, V.f), clip: [...n, d + a * OLD.x + c * OLD.z] }); gl.uniform1f(u.uShow, ease(.3, 1, s.blue)); inst(B.old); }
+    if (s.blue < 1) { const u = w.use(P.mine, V); gl.uniform1f(u.uShow, 1 - s.blue); layStrokes(u, B.canvas); }
+    if (V.t > .3) { w.use(P.sky2, V); laySky(B.sky); }
+    if (s.blue > .3 && V.mode === 1) { const [a, b, c, d] = V.clip, n = turnIn(OLD, [a, b, c]), u = w.use(P.old, { ...V, pos: inward(OLD, V.pos), r: turnIn(OLD, V.r), u: turnIn(OLD, V.u), f: turnIn(OLD, V.f), clip: [...n, d + a * OLD.x + c * OLD.z] }); gl.uniform1f(u.uShow, ease(.3, 1, s.blue)); layStrokes(u, B.old); }
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     const [px, , pz] = V.pos, f = V.f; for (const v of s.veils) v.d = (v.p[0] - px) * f[0] + (v.p[2] - pz) * f[2]; s.veils.sort((a, b) => b.d - a.d);
     s.veils.forEach((v, i) => { const g = v.grow ?? 1; s.veilData.set([v.p[0], v.p[1], v.p[2], v.seed, ...v.uv, v.w * g, v.h * g, v.op, v.kind, v.roll ?? 0, v.light ?? 1, v.when ?? 0, v.own], i * 16); });

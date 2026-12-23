@@ -91,7 +91,7 @@ void main() {
   float ph = fract(uTime * mix(.028, .05, fract(a1.w * 7.7)) * uCalm + a1.w); vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1., ax = vec2(cos(a0.w), sin(a0.w)) * (cos(a0.w) < 0. ? -1. : 1.);
   vec2 off = ax * (q.x * a1.x * .5 + (ph - .5) * a1.x * .5) + vec2(-ax.y, ax.x) * q.y * a1.y * .5; g *= smoothstep(0., .12, ph) * (1. - smoothstep(.88, 1., ph));
   vec3 X = E + dir * 400.; float s = uMode == 0 ? flatten(max(X.z, .1)) : 1.; vec3 base = uMode == 0 ? E : mix(E, uP, smoothstep(3.2, 12., length(uP.xz))), C = base + dir * 400. * s, a = toView(C); if (a.z < .1 || g < .01) return;
-  gl_Position = proj(toView(C + (east * off.x + north * off.y) * 400. * s)); gl_Position.z = gl_Position.w;
+  gl_Position = proj(toView(C + (east * off.x + north * off.y) * 400. * s)); gl_Position.z = gl_Position.w * FARTHEST;
   vec4 r = texelFetch(uTab, ivec2(int(a1.z), 0), 0); vUV = r.xy + (q * .5 + .5) * r.zw; vQ = q; vSeed = a1.w; vG = g; uint p = floatBitsToUint(a2); vTint = vec3(p & 255u, (p >> 8u) & 255u, (p >> 16u) & 255u) / 128.;
 }`;
 

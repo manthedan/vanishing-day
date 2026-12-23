@@ -7,7 +7,8 @@
 - Raw `.bin` files are packed as text (`x.bin.json`) by `tools/pack_bins.py`, because the hosted page doesn't give `.bin` files to visitors on a public link. World code still says `'x.bin'` and still gets the same bytes. Run the tool after a build script that writes a `.bin`.
 
 ## Skies that stand still
-- Every sky stroke lies on the far plane, so the order of painting decides which one is on top, never the depth buffer. `inOrder(rows, key)` in gl.js sorts rows; `makeSky` returns them shuffled. The library sky is drawn before the canvas. New hook: `def.late(w, V, gl)`, after the canvas.
+- Sky strokes are drawn without leaving their depth (`laySky`, `layStrokes` in world.js), so the order of painting decides which one is on top, never the depth buffer. A first try only put them all at the very end of the depth range (`z = w`). That held on an NVIDIA card and flickered wildly on a Mac, whose card rounds `w / w` to a hair less than 1.
+- New uniform `uPart` in `canvasStrokes()`: 0 all strokes, 1 only the sky, 2 all but the sky. `inOrder(rows, key)` in gl.js sorts rows; `makeSky` returns them shuffled. The library sky is drawn before the canvas. New hook: `def.late(w, V, gl)`, after the canvas.
 - keitele, shower, murnau and sun had their own ways of layering the sky by depth; now they sort their rows. sun paints its light in two passes, day and night, over the canvas.
 - church: the whorls no longer break off at the edge of his canvas where a tree or a roof reaches it (`sky.png`, `build.py`).
 - jatte: the dots on the lawn changed colour from frame to frame, because the number their colour is drawn from was interpolated. It is `flat` now.

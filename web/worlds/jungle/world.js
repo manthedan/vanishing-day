@@ -1,6 +1,6 @@
 // Henri Rousseau, Tiger in a Tropical Storm (Surprised!). A way through giant leaves in one wind and one rain, with a tiger who keeps moving on, and glass at the end of it.
 import { clamp, mix, ease, random, breathe, textureInSteps, texture, buffer, unpack, UNIT } from '../../engine/gl.js';
-import { emptyArray, hand } from '../../engine/world.js';
+import { emptyArray, hand, laySky, layStrokes } from '../../engine/world.js';
 import { packTint } from '../../engine/brush.js';
 import * as L from './leaves.js';
 import { plant, house, chunks, pathDist, PATH } from './grow.js';
@@ -113,8 +113,8 @@ export default {
       const eu = mix(q.uv[0], q.uv[2], (e[0] - q.box[0]) / (q.box[2] - q.box[0])), ev = mix(q.uv[1], q.uv[3], (e[1] - q.box[1]) / (q.box[3] - q.box[1])), dx = px - h.x, dy = V.pos[1] - (h.y + .5), dz = pz - h.z, dl = Math.hypot(dx, dy, dz) || 1, side = Math.sign(-dz) * dx / dl * (1 - face) + (dot([dx, 0, dz], V.r) - dot([dx, 0, dz], V.f) * 0) / dl;
       gl.uniform4f(u.uCat, h.x + c.dx, h.y, h.z, face); gl.uniform4f(u.uCat2, h.w, h.h, h.flip ? 1 : 0, c.up); gl.uniform4fv(u.uBox, q.uv); gl.uniform4f(u.uEye, eu, ev, clamp(side * (h.flip ? -1 : 1), -1, 1), clamp(-dy / dl * 1.4, -1, 1)); gl.uniform1f(u.uTilt, h.home ? 0 : .30); gl.uniform1f(u.uStare, ease(.3, .8, mv)); gl.bindVertexArray(emptyArray()); gl.drawArrays(gl.TRIANGLES, 0, 24 * 8 * 6);
     }
-    { const u = w.use(P.canvas, V); const k = inside ? 1 - ease(12, 18, pz) : 1; gl.uniform1f(u.uShow, k); if (k > .01) strip(B.paint); }
-    if (V.t > .3) { w.use(P.storm, V); strip(B.storm); }
+    { const u = w.use(P.canvas, V); const k = inside ? 1 - ease(12, 18, pz) : 1; gl.uniform1f(u.uShow, k); if (k > .01) layStrokes(u, B.paint); }
+    if (V.t > .3) { w.use(P.storm, V); laySky(B.storm); }
     if (!open) return;
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); const flash = inside ? s.flash : 0;
     if (flash > .01) { if (s.boltNew) this.strike(w, gl); const u = w.use(P.bolt, V); gl.uniform1f(u.uFlash, flash); strip(B.bolt); }

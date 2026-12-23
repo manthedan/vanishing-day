@@ -22,6 +22,7 @@ uniform vec2 uFoc, uRes;
 uniform vec4 uClip;                // strokes on the wrong side of this plane are left out: we are looking through a frame
 uniform float uT, uTime, uCalm;    // uT: 0 = flat canvas on a wall, 1 = full depth
 uniform int uMode;                 // 0 looking in from outside the frame, 1 inside this world
+const float FARTHEST = .99999;     // where sky strokes hang, as a share of w: behind everything, and a safe step short of the end, where some cards round past it
 
 vec3 toView(vec3 X) { vec3 v = X - uP; return vec3(dot(v, uR), dot(v, uU), dot(v, uFw)); }
 vec4 proj(vec3 v) {
@@ -88,7 +89,7 @@ void main() {
 // w.sway: GLSL `float swayOf(float kind, vec3 X)`. w.fade: GLSL `vec2 fadeOf(float kind)`, the range of moved() over which they give way to the world's own strokes.
 export const canvasStrokes = (D, w) => [common(D, w.terrain) + `
 layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1;   // centre, angle, length | width, depth, kind, layer
-uniform float uShow; out vec2 vUV, vQ; out float vG, vSeed, vAsp, vField;
+uniform int uPart; uniform float uShow; out vec2 vUV, vQ; out float vG, vSeed, vAsp, vField;      // uPart: 0 all of them, 1 only the sky, 2 all but the sky. See layStrokes().
 ${w.sway ?? 'float swayOf(float kind, vec3 X) { return kind == 2. || kind == 5. ? 1. : 0.; }'}
 ${w.fade ?? 'vec2 fadeOf(float kind) { return vec2(.40, .74); }'}
 void main() {
@@ -115,10 +116,11 @@ void main() {
   float s = flatten(z); vec3 C = E + (X - E) * s; float zz = z * s;
   vec3 W = C + vec3(off / F * zz, 0.);
   vec3 v = toView(W), a = toView(C); gl_Position = proj(v); vec4 ac = proj(vec3(a.xy, a.z * (1. - .0006 * a1.w)));
-  if (sky) gl_Position.z = gl_Position.w;                             // on the far plane, all alike: the order of painting alone decides which stroke lies on top, wherever you look
+  if (sky) gl_Position.z = gl_Position.w * FARTHEST;                  // all alike, and drawn without leaving their depth: the order of painting alone decides which stroke lies on top, wherever you look
   else if (a.z > .06) gl_Position.z = ac.z / ac.w * gl_Position.w;
   vQ = q; vG = g; vSeed = h.z; vAsp = len / wid;
   if (g < .01 || cut(X) || (uMode == 0 && z < ZC)) gl_Position = vec4(2, 2, 2, 1);
+  if (uPart == (sky ? 2 : 1)) gl_Position = vec4(2, 2, 2, 1);
 }`, common(D) + `
 uniform sampler2D uPaint; in vec2 vUV, vQ; in float vG, vSeed, vAsp, vField; out vec4 o;
 void main() {
@@ -271,7 +273,7 @@ void main() {
   vG = smoothstep(0., .12, ph) * (1. - smoothstep(.88, 1., ph));
   vec3 X = E + dir * 400.; float s = uMode == 0 ? flatten(max(X.z, .1)) : 1.; vec3 base = uMode == 0 ? E : mix(E, vec3(uP.x, E.y, uP.z), smoothstep(${f((w.skyFollow?.[0] ?? 3.2) * D.K)}, ${f((w.skyFollow?.[1] ?? 12) * D.K)}, ${w.skyFollow ? 'length(uP.xz)' : 'uP.z'}));
   vec3 C = base + dir * 400. * s, W = C + (east * off.x + north * off.y) * 400. * s, a = toView(C);
-  gl_Position = proj(toView(W)); gl_Position.z = gl_Position.w;       // on the far plane, like the sky strokes of the canvas, which are drawn after these
+  gl_Position = proj(toView(W)); gl_Position.z = gl_Position.w * FARTHEST;       // like the sky strokes of the canvas, which are drawn after these
   vec4 r = texelFetch(uTab, ivec2(int(a1.z), 0), 0);
   vUV = r.xy + (q * .5 + .5) * r.zw; vQ = q; vSeed = a1.w;
   uint p = floatBitsToUint(a2); vTint = skyTint(vec3(p & 255u, (p >> 8u) & 255u, (p >> 16u) & 255u) / 128., dir, a1.w);

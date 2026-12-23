@@ -1,6 +1,6 @@
 // Utagawa Hiroshige, Sudden Shower over Shin-Ohashi Bridge and Atake. A hill over the river, a long wooden bridge, rain; and on the far side Van Gogh, copying.
 import { clamp, mix, ease, random, breathe, textureInSteps } from '../../engine/gl.js';
-import { emptyArray, quality } from '../../engine/world.js';
+import { emptyArray, quality, laySky } from '../../engine/world.js';
 import * as P from './plan.js';
 import * as T from './timber.js';
 import * as K from './ink.js';
@@ -56,7 +56,7 @@ export default {
     if (s.turn > 0 && V.mode) {
       let u = w.use(prog.dabs, V); gl.uniform1f(u.uFull, 15 * quality.cells / 64); gl.bindVertexArray(B.solids.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, B.solids.n);
       u = w.use(prog.sown, V); const N = quality.cells; gl.bindVertexArray(emptyArray()); gl.uniform1i(u.uN, 2 * N + 2); gl.uniform1f(u.uCov, quality.cover * .5); for (let l = 0, R = 1.6; l < 7; l++, R *= 2) { gl.uniform1i(u.uLevel, l); gl.uniform1f(u.uCell, R / N); gl.uniform1f(u.uR0, R / 2); gl.uniform1f(u.uR1, R); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, (2 * N + 2) ** 2); }
-      w.use(prog.slants, V); gl.bindVertexArray(B.sky.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, B.sky.n);
+      w.use(prog.slants, V); laySky(B.sky);
     }
     const taken = (x, z, seed) => (s.turn > 0 ? VG.van(s.turn, P.river(x, z)[1], seed) : 0); taken.raft = 1 - dry; taken.raft2 = s.turn > 0 ? 1 - ease(1.5, 4.5, away2) : 0; const n = Folk.lay(s.folk, V, taken, w.time, V.t); w.use(prog.puppets, V); gl.bindVertexArray(B.folk.a); gl.bindBuffer(gl.ARRAY_BUFFER, B.folk.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, s.folk.data, 0, n * 8); gl.drawArrays(gl.TRIANGLES, 0, n);
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.SRC_COLOR); gl.depthMask(false);
