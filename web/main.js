@@ -63,7 +63,7 @@ const outer = (w) => { while (w.parent && w.parent !== root) w = w.parent; retur
 let last = hung[0];                                                    // the picture the visitor was with most recently
 $('walk').addEventListener('click', () => { if (S.tour) return stopTour(); if (S.world === root) startTour(facing() ?? last); else { const w = outer(S.world); blink(() => startTour(w, { lead: false })); } });
 $('back').addEventListener('click', () => { const w = outer(S.world); if (w === root) return; blink(() => { stopTour(); for (const v of W.values()) v.reset(); before(w); }); });
-$('sound').addEventListener('click', async () => { try { const x = await sound.toggle(); $('sound').textContent = x ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', x); } catch { $('sound').textContent = 'Sound unavailable'; } });
+$('sound').addEventListener('click', async () => { try { const x = await sound.toggle(); $('sound').textContent = x ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', x); listen(); } catch { $('sound').textContent = 'Sound unavailable'; } });
 $('list').addEventListener('click', () => { stopTour(); $('plan').showModal(); });
 $('plan').addEventListener('click', (e) => { if (e.target === $('plan')) $('plan').close(); });
 for (const w of W.values()) {
