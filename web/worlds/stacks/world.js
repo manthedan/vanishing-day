@@ -322,7 +322,7 @@ export default {
     if (s.figure > 0) { u = w.use(P.figures, V); gl.uniform4fv(u['uAt[0]'], PLACES); gl.uniform4fv(u['uCut[0]'], CUTS); gl.uniform1f(u.uFig, s.figure); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 3); }
     u = w.use(P.air, V); gl.uniform1f(u.uQuiet, Math.max(...s.open)); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 900);
   },
-  reset(w) { w.state.s = null; w.state.fig = 0; w.state.round = false; w.state.V = null; },
+  reset(w) { w.def.state_ = w.scene.canvases[0].stacks; w.state.s = null; w.state.fig = 0; w.state.round = false; w.state.V = null; },
   step(w, dt, me) {
     const st = w.state; st.V = null; if (!me) { st.s = null; return; } const aim = yearAt(w, me.x, me.z); if (st.s === null) { st.s = aim; return; }
     if (Math.hypot(me.x - st.mid[0], me.z - st.mid[1]) < 1.5) return; const d = wrap(aim - st.s + 2, 4) - 2, go = d * (1 - Math.exp(-dt * 3)); st.s = wrap(st.s + clamp(go, -dt * .9, dt * .9), 4); w.def.state_ = stacksAt(w, st.s); if (st.s > 3.3) st.round = true; st.fig = clamp((st.fig ?? 0) + (st.round || st.s > 3.12 ? dt : -dt) * .6, 0, 1);

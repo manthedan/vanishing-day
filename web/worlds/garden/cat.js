@@ -33,7 +33,7 @@ export function makeCat(atlas, keep) {
     });
   }
   // ---------- what it wants ----------
-  c.home = () => { Object.assign(c, { at: [...HOME], v: .4, step: 0, sit: 0, want: 0, wait: 0, goal: [...SPOTS[0]], look: 0, stuck: 0, mode: 'walk', guided: false, seen: 0 }); pose(); };
+  c.home = () => { Object.assign(c, { at: [...HOME], v: .4, step: 0, wag: 0, sit: 0, want: 0, wait: 0, goal: [...SPOTS[0]], look: 0, stuck: 0, mode: 'walk', guided: false, seen: 0 }); pose(); };
   c.advance = (dt, me, open) => {
     c.wag += dt * 2.1; c.seen += dt; let [x, z, h] = c.at; const dx = x - me.x, dz = z - me.z, d = Math.hypot(dx, dz) || .01;
     if (d < 1.45 && c.mode !== 'flee') { c.mode = 'flee'; c.wait = 0; c.stuck = 0; let best = -9; for (const q of SPOTS) { const ex = q[0] - x, ez = q[1] - z, l = Math.hypot(ex, ez); if (l < 1.8 || l > 9) continue; const s = (ex * dx + ez * dz) / (l * d) - .05 * l + .2 * rnd(); if (s > best) { best = s; c.goal = q; } } }

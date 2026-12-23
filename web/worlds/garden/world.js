@@ -137,7 +137,7 @@ void main() {
     const [x0, y0, x1, y1] = w.scene.sprites[0].box, z = 4.72, k = z / w.D.F; s.pic = [((x0 + x1) / 2 - 800) * k, 2 + (308 - (y0 + y1) / 2) * k, z, 0, (x1 - x0) * k, (y1 - y0) * k, 0, 0, ...w.scene.sprites[0].uv]; w.spriteData = new Float32Array(s.pic);
   },
   *solids(b, w) { this.under = b.count; yield* plant(b, w); w.state.px = null; },
-  reset(w) { const s = w.state; s.cool = s.study = s.stay = s.been = 0; s.open = s.here = false; s.cat.home(); },
+  reset(w) { const s = w.state; s.cool = s.study = s.stay = s.been = 0; s.open = s.here = false; s.cat.home(); w.spriteData.set(s.pic); w.updateSprites(); },
   step(w, dt, me, calm) {
     const s = w.state; if (s.here !== !!me) { s.here = !!me; if (!me) { s.cat.home(); s.cool = s.study = 0; } w.spriteData.set(s.pic); if (me) w.spriteData[4] = w.spriteData[5] = 0; w.updateSprites(); }   // from outside: the cat he painted. Inside: one that walks
     if (!me) return;
