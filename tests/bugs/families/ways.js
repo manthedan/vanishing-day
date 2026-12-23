@@ -1,11 +1,13 @@
 // Bug 8: a jetty that began 1.1 m above the river bed, so nobody could get onto it: where you may walk and how high the ground is there didn't agree.
 import { p, S, outward, move, eyeHeight, startTour, stopTour, rand } from '../kit.js';
 
-const RISE = .45, SLOPE = 1.3, HANDS = 8;                              // metres a person steps up or down, and how much more for every metre along | directions tried from every place
+const STILL = { x: 0, z: 0, turn: 0 }, RISE = .45, SLOPE = 1.3, HANDS = 8;                              // metres a person steps up or down, and how much more for every metre along | directions tried from every place
 const here = () => ({ w: S.world, x: S.x, y: S.y, z: S.z }), place = (q) => `${q.w.name ?? 'the hall'} (${q.x.toFixed(1)}, ${q.z.toFixed(1)})`;
 const put = (q) => { S.world === q.w || p.place(q.w, q.x, q.z); Object.assign(S, { world: q.w, x: q.x, z: q.z, y: q.y, vx: 0, vz: 0 }); };
-// Stand at q again. A world may remember how you came (the train knows whether you went under the bridge), so when the ground isn't where it was, or to be quite sure, go the whole way from the entrance once more.
-function goTo(q, sure = false) { put(q); if (!sure && Math.abs(eyeHeight() - q.y) < .02) return; const way = []; for (let o = q; o; o = o.from) way.unshift(o); q.w.reset(); put(way[0]); p.walk(0, 0); for (const o of way.slice(1)) { const { a, s, n } = o.by; for (let i = 0; i < n; i++) { p.walk(Math.sin(a) * s, Math.cos(a) * s); S.y = eyeHeight(); } } }
+// Stand at q again. A world may remember how you came (the train knows whether you went under the bridge), so when the ground isn't where it was, or to be quite sure, go the whole way from the entrance once more, or along the guided walk.
+function goTo(q, sure = false) { put(q); if (!sure && Math.abs(eyeHeight() - q.y) < .02) return; if (q.tour) return follow(q.w, q.tour); const way = []; for (let o = q; o; o = o.from) way.unshift(o); q.w.reset(); put(way[0]); p.walk(0, 0); for (const o of way.slice(1)) { const { a, s, n } = o.by; for (let i = 0; i < n; i++) { p.walk(Math.sin(a) * s, Math.cos(a) * s); S.y = eyeHeight(); } } }
+// The first n steps of the guided walk, and then stop it.
+function follow(w, n) { startTour(w, { lead: false }); for (let i = 0; i < n; i++) move(.05, STILL); stopTour(); }
 // Walk from q in direction a for L metres in small steps, as a visitor would. What the ground did on the way comes along.
 function stroll(q, a, L, high, sure = false) {
   goTo(q, sure); const n = 6, s = L / n;
@@ -37,14 +39,14 @@ export default {
     if (c.do === 'come back') {                                        // come in; break off the guided walk somewhere, or wander about; leave by the list of pictures; come in again
       const one = comeIn(w), say = (q) => `${q[0].name ?? 'the hall'} (${q.slice(1).map((x) => x.toFixed(2))})`;
       for (let k = 0; k < 8; k++) {
-        let did; if (k < 5) { startTour(w, { lead: false }); const end = S.tour.length * (k + r()) / 5; while (S.tour && S.tour.t < end) move(.1, { x: 0, z: 0, turn: 0 }); stopTour(); did = `${end.toFixed(0)} s of the guided walk`; }
+        let did; if (k < 5) { startTour(w, { lead: false }); const end = S.tour.length * (k + r()) / 5; while (S.tour && S.tour.t < end) move(.1, STILL); stopTour(); did = `${end.toFixed(0)} s of the guided walk`; }
         else { p.place(w, 0, ZC + .5 * K); did = `a walk to`; for (let j = 0, a = r() * 6.3; j < 400; j++) { p.walk(Math.sin(a) * .15 * K, Math.cos(a) * .15 * K); if (S.world !== w) break; S.y = eyeHeight(); a += (r() - .5) * .4; } did += ` (${S.x.toFixed(1)}, ${S.z.toFixed(1)})`; }
         const two = comeIn(w), i = one.findIndex((q, i) => q[0] !== two[i][0] || Math.hypot(q[1] - two[i][1], q[2] - two[i][2], q[3] - two[i][3]) > .4 * K); if (i >= 0) return { what: `the first time, walking in over the frame led to ${say(one[i])}; after ${did}, to ${say(two[i])}` };
       }
       return null;
     }
     if (c.do === 'stop the tour') {                                    // stop the guided walk at every second of it, and walk away
-      const from = []; startTour(w, { lead: false }); let n = 0; while (S.tour) { move(.05, { x: 0, z: 0, turn: 0 }); if (S.world === w && n++ % 20 === 0) from.push({ ...here(), y: eyeHeight() }); }
+      const from = []; startTour(w, { lead: false }); for (let n = 1; S.tour; n++) { move(.05, STILL); if (S.world === w && n % 20 === 0) from.push({ ...here(), y: eyeHeight(), tour: n }); }
       const q = from.find((q) => !escape(q, r)); return q ? { what: `the guided walk passes ${place(q)}; whoever stops it there can't get away` } : null;
     }
     p.place(w, 0, ZC + .5 * K); p.walk(0, 0); S.y = eyeHeight(); const { all, high, held } = explore(w, here(), c.most, r), stuck = held.find((h) => !escape(h.q, r));
