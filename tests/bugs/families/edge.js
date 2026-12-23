@@ -15,14 +15,14 @@ const sidesOf = (v, { W, H }, [Q, R]) => [['left', (i) => -Q[i], R, H, 1, v.h, v
 
 // The canvas cut off straight: line after line of pixels, paint that ends exactly at its edge, next to paint of the same ground or the same bush that begins well beyond it, in another colour.
 const HANG = 14, GAP = 25, SAME = .27;                                 // canvas pixels a stroke may stop short of the edge or hang over it | canvas pixels nothing is seen of | how much farther the other side may be and still be the same thing (log)
-const REACH = 6, RUN = 48, STRAIGHT = 1.5, CLEAR = .45, CUT = 11;         // screen pixels averaged on each side | screen pixels of edge taken together | how far they may stray from a line (the outline of a real thing strays by 3 or more) | step against its own unevenness | step in colour, of 255
+const REACH = 6, RUN = 48, STRAIGHT = 1.5, CLEAR = .45, CUT = 8;          // screen pixels averaged on each side | screen pixels of edge taken together | how far they may stray from a line (the outline of a real thing strays by 3 or more) | step against its own unevenness | step in colour, of 255
 export function cuts(w, at) {
   stand(w, at); const v = see(true), map = onCanvas(w, v), found = [], mean = (i, d) => { const m = [0, 0, 0]; for (let q = 0; q < REACH; q++) for (let k = 0; k < 3; k++) m[k] += v.c[(i + d * q) * 4 + k] / REACH; return m; };
   for (const [side, over, along, end, step, rows, cols] of sidesOf(v, w.D, map)) {
     const row = step === 1 ? v.w : 1, hits = [];
-    for (let a = 0; a < rows; a++) for (let b = REACH; b < cols - REACH; b++) {
+    for (let a = 0; a < rows; a++) for (let b = 2 * REACH; b < cols - 2 * REACH; b++) {
       const i = a * row + b * step, j = i - step, p1 = over(j), p2 = over(i); if (!(p1 < 0 !== p2 < 0) || Number.isNaN(p1 + p2)) continue; const inn = p1 < 0 ? j : i, out = p1 < 0 ? i : j, d = p1 < 0 ? -1 : 1;
-      if (over(inn) < -HANG || over(out) < GAP || along[inn] < 0 || along[inn] > end) continue; const m = mean(inn, d * step), o = mean(out, -d * step); hits[a] = { at: b, far: Math.log(v.z[out] / v.z[inn]), d: o.map((q, k) => q - m[k]) }; break;
+      if (over(inn) < -HANG || over(out) < GAP || along[inn] < 0 || along[inn] > end) continue; const s = d * step, [near, on] = [0, REACH].map((q) => { const m = mean(inn + q * s, s), o = mean(out - q * s, -s); return o.map((c, k) => c - m[k]); }); hits[a] = { at: b, far: Math.log(v.z[out] / v.z[inn]), d: near.map((c, k) => c * on[k] > 0 ? Math.sign(c) * Math.min(Math.abs(c), Math.abs(on[k])) : 0) }; break;      // and still there further on: a blade of grass that happens to stand along the edge is no step in colour
     }
     for (let a = 0; a + RUN <= rows; a += RUN / 4) {
       const g = hits.slice(a, a + RUN).filter(Boolean); if (g.length < RUN * .7) continue; const mid = (f) => g.map(f).sort((x, y) => x - y)[g.length >> 1], avg = (f) => g.reduce((t, h) => t + f(h), 0) / g.length, line = mid((h) => h.at);
@@ -34,7 +34,7 @@ export function cuts(w, at) {
 }
 
 // A band along the edge that looks like neither side of it, and that isn't in the painting.
-const BIN = 8, FAR = 96, PARTS = 12, NEAR = [-40, 8], BAND = 30;       // canvas pixels | how far to either side | pieces of each side | where a band can start | step in colour, of 255
+const BIN = 8, FAR = 96, PARTS = 12, NEAR = [-40, 8], BAND = 32;       // canvas pixels | how far to either side | pieces of each side | where a band can start | step in colour, of 255
 const OWN = { murnau: ['left'] };                                      // something in the picture really does stand right along that side: the yellow house at the left end of the street
 const canvases = new Map();
 function canvasOf(w) { let c = canvases.get(w); if (!c) { const { W, H } = w.D, e = new OffscreenCanvas(W / 2 | 0, H / 2 | 0), x = e.getContext('2d'); x.drawImage(w.thumb, 0, 0, e.width, e.height); canvases.set(w, c = { w: e.width, h: e.height, d: x.getImageData(0, 0, e.width, e.height).data }); } return c; }
