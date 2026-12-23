@@ -66,7 +66,8 @@ export function move(dt, want) {
     const [hx, hz, ha, pitch] = tourAt(T.keys, T.t), [x, z] = fromHall(S.world, hx, hz); walk(x - S.x, z - S.z); S.yaw = fromHall(S.world, hx, hz, ha)[2]; S.pitch = pitch; if (T.t > T.length) stopTour();
   } else {
     S.yaw += want.turn * dt * 1.5; const size = Math.max(1, S.world.eye(S.x, S.z) / 1.6), sp = (want.fast ? 4.6 : 2.1) * size / Math.max(1, Math.hypot(want.x, want.z)), k = 1 - Math.exp(-dt * 9), c = Math.cos(S.yaw), s = Math.sin(S.yaw);
-    S.vx += ((want.x * c + want.z * s) * sp - S.vx) * k; S.vz += ((want.z * c - want.x * s) * sp - S.vz) * k; if (Math.hypot(S.vx, S.vz) > .004) walk(S.vx * dt, S.vz * dt);
+    S.vx += ((want.x * c + want.z * s) * sp - S.vx) * k; S.vz += ((want.z * c - want.x * s) * sp - S.vz) * k; const v = Math.hypot(S.vx, S.vz);
+    if (v > .004) for (let n = Math.ceil(v * dt / size / .03), i = 0; i < n; i++) walk(S.vx * dt / n, S.vz * dt / n);      // in steps of three centimetres at most: a frame that took long would carry the visitor through whatever is thinner than its one long step
   }
   S.y += (eyeHeight() - S.y) * (1 - Math.exp(-dt * 12)); const right = [Math.cos(S.yaw), 0, -Math.sin(S.yaw)];
   for (const w of [scene.root, ...scene.worlds.values()]) if (w.ready && (w === S.world || w.seen >= scene.frame - 1)) w.step(dt, w === S.world ? { x: S.x, y: S.y, z: S.z, right } : null);
