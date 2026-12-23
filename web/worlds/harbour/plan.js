@@ -58,7 +58,8 @@ export function keep(w, x, z, S) {
   let a = x, b = z; for (let i = 0; i < 7; i++) { const f = room(w, a, b); if (f >= -.002) break; const h = .04, gx = (room(w, a + h, b) - room(w, a - h, b)) / (2 * h), gz = (room(w, a, b + h) - room(w, a, b - h)) / (2 * h), g = Math.hypot(gx, gz); if (g < .05) break; const k = Math.min(-f + .003, .5) / g; a += gx * k / Math.max(g, .4) * Math.max(g, .4); b += gz * k; }
   const now = room(w, S.x, S.z), f = room(w, a, b), D = w.D;
   if (now < -.01) {                                                        // stepping in over the water: glide onto the stone
-    const go = .03, d = Math.hypot(a - x, b - z); return f > now ? [x + (a - x) * Math.min(1, go / Math.max(d, 1e-6) + .06), z + (b - z) * Math.min(1, go / Math.max(d, 1e-6) + .06)] : [x, z];
+    const v = Math.hypot(S.vx, S.vz), part = v ? Math.min(1, 60 * Math.hypot(x - S.x, z - S.z) / v) : 1, d = Math.hypot(a - x, b - z), go = Math.min(1, part * (.03 / Math.max(d, 1e-6) + .06));      // part: how much of a sixtieth of a second this step is, so that short steps don't pull harder
+    if (f <= now) return [x, z]; const to = z + (b - z) * go; return [x + (a - x) * go, z > D.ZC ? Math.max(to, D.ZC + .001) : to];      // never back out through the frame: that is for the visitor to do
   }
   return f > -.05 && Math.hypot(a - S.x, b - S.z) < 1.5 * Math.hypot(x - S.x, z - S.z) + .06 ? [a, b] : [S.x, S.z];
 }
