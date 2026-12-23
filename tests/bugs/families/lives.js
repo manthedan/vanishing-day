@@ -25,7 +25,15 @@ export async function settle(w) {
   for (let i = 0; i < 20; i++) { await Promise.race([hang(), slow]); if (all.every((n) => p.worlds.get(n).ready)) return; await wait(20); } throw new Error(`${w.name} never got ready again`);
 }
 const VIEWS = [[-1, 0], [1.2, .3], [4.6, 0], [6, 2.4]];                // hung metres towards the picture, and the way to look
-function views(w) { size(480, 270); return VIEWS.map(([z, yaw]) => { fresh(); if (z < 3.2) { const q = outward(w.pose, [0, 0, z]); p.place(w.parent, q[0], q[2], w.pose.yaw + yaw, 0); } else p.place(w, 0, z * w.D.K, yaw, 0); fresh(3); return see(); }); }
+export function views(w) { size(480, 270); return VIEWS.map(([z, yaw]) => { fresh(); if (z < 3.2) { const q = outward(w.pose, [0, 0, z]); p.place(w.parent, q[0], q[2], w.pose.yaw + yaw, 0); } else p.place(w, 0, z * w.D.K, yaw, 0); fresh(3); return see(); }); }
+// Null when these pictures show what those from the beginning showed, else the first that doesn't.
+export function unlike(now, old) {
+  for (const [i, v] of now.entries()) {
+    const a = old[i]; let n = 0; for (let j = 0; j < v.c.length; j += 4) if (Math.abs(v.c[j] - a.c[j]) + Math.abs(v.c[j + 1] - a.c[j + 1]) + Math.abs(v.c[j + 2] - a.c[j + 2]) > 12) n++;
+    if (n > .001 * v.w * v.h) return { what: `${(n / v.w / v.h * 100).toFixed(1)} % of the picture from ${i < 2 ? 'before the frame' : 'inside'} (${VIEWS[i][0]} m, looking ${VIEWS[i][1]}) is not as it was in the beginning`, view: v };
+  }
+  return null;
+}
 const before = new Map(), pick = (r, a) => a[r() * a.length | 0];
 const some = (r) => { const n = round(r() * 120, 0); return pick(r, [['build'], ['build', n], ['free'], ['reset'], ['look', round(r() * 3, 1)], ['stay', round(1 + r() * 4, 0)], ['tour', round(r() * 70, 0)], ['lose', n], ['wait', n]]); };
 export const fewer = ({ list }) => list.map((_, i) => ({ list: list.filter((_, j) => j !== i) })).filter((c) => c.list.length);
@@ -40,12 +48,7 @@ export default {
   },
   async check(w, { list }) {
     w.free(); try { await live(w, list); } catch (e) { return { what: `it could not be built on the way: ${e.message}` }; } try { await settle(w); } catch (e) { return { what: `it could not be hung again: ${e.message}` }; }
-    const now = views(w), old = before.get(w);
-    for (const [i, v] of now.entries()) {
-      const a = old[i]; let n = 0; for (let j = 0; j < v.c.length; j += 4) if (Math.abs(v.c[j] - a.c[j]) + Math.abs(v.c[j + 1] - a.c[j + 1]) + Math.abs(v.c[j + 2] - a.c[j + 2]) > 12) n++;
-      if (n > .001 * v.w * v.h) return { what: `${(n / v.w / v.h * 100).toFixed(1)} % of the picture from ${i < 2 ? 'before the frame' : 'inside'} (${VIEWS[i][0]} m, looking ${VIEWS[i][1]}) is not as it was in the beginning`, view: v };
-    }
-    return null;
+    return unlike(views(w), before.get(w));
   },
   simpler: fewer,
 };
