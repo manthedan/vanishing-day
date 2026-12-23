@@ -16,6 +16,8 @@ vec3 onTree(vec3 p) { vec2 f = vec2(sin(uTurn), cos(uTurn)); return vec3(TREE.x 
 float treeDist(vec2 xz) { return length(near2(xz - TREE)); }
 float goldAt(vec2 xz) { return exp(-max(treeDist(xz) + (pn(xz, 34.) - .5) * 5. - 9.5, 0.) / 7.5); }     // 1 in the clearing, one leaf in ten at 27 m, one in a hundred at 45
 // Gold leaf: each touch of it lies at its own angle, and flashes when it happens to face you.
+// Pieces smaller than a few pixels would glitter with every hair the head turns. So far off they are joined, two by two, one after another as you go. px: how much of a piece a pixel covers.
+float whole(vec2 q, float px) { float l = max(log2(px * 4.), 0.), k = floor(l); return exp2(k + step(hash3(ivec3(floor(q / exp2(k)), 6)).x, fract(l))); }
 vec3 gild(vec3 c, vec3 X, vec3 n, vec3 h, float k) { vec3 V = normalize(uP - X), L = vec3(.25, .9, -.35) + .55 * vec3(sin(dot(uP.xz, vec2(1.3, .8)) + h.z * 6.28), 0., cos(dot(uP.xz, vec2(-.7, 1.4)) + h.x * 6.28)), H = normalize(V + normalize(L)), m = normalize(n + (h - .5) * 1.25); float a = max(dot(m, H), 0.); return c * mix(1., .72 + .75 * a * a, k) + vec3(1., .84, .46) * pow(a, 26.) * k * .62; }
 float guard(vec3 X, float seed) {                                       // keeps what is invented out of the painter's own view
   vec3 v = X - E; vec2 q = onCanvas(X); float mv = moved(X);
@@ -108,8 +110,8 @@ void main() {
   float a = 1., gold = vS.y;
   if (gold > .012 && vS.x < .5) {                                         // near the tree the bark gives way, patch by patch, to the cloak in The Kiss
     float turns = max(1., floor(vR * 6.2832 / .95 + .5)); vec2 q = vec2(vT.x / 6.2831853 * turns + vI.z * 7., -h / 1.05 + vI.z * 3.), qx = vec2(dFdx(vT.x) / 6.2831853 * turns, -dFdx(h) / 1.05), qy = vec2(dFdy(vT.x) / 6.2831853 * turns, -dFdy(h) / 1.05);
-    vec2 cell = floor(vec2(q.x * 11. , q.y * 13. + .5 * mod(floor(q.x * 11.), 2.))); vec3 hc = hash3(ivec3(cell, int(vI.z * 97.)));
-    if (hc.x < smoothstep(.02, .85, gold) * 1.05) { vec3 k = tile(uExtra3, GOLD, ROBE, q, qx, qy); if (k.r < .22 && hc.y > .3) k = tile(uExtra3, GOLD, ROBE, q + vec2(.37, .23 + hc.z * .4), qx, qy); float y = smoothstep(.10, .34, k.r - k.b); k = gild(k, vX, vN, hash3(ivec3(floor(q * vec2(34., 40.)), 5)), y); c = mix(k * 1.04, k * .42, rim * .8); }
+    float tall = abs(qy.y); vec2 fine = q * vec2(11., 13.); fine /= whole(fine, 13. * tall); vec2 cell = floor(vec2(fine.x, fine.y + .5 * mod(floor(fine.x), 2.))); vec3 hc = hash3(ivec3(cell, int(vI.z * 97.)));
+    if (hc.x < smoothstep(.02, .85, gold) * 1.05) { vec3 k = tile(uExtra3, GOLD, ROBE, q, qx, qy); if (k.r < .22 && hc.y > .3) k = tile(uExtra3, GOLD, ROBE, q + vec2(.37, .23 + hc.z * .4), qx, qy); float y = smoothstep(.10, .34, k.r - k.b); k = gild(k, vX, vN, hash3(ivec3(floor(q * vec2(34., 40.) / whole(q * vec2(34., 40.), 40. * tall)), 5)), y); c = mix(k * 1.04, k * .42, rim * .8); }
   }
   float keep = vFade + (vnoise(vec2(vT.x * 4. + vI.z * 30., h * 6.)) - .5) * .6; keep = min(keep, 1. - smoothstep(7.4, 10.4, h + (vnoise(vec2(vT.x * 2.5, h * 4.)) - .5) * 5.));
   keep = min(keep, .3 + (h - .02) * 9. + (vnoise(vec2(vT.x * 6. + vI.z * 9., 1.)) - .5) * .9);
