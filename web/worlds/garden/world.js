@@ -1,6 +1,6 @@
 // Vincent van Gogh, Daubigny's Garden. A walled garden in Auvers: a round bed, lime trees, a long pink house, a black cat.
 // Stand where he stood long enough, or come back there from the far end, and his first version of the picture lays itself over the garden.
-import { clamp, mix, ease, random } from '../../engine/gl.js';
+import { clamp, mix, ease, random, textureInSteps } from '../../engine/gl.js';
 import { plant } from './planting.js';
 import { makeCat } from './cat.js';
 
@@ -119,9 +119,9 @@ void main() {
 }`, fs.replaceAll('uPaint', 'uExtra')],
     };
   },
-  async build(w, { buffer, texture, unpack, addTexture, UNIT, gl }) {
+  async build(w, { buffer, unpack, addTexture, UNIT, gl }) {
     const s = w.state; if (!s.rows) { const a = w.files.study; s.rows = new Float32Array(a.length * 8); a.forEach(([x, y, t, l, wd, z, k, layer], i) => s.rows.set([x / 10, y / 10, t / 1000, l / 10, wd / 10, z / 100, k, layer], i * 8)); w.files.study = null; }
-    w.B.study = buffer(s.rows, [4, 4], true); w.B.cat = buffer(s.cat.data, [4, 4, 4, 4], true, gl.DYNAMIC_DRAW); const i = await unpack(w.files.studyPic); addTexture(UNIT.uExtra, texture(i)); i.close?.();
+    w.B.study = buffer(s.rows, [4, 4], true); w.B.cat = buffer(s.cat.data, [4, 4, 4, 4], true, gl.DYNAMIC_DRAW); const i = await unpack(w.files.studyPic); addTexture(UNIT.uExtra, await textureInSteps(i)); i.close?.();
   },
   uniforms(u, w, V, gl) { const s = w.state, inn = V.mode === 1; if (u.uCool) gl.uniform1f(u.uCool, inn ? s.cool : 0); if (u.uStudy) gl.uniform1f(u.uStudy, inn ? s.study : 0); if (u.uLens) { const q = w.scene.study; gl.uniform4f(u.uLens, q.F, q.hor, q.h, q.w); } },
   draw(w, V, gl) {

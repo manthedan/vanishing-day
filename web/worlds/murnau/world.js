@@ -1,6 +1,6 @@
 // Wassily Kandinsky, Murnau, Village Street, 1908. A Bavarian street in burning colour. The further you walk, the more the world lets go of things,
 // until at the top of the hill there is only what he painted four years later: colours, lines and rhythms. Walk back and the village puts itself together again.
-import { clamp, mix, ease, random, inOrder, breathe } from '../../engine/gl.js';
+import { clamp, mix, ease, random, inOrder, breathe, textureInSteps } from '../../engine/gl.js';
 import { packTint } from '../../engine/brush.js';
 import { laySky } from '../../engine/world.js';
 import { guard, laws, thingsV, skyV, formsV, formsF, background } from './letgo.js';
@@ -72,7 +72,7 @@ export default {
   *solids(b, w) { Object.assign(w.state, yield* village(b, w, far)); w.state.scan = null; },
   programs: (D, def, sh, R) => ({ things: [sh.common(D, def.terrain) + laws + guard + thingsV, sh.atlasFrag(D)], dome: [sh.common(D, def.terrain) + laws + skyV, sh.atlasFrag(D)], forms: [sh.common(D, def.terrain) + laws + formsV, sh.common(D) + formsF] }),
   async build(w, { gl, texture, buffer, addTexture, unpack, UNIT }) {
-    const s = w.state; for (const [unit, k] of [['uExtra', 'rowing'], ['uExtra2', 'sky2']]) { const i = await unpack(w.files[k]); addTexture(UNIT[unit], texture(i, k === 'sky2' ? { mips: false, wrapX: gl.REPEAT } : {})); i.close?.(); }
+    const s = w.state; for (const [unit, k] of [['uExtra', 'rowing'], ['uExtra2', 'sky2']]) { const i = await unpack(w.files[k]); addTexture(UNIT[unit], await textureInSteps(i, k === 'sky2' ? { mips: false, wrapX: gl.REPEAT } : {})); i.close?.(); }
     addTexture(UNIT.uExtra3, texture(s.parts, { data: [s.parts.length / 32, 8] })); addTexture(UNIT.uExtra4, texture(s.table, { data: [s.table.length / 16, 4] }));
     w.B.things = buffer(s.strokes, [4, 4, 4, 4, 4], true); w.B.skyA = buffer(s.skyA, [4, 4, 1], true); w.B.skyB = buffer(s.skyB, [4, 4, 1], true); w.B.forms = buffer(s.pieces, [4, 4, 4, 4], true);
   },
