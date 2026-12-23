@@ -12,7 +12,7 @@
 import { p, S, root, rand, seedOf, fresh, around, keep, say, probe } from './kit.js';
 
 export const FAMILIES = ['labels', 'files', 'hall', 'crossing', 'edge', 'far', 'behind', 'close', 'still', 'ways', 'tours', 'lives', 'memory', 'visit', 'loading'];
-const family = async (n) => ({ name: n, ...(await import(`./families/${n}.js`)).default });
+const family = async (n, from = './families/') => ({ name: n, ...(await import(`${from}${n}.js`)).default });
 
 const key = (c) => JSON.stringify(Object.entries(c).filter(([, v]) => v !== 0).sort());
 async function hold(f, w, one) { S.world === root || p.place(root, 0, 0); fresh(); try { return await f.check(w, one); } catch (e) { return { what: 'threw ' + (e?.stack ?? e), broken: true }; } }
@@ -21,12 +21,12 @@ async function shrink(f, w, one, bad, until) {
   for (let better = true; better && performance.now() < until;) { better = false; for (const s of f.simpler?.(one) ?? []) { if (performance.now() > until) break; if (seen.has(key(s))) continue; seen.add(key(s)); const b = await hold(f, w, s); if (b && !b.broken) { one = s; bad = b; better = true; break; } } }
   return [one, bad];
 }
-// page: which of the pages working side by side this is. whole: do what is about the whole museum here too. seed: any number. replay: try just this case. tries: at most so many cases per world. card: 'other' in the page with the imitated card.
-export async function run({ page = 0, families = FAMILIES, worlds, whole = false, seed = 1, replay = null, tries = Infinity, card }) {
-  const list = []; for (const n of families) list.push(await family(n));
+// from: where the families are, when not here. all: families that know more cases than fit in a few minutes try them all. page: which of the pages working side by side this is. whole: do what is about the whole museum here too. seed: any number. replay: try just this case. tries: at most so many cases per world. card: 'other' in the page with the imitated card.
+export async function run({ from, all: many = false, page = 0, families = FAMILIES, worlds, whole = false, seed = 1, replay = null, tries = Infinity, card }) {
+  const list = []; for (const n of families) list.push(await family(n, from));
   const all = worlds.map((n) => p.worlds.get(n) ?? (() => { throw new Error(`there is no world ${n}`); })()), tell = (r) => say('result', JSON.stringify({ page, card, ...r })); await p.still();
   const one = async (f, w) => {
-    const t = performance.now(), cases = replay ? [replay] : (await f.cases?.(w, rand(seedOf(seed, f.name, w?.name ?? '')))) ?? [{}]; let n = 0;
+    const t = performance.now(), cases = replay ? [replay] : (await f.cases?.(w, rand(seedOf(seed, f.name, w?.name ?? '')), many)) ?? [{}]; let n = 0;
     for (const c of cases.slice(0, tries)) {
       n++; let bad = await hold(f, w, c); if (!bad) continue; let small = c; if (!bad.broken && !replay) [small, bad] = await shrink(f, w, c, bad, performance.now() + 20000);
       const shot = bad.view ? `${f.name}-${w?.name ?? 'museum'}` : null; if (shot) await keep(shot, bad.view); await tell({ family: f.name, world: w?.name, ok: false, tries: n, ms: performance.now() - t, what: bad.what, repro: small, first: c, shot }); return;

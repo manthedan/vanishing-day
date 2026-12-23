@@ -6,11 +6,11 @@ import path from 'node:path';
 const KIND = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.md': 'text/plain; charset=utf-8' };
 const TAG = (n) => `<script src="/_bugs/${n}.js"></script>\n`;
 
-// root: the checkout. over: a folder whose files take the place of those in web/ (to try an older or a broken version of a file without touching the checkout). said(name, body): what the page reports.
-export async function serve({ root, over = null, port = 0, said = () => {} }) {
+// root: the checkout. more: a folder with other test code, served as /_more/. over: a folder whose files take the place of those in web/ (to try an older or a broken version of a file without touching the checkout). said(name, body): what the page reports.
+export async function serve({ root, over = null, more = null, port = 0, said = () => {} }) {
   const web = path.join(root, 'web'), here = import.meta.dirname, inside = (dir, p) => { const f = path.join(dir, p); return f.startsWith(dir + path.sep) ? f : null; };
   const find = async (p) => {
-    const at = p.startsWith('/_bugs/') ? [inside(here, p.slice(7))] : p.startsWith('/_notes/') ? [inside(path.join(root, 'paintings'), p.slice(8))] : [over && inside(path.resolve(over), p), inside(web, p)];
+    const at = p.startsWith('/_bugs/') ? [inside(here, p.slice(7))] : p.startsWith('/_more/') ? [more && inside(path.resolve(more), p.slice(7))] : p.startsWith('/_notes/') ? [inside(path.join(root, 'paintings'), p.slice(8))] : [over && inside(path.resolve(over), p), inside(web, p)];
     for (const f of at) if (f) try { return await readFile(f); } catch { /* the next one */ }
     return null;
   };

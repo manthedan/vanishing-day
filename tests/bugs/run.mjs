@@ -11,22 +11,23 @@
 //   --pages N      browser pages side by side (default 3)  --session S  name for the browser sessions
 //   --card this    only on this graphics card; --card other: only on the imitated one, and then everything asked for and not just what is meant for both
 //   --stay         leave the page open afterwards, for looking around
+//   --from DIR     families in another folder (tests/invariants/page has some), served as /_more/;  --all: every case such a family knows, not just a few
 import { execFile } from 'node:child_process';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs, promisify } from 'node:util';
 import { serve } from './serve.mjs';
 
-const { values: o, positionals: families } = parseArgs({ allowPositionals: true, options: { world: { type: 'string', default: '' }, seed: { type: 'string', default: '1' }, tries: { type: 'string' }, replay: { type: 'string' }, over: { type: 'string' }, root: { type: 'string', default: path.join(import.meta.dirname, '../..') }, keep: { type: 'string', default: path.join(os.tmpdir(), 'museum-bugs') }, session: { type: 'string', default: 'museum-bugs' }, pages: { type: 'string', default: '3' }, list: { type: 'boolean' }, card: { type: 'string' }, stay: { type: 'boolean' } } });
+const { values: o, positionals: families } = parseArgs({ allowPositionals: true, options: { world: { type: 'string', default: '' }, seed: { type: 'string', default: '1' }, tries: { type: 'string' }, replay: { type: 'string' }, over: { type: 'string' }, root: { type: 'string', default: path.join(import.meta.dirname, '../..') }, keep: { type: 'string', default: path.join(os.tmpdir(), 'museum-bugs') }, session: { type: 'string', default: 'museum-bugs' }, pages: { type: 'string', default: '3' }, list: { type: 'boolean' }, card: { type: 'string' }, stay: { type: 'boolean' }, from: { type: 'string' }, all: { type: 'boolean' } } });
 const SILENCE = 90000, start = performance.now(), results = [], pages = [], faults = [], split = (s) => s.split(',').filter(Boolean), quote = (s) => `'${s.replaceAll("'", "'\\''")}'`;
 
 await mkdir(o.keep, { recursive: true });
-const site = await serve({ root: path.resolve(o.root), over: o.over, async said(name, body) {
+const site = await serve({ root: path.resolve(o.root), over: o.over, more: o.from, async said(name, body) {
   if (name.endsWith('.png')) return writeFile(path.join(o.keep, path.basename(name)), body); const { page, failed, done, errors, ...r } = JSON.parse(body), from = pages[page]; from.heard = performance.now();
   if (failed) return from.end(failed); if (done) { faults.push(...errors); return from.end(); } results.push(r);
   console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.family.padEnd(9)} ${(r.world ?? 'museum').padEnd(9)} ${String(r.tries).padStart(3)} tried ${(r.ms / 1000).toFixed(1).padStart(5)} s${r.note ? '  ' + r.note : ''}${r.card === 'other' ? '  on the other card' : ''}`);
-  if (!r.ok) console.log(`       ${r.what.replaceAll('\n', '\n       ')}\n       again:   node tests/bugs/run.mjs ${r.family}${r.world ? ' --world ' + r.world : ''} --replay ${quote(JSON.stringify(r.repro))}${r.card === 'other' ? ' --card other' : ''}${o.over ? ' --over ' + o.over : ''}${r.shot ? `\n       picture: ${path.join(o.keep, r.shot + '.png')}` : ''}`);
+  if (!r.ok) console.log(`       ${r.what.replaceAll('\n', '\n       ')}\n       again:   node tests/bugs/run.mjs ${o.from ? `--from ${o.from} ` : ''}${r.family}${r.world ? ' --world ' + r.world : ''} --replay ${quote(JSON.stringify(r.repro))}${r.card === 'other' ? ' --card other' : ''}${o.over ? ' --over ' + o.over : ''}${r.shot ? `\n       picture: ${path.join(o.keep, r.shot + '.png')}` : ''}`);
 } });
 const sh = promisify(execFile), ab = (session, ...a) => sh('agent-browser', a, { timeout: 120000, env: { ...process.env, AGENT_BROWSER_SESSION: session, AGENT_BROWSER_ARGS: '--no-sandbox,--use-gl=angle,--use-angle=vulkan,--enable-features=Vulkan,--ignore-gpu-blocklist' } }).then((r) => r.stdout, (e) => { throw new Error(`agent-browser ${a[0]}: ${e.stdout ?? ''}${e.stderr ?? ''}${e.message}`); });
 async function open(session, card) { for (let i = 0; ; i++) try { await ab(session, 'open', 'about:blank'); await ab(session, 'set', 'viewport', '640', '360'); await ab(session, 'open', `${site.url}?full${card === 'other' ? '&othercard' : ''}`); return await ab(session, 'wait', '--fn', "document.body.classList.contains('ready')&&!!window.portal"); } catch (e) { if (i === 2) throw e; } }
@@ -35,12 +36,12 @@ async function work(page, worlds, whole, card, families) {
   const session = `${o.session}${page ? '-' + (page + 1) : ''}`, last = () => results.at(-1) ? `${results.at(-1).family} ${results.at(-1).world ?? ''}` : 'the start'; let quiet;
   try {
     await open(session, card); const over = new Promise((end) => { pages[page] = { heard: performance.now(), end }; quiet = setInterval(() => { if (performance.now() - pages[page].heard > SILENCE) end(`nothing heard from the page for ${SILENCE / 1000} s, after ${last()}`); }, 1000); });
-    const plan = { page, card, whole, worlds, families, seed: +o.seed, ...o.tries && { tries: +o.tries }, ...o.replay && { replay: JSON.parse(o.replay) } };
+    const plan = { page, card, whole, worlds, families, seed: +o.seed, ...o.from && { from: '/_more/' }, all: !!o.all, ...o.tries && { tries: +o.tries }, ...o.replay && { replay: JSON.parse(o.replay) } };
     await ab(session, 'eval', `import('/_bugs/page.js').then(()=>bugs.run(${JSON.stringify(plan)})).catch((e)=>fetch('/_bugs/say/failed',{method:'POST',body:JSON.stringify({page:${page},failed:String(e?.stack??e)})}));1`); return await over;
   } catch (e) { return String(e.message ?? e); } finally { clearInterval(quiet); if (o.stay) console.log(`page left open at ${site.url}, session ${session}`); else await ab(session, 'close').catch(() => {}); }
 }
 
-const read = (n) => readFile(path.join(import.meta.dirname, n), 'utf8'), names = [...(await read('page.js')).match(/FAMILIES = \[(.*?)\]/)[1].matchAll(/\w+/g)].map(String), text = {}; for (const n of names) text[n] = await read(`families/${n}.js`);
+const read = (n) => readFile(path.join(import.meta.dirname, n), 'utf8'), names = o.from ? (await readdir(o.from)).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3)).sort() : [...(await read('page.js')).match(/FAMILIES = \[(.*?)\]/)[1].matchAll(/\w+/g)].map(String), text = {}; for (const n of names) text[n] = o.from ? await readFile(path.join(o.from, n + '.js'), 'utf8') : await read(`families/${n}.js`);
 for (const n of families) if (!text[n]) throw new Error(`there is no family ${n}; see --list`);
 let code = 1; if (o.list) {
   for (const n of names) console.log(n.padEnd(9), text[n].match(/^ {2}says: ['`](.*)['`],$/m)[1].replace(/\$\{.*?\}/g, 'n') + (/^ {2}cards: true,$/m.test(text[n]) ? ' (on two cards)' : '')); code = 0;
