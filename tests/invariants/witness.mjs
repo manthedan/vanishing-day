@@ -1,0 +1,108 @@
+#!/usr/bin/env node
+// Does every law notice when it is broken? For each one, a copy of a file from web/ in which what upholds the law has been taken out, and the law must fail, by its own name.
+//
+//   node tests/invariants/witness.mjs             all of them, about eight minutes
+//   node tests/invariants/witness.mjs desk loss   those of these families
+//   node tests/invariants/witness.mjs --law sound those whose law has this in it
+import { execFile } from 'node:child_process';
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { parseArgs } from 'node:util';
+import { run } from './pool.mjs';
+
+const HERE = import.meta.dirname, ROOT = path.join(HERE, '../..'), WORLD = 'engine/world.js', SCENE = 'engine/scene.js', VISITOR = 'engine/visitor.js', GL = 'engine/gl.js', MAIN = 'main.js';
+// Numbers in the first bytes of a picture.
+const png = (at, more) => (b) => { b.writeUInt32BE(b.readUInt32BE(at) + more, at); return b; }, json = (f) => (b) => { const s = JSON.parse(b); f(s); return Buffer.from(JSON.stringify(s)); };
+// [family, the law, what is taken out: [file, text, what stands there instead] or [file, bytes => bytes], ..., where the page has to look (world, case)]
+export const WITNESSES = [
+  ['life', 'no error on the page', [MAIN, 'if (ready) { move(dt, want());', 'if (S.world.hung !== false) { move(dt, want());']],
+  ['life', 'no frame uses what was given back', [MAIN, 'await Promise.all([...W.values()].map((w) => w.stop()));', 'for (const w of W.values()) w.stop();'], [WORLD, 'Promise.resolve(before)', 'Promise.resolve()']],
+  ['life', 'a world that is ready has everything on the card', [WORLD, 'stop() { this.turn++; this.ready = false;', 'stop() { this.turn++;'], [SCENE, 'w.ready = false; w.B = {}; w.P = {}; w.tex = []; w.turn++;', 'w.turn++;']],
+  ['places', 'no more worlds on the card than the budget', [MAIN, 'slice(KEEP).forEach', 'slice(KEEP + 2).forEach'], [MAIN, 'order.slice(0, KEEP).find', 'order.slice(0, KEEP + 2).find']],
+  ['life', 'the world you stand in is ready', [MAIN, 'if (w === S.world) return -2;', 'if (w === S.world) return 1e4;']],
+  ['places', 'every picture that stands open before you is ready', [MAIN, '(d < 14 || i < 2)', '(d < .5 || i < 1)']],
+  ['places', 'the world outside the one you stand in is ready', [MAIN, 'if (w === S.world.parent) return -1;', 'if (w === S.world.parent) return 1e4;']],
+  ['life', 'every picture hangs', [SCENE, 'w.turn++; hangOne(w); }', 'w.turn++; if (w.parent === scene.root) hangOne(w); }']],
+  ['life', 'no world is given up that could be had', [WORLD, 'catch (e) { if (!gone()) throw e; } finally', 'finally']],
+  ['life', 'a world that is not ready holds nothing on the card', [WORLD, 'jobs[k].drop(); this.#clear(); } }', 'jobs[k].drop(); } }']],
+  ['life', 'nothing is on the card that no world knows of', [WORLD, 'if (gone()) return gl.deleteTexture(t);', 'if (gone()) return;']],
+  ['life', 'the picture is shown and nothing asks to wait', [MAIN, "'webglcontextrestored', () => { clearTimeout(waiting);", "'webglcontextrestored', () => {"]],
+  ['life', 'the page goes on drawing', [MAIN, 'if (ready) { move(dt, want()); render(S); }', 'if (ready && card < 2) { move(dt, want()); render(S); }']],
+  ['places', 'the museum comes to rest', [MAIN, 'order.slice(0, KEEP).find', 'order.find']],
+  ['life', 'who has lost the card is told so', [MAIN, 'lost = true; clearTimeout(waiting); waiting = setTimeout(', 'lost = true; clearTimeout(waiting); waiting = (() => {})(']],
+  ['desk', 'the visitor is somewhere', [VISITOR, 'Math.max(1, Math.hypot(want.x, want.z))', 'Math.hypot(want.x, want.z)']],
+  ['desk', 'a guided walk never jumps', [MAIN, 'const before = (w, back = 4.1) => { stopTour();', 'const before = (w, back = 4.1) => {']],
+  ['desk', 'the page shows whether a walk is on', [VISITOR, 'Math.cos(S.yaw)); on.tour(null); }', 'Math.cos(S.yaw)); }']],
+  ['desk', 'you get where you chose to go', [MAIN, "$('plan').close(); blink(() => before(w)); }", "$('plan').close(); blink(() => before(outer(w))); }"]],
+  ['desk', 'sound that is off cannot be heard', [MAIN, "setAttribute('aria-pressed', x); listen(); }", "setAttribute('aria-pressed', x); }"]],
+  ['desk', 'sound that is on is as loud as the place you are in', [MAIN, 'stock(); caption(); listen(); }', 'stock(); caption(); }']],
+  ['desk', 'after a guided walk you stand where it left you', [VISITOR, 'S.vx = S.vz = 0; S.tour = {', 'S.tour = {']],
+  ['desk', 'every guided walk comes to an end', [VISITOR, 'if (held && next.failed) return stopTour();', '']],
+  ['desk', 'nothing pressed, nothing moves', [MAIN, 'if (e.metaKey) keys.clear();', '']],
+  ['desk', 'a key moves you', [MAIN, "e.altKey || $('plan').open)", "e.altKey || $('plan'))"]],
+  ['downloads', 'who gets no museum is told so', [GL, "$('note').textContent = m; $('note').hidden = false;", ''], [MAIN, "$('note').textContent = m; $('note').hidden = false;", '']],
+  ['downloads', 'the page opens when the picture you start before can be had', [MAIN, "catch (e) { console.warn('not hung:', name, e);", "catch (e) { throw e;"]],
+  ['downloads', 'everything whose picture can be shown is in the museum', [MAIN, 'for (const w of found) if (w) scene', 'for (const [i, w] of found.entries()) if (w && !found.slice(0, i).includes(undefined)) scene']],
+  ['downloads', 'a world whose files are there hangs, whatever is wrong', [MAIN, '[...W.values()].filter((w) => !w.failed)', '[...W.values()].filter((w, i, all) => !all.some((v) => v.failed))']],
+  ['downloads', "a world that lacks a file isn't shown as if it were whole", [WORLD, ': file)(this.base + f);', ": file)(this.base + f).catch((e) => { if (f.endsWith('.json')) throw e; });"]],
+  ['downloads', "what can't be had is not asked for over and over", [MAIN, '.catch(() => { next[1].failed = true; })', '.catch(() => {})'], [WORLD, '.catch((e) => { this.failed = e; console.error', '.catch((e) => { console.error']],
+  ['files', 'every file a world names is there', ['worlds/jatte/world.js', "figures: 'figures.webp'", "figures: 'figure.webp'"]],
+  ['files', 'the picture has the shape of its frame', ['worlds/sun/flat.jpg', (b, file) => file('worlds/shower/flat.jpg')]],
+  ['files', 'the frame in world.js is the one the picture was measured in', ['worlds/sun/world.js', 'HOR: 358', 'HOR: 361']],
+  ['files', 'the library of strokes has the size it says', ['worlds/sun/scene.json', json((s) => { s.atlas.size[0]++; })]],
+  ['files', 'every row of the canvas is eight numbers', ['worlds/sun/canvas.json', json((s) => { s[5][5] = 0; })]],
+  ['files', 'the sky is twice half as high as it is wide', ['worlds/train/sky.png', png(20, 1)]],
+  ['files', 'no more than four pictures stand in a world', ['museum.js', "  field: [{ world: 'garden'", "  field: [...['sun', 'murnau', 'winter'].map((world, i) => ({ world, at: [40 + 9 * i, 40], yaw: 0 })), { world: 'garden'"]],
+  ['files', 'packed numbers are whole', ['worlds/jatte/bathers.bin.json', (b) => Buffer.from(JSON.stringify(JSON.parse(b).slice(0, -4)))]],
+  ['files', 'packed numbers come out as they went in', [GL, 't.slice(i, i + 65536)', 't.slice(i, i + 65532)']],
+  ['files', 'a colour keeps its value on the way to the card', ['engine/brush.js', 'Math.round(g * 128)', 'Math.round(g * 127)']],
+  ['files', 'putting rows in order loses none', [GL, 'k[a] - k[b] || a - b', 'k[a] - k[b] || b - a']],
+  ['wiring', 'the card has nothing to complain about', [WORLD, 'gl.depthFunc(gl.LEQUAL); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);', 'gl.depthFunc(gl.LEQUALS); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);'], 'sun'],
+  ['wiring', 'something is drawn with a program', [WORLD, 'gl.useProgram(p); gl.uniform3fv(u.uP, V.pos);', 'gl.useProgram(null); gl.uniform3fv(u.uP, V.pos);'], 'sun'],
+  ['wiring', 'a whole number of marks is drawn', [WORLD, '0, 4, b.n); };\nexport function laySky', '0, 4, b.n + .5); };\nexport function laySky'], 'sun'],
+  ['wiring', 'every number a shader asks for has been given to it', [WORLD, 'gl.uniform1f(u.uCalm, calm);', ''], 'murnau'],
+  ['wiring', 'every picture a shader asks for is there', [WORLD, "await T(UNIT.uAtlas, 'atlas');", ''], 'sun', { at: [6, 0, 0, 0, 0] }],
+  ['wiring', 'a world draws with no picture that another one left behind', [WORLD, "await T(UNIT.uAtlas, 'atlas');", "if (this.name !== 'garden') await T(UNIT.uAtlas, 'atlas');"], 'garden'],
+  ['wiring', 'every number of a mark that a shader asks for is there', [WORLD, 'buffer(this.canvasData, [4, 4], true)', 'buffer(this.canvasData, [4], true)'], 'sun'],
+  ['wiring', 'no more than one picture is open inside another', [SCENE, 'if (level === 0 && c.ready', 'if (level < 2 && c.ready'], [SCENE, 'if (level > 0) return;', 'if (level > 1) return;'], [SCENE, 'clip: [0, 0, 1, -c.D.ZC] }), ref + 1, 1);', 'clip: [0, 0, 1, -c.D.ZC] }), ref + 1, level + 1);'], 'garden'],
+  ['wiring', 'every number that goes to the card is one', ['worlds/keitele/world.js', 'max(-1, 1 - 2 * (i + r()) / N)', '1 - 2 * (i + r()) / N'], 'keitele'],
+  ['wiring', 'a world leaves the card as it found it', [WORLD, '// late: marks painted over his canvas\n    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);', '\n'], 'sun'],
+  ['wiring', 'every picture that was opened in a frame is closed again', [SCENE, '    seal(c ?? w, H, ref);\n', ''], 'sun'],
+  ['wiring', 'no two pictures of a world want the same slot', [WORLD, 'T(UNIT.uGround,', 'T(UNIT.uSky,'], 'sun'],
+  ['wiring', 'every picture has a slot that every card has', [GL, 'uTab: 6', 'uTab: 16'], 'sun'],
+  ['across', 'a place moves by', [GL, 'rot(v, Math.cos(p.yaw), -Math.sin(p.yaw)); return [q[0] + p.x', 'rot(v, Math.cos(p.yaw), -Math.sin(p.yaw)); return [q[0] + p.x + 1e-6'], 'sun'],
+  ['across', 'beside where it led', [VISITOR, 'world: c, x: x * K,', 'world: c, x: x * K + .001,'], 'sun'],
+  ['across', 'inside you move', [VISITOR, 'turn(S.vx * K, S.vz * K, c.pose.yaw)', 'turn(S.vx, S.vz, c.pose.yaw)'], 'sun'],
+  ['across', 'in and back out again', [VISITOR, 'y: S.y / K + (w.pose.y || 0)', 'y: S.y / K'], 'garden'],
+  ['across', "the same step back doesn't lead out", [VISITOR, '(S.z - ZC) * (z - ZC) <= 0', '(S.z - ZC - .05) * (z - ZC - .05) <= 0'], 'sun'],
+  ['across', "to the hall's map and back", [VISITOR, 'q[2] * K, yaw - w.pose.yaw]', 'q[2] * K, yaw]'], 'sun'],
+  ['stride', 'one long frame carries you', [VISITOR, 'n = Math.ceil(v * dt / size / .03)', 'n = 1'], 'jatte'],
+  ['loss', 'errors on the page', [MAIN, 'if (S.frozen || lost || gl.isContextLost()) return;', 'if (S.frozen || lost) return;'], 'keitele', { inside: true, back: 0 }],
+  ['loss', 'given up', [WORLD, 'catch (e) { if (!gone()) throw e; } finally', 'finally'], 'sun'],
+  ['loss', 'is not as it was in the beginning', [WORLD, "canvas.addEventListener('webglcontextlost', () => { empty = null; });", ''], 'sun', { inside: true, back: 0 }],
+  ['halfway', 'stay behind', [WORLD, 'if (!this.building) this.#clear(); }', 'this.#clear(); }'], 'rocket', { at: .749 }],
+  ['halfway', 'ready all the same', [WORLD, 'this.ready = !gone();', 'this.ready = true;'], 'sun', { at: .97 }],
+  ['pick', 'errors on the page', [MAIN, 'if (ready) { move(dt, want()); render(S); }', '{ move(dt, want()); render(S); }'], 'garden', {}],
+  ['pick', 'and not before', [MAIN, 'const before = (w, back = 4.1) => { stopTour();', 'const before = (w, back = 4.1) => {'], 'sun', { walk: true }],
+  ['pick', 'it is still on', [VISITOR, 'if (held && next.failed) return stopTour();', ''], 'sun', { gone: true }],
+  ['pick', 'is never hung', [MAIN, "(d < 14 || i < 2)", "(d < .5 || i < 1)"], 'sun', {}],
+  ['idle', 'it goes on', [MAIN, 'order.slice(0, KEEP).find', 'order.find'], null, { x: -1.5, z: -17.2 }],
+  ['idle', 'every key is up', [MAIN, 'if (e.metaKey) keys.clear();', ''], null, { keys: 'cmd' }],
+  ['idle', 'every key is up', [MAIN, 'keys.delete(e.code)', 'keys.delete(e.key)'], null, { keys: 'plain' }],
+];
+
+const { values: o, positionals: asked } = parseArgs({ allowPositionals: true, options: { law: { type: 'string', default: '' }, session: { type: 'string', default: 'museum-bugs' } } }), BENCH = (await readdir(path.join(HERE, 'bench'))).map((f) => f.slice(0, -4));
+// The page, over the changed files: everything it had to say.
+const page = (family, over, world, one) => new Promise((ok) => execFile('node', [path.join(ROOT, 'tests/bugs/run.mjs'), '--from', path.join(HERE, 'page'), family, '--over', over, '--pages', '1', '--session', o.session, ...world ? ['--world', world] : [], ...one ? ['--replay', JSON.stringify(one)] : []], (e, out, err) => ok(out + err)));
+const list = WITNESSES.filter(([f, law]) => (!asked.length || asked.includes(f)) && law.includes(o.law)), still = []; for (const [family, law, ...rest] of list) {
+  const edits = rest.filter(Array.isArray), [world, one] = rest.filter((q) => !Array.isArray(q)), over = await mkdtemp(path.join(os.tmpdir(), 'museum-witness-')), web = (f) => path.join(ROOT, 'web', f), done = new Map(), t = performance.now();
+  try {
+    for (const [f, from, to] of edits) { const b = done.get(f) ?? await readFile(web(f)); if (typeof from === 'function') { done.set(f, await from(b, (g) => readFile(web(g)))); continue; } const s = b.toString(), n = s.split(from).length - 1; if (n !== 1) throw new Error(`${f} has ${n} times: ${from}`); done.set(f, Buffer.from(s.replace(from, () => to))); }
+    for (const [f, b] of done) { await mkdir(path.dirname(path.join(over, f)), { recursive: true }); await writeFile(path.join(over, f), b); }
+    let hit, also = []; if (BENCH.includes(family)) { const { failures } = await run(path.join(HERE, 'bench', family + '.mjs'), { over, small: false }); hit = failures.find((q) => q.law.startsWith(law)); if (hit) hit = `${hit.count} cases, ${hit.what}`; also = failures.map((q) => q.law); }
+    else { const out = await page(family, over, world, one); also = out.split('\n').filter((l) => l.startsWith('      ') && !l.includes('again:') && !l.includes('picture:')).map((l) => l.trim()); hit = also.find((l) => l.includes(law)); if (!also.length) also = [out.trim().split('\n').at(-1)]; }
+    console.log(`${hit ? 'fails, as it should' : 'NOT NOTICED        '}  ${family.padEnd(9)} ${law}  (${((performance.now() - t) / 1000).toFixed(0)} s)\n       ${(hit ?? also.join('; ')).slice(0, 260)}`); if (!hit) still.push(`${family}: ${law}`);
+  } catch (e) { console.log(`COULD NOT BE TRIED   ${family.padEnd(9)} ${law}\n       ${e.message}`); still.push(`${family}: ${law}`); } finally { await rm(over, { recursive: true }); }
+}
+console.log(`\n${list.length - still.length} of ${list.length} laws notice when they are broken${still.length ? '. Not: ' + still.join('; ') : ''}`); process.exit(still.length ? 1 : 0);

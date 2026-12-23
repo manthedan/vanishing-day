@@ -11,6 +11,8 @@ export const EVENTS = {
   lose: (p) => p.lose(), restore: (p) => p.restore(),
   back: (p) => p.click('back'), walk: (p) => p.click('walk'), list: (p) => p.click('list'),
   inner: (p) => pick(p, (l) => l.find((w) => w.parent !== p.root)), far: (p) => pick(p, (l) => l.filter((w) => w.parent === p.root).at(-1)), first: (p) => pick(p, (l) => l[0]),
+  // Someone (a test, or whoever makes a recording) gives a world's memory back: the one being built, else the one before you.
+  free: (p) => { const l = [...p.worlds?.values() ?? []]; (l.find((w) => w.building) ?? l.find((w) => w.ready))?.free(); },
   forward: (p) => { p.key('keydown', 'w'); }, stop: (p) => { p.key('keyup', 'w'); },
 };
 // story: [[how many steps after the one before, event], ...]. at: the number of the call to the card during which it goes, if it does.
@@ -34,6 +36,8 @@ export default {
     for (const nulls of [false, true]) for (const before of [[], [[90, 'far']], [[90, 'inner']], [[90, 'inner'], [60, 'back']], [[90, 'far'], [90, 'inner']]]) {
       const n = await length('small', before); for (let i = 0; i < n; i += all ? 1 : before.length || nulls ? 3 : 1) for (const g of all ? gaps : [one(gaps), one(gaps)]) yield { story: [...before, [i, 'lose'], [g, 'restore']], nulls };
     }
+    // given back at every step of opening the page, and of going to the far end
+    for (const before of [[], [[90, 'far']]]) { const n = await length('small', before); for (let i = 0; i < n; i += all ? 1 : 3) yield { story: [...before, [i, 'free']] }; }
     for (let i = 0; i < 40; i++) yield { story: [[i * 2, 'lose']], nulls: !!(i & 1) };
     // taken away in the middle of a step, at any call
     for (const nulls of [false, true]) for (let at = 1 + (r() * 9 | 0); at < 1500; at += all ? 1 : 13) yield { story: [], at, nulls };

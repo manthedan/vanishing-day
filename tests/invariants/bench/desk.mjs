@@ -49,7 +49,7 @@ export async function use({ story, over, hand = false, bad = null }) {
   const b = check() ?? (() => { const r = brokenAtRest(p); return r && fault(r.law, r.what); })(); if (b) return b;
   // And the visitor can go on: a key moves them.
   const from = [p.S.x, p.S.z]; k.down('s'); await p.pass(1200); k.up('s'); const far = Math.hypot(p.S.x - from[0], p.S.z - from[1]), side = [p.S.x, p.S.z]; if (far < .05) { k.down('w'); await p.pass(1200); k.up('w'); if (Math.hypot(p.S.x - side[0], p.S.z - side[1]) < .05) return fault('a key moves you', 'neither back nor forward'); }
-  if (sound) { await p.pass(1500); const w = p.S.world === p.root ? p.visitor.facing() : p.S.world; if (w && loud(p) <= 0) return fault('sound that is on can be heard before a picture', `silent before ${w.name}`); }
+  if (sound) { await p.pass(1500); const w = p.S.world === p.root ? p.visitor.facing() : p.S.world; const now = loud(p), law = 'sound that is on is as loud as the place you are in'; if (w && now <= 0) return fault(law, `silent before ${w.name}`); for (const _ of [0, 1]) { p.click('sound'); await settle(); } if (Math.abs(loud(p) - now) > 1e-9) return fault(law, `${now.toFixed(3)}, and ${loud(p).toFixed(3)} after it was switched off and on again`); }
   const dead = await alive(p); return dead ? fault('the page goes on drawing', dead) : check();
 }
 export default {
@@ -59,6 +59,8 @@ export default {
     // every two things after one another, at three distances in time, with a walk on or not
     const each = [['down', 'w'], ['up', 'w'], ['away'], ['press'], ['hold'], ['release'], ['walk'], ['back'], ['list'], ['pick', 0], ['pick', 1], ['pick', 3], ['shut'], ['sound'], ['lose'], ['restore']];
     for (const start of [[], [['walk'], ['wait', 3000]], [['walk'], ['wait', 20000]], [['down', 'w'], ['wait', 900]], [['list'], ['pick', 3], ['wait', 2000]]]) for (const a of each) for (const b of each) for (const gap of all ? [0, 100, 300, 1500] : [one([0, 100, 300, 1500])]) yield { story: [...start, ...a[0] === 'pick' ? [['list']] : [], a, ['wait', gap], ...b[0] === 'pick' ? [['list']] : [], b, ['wait', 1500]] };
+    // the sound is switched on while you look at no picture, or at the end of a walk through one, and then you go to another
+    for (const way of [[['down', 'ArrowLeft'], ['wait', 900], ['up', 'ArrowLeft']], [['down', 's'], ['wait', 900], ['up', 's']], [['walk'], ['wait', 20000]]]) for (const n of [0, 1, 2, 3]) yield { story: [...way, ['sound'], ['wait', 900], ['list'], ['pick', n], ['wait', 1500]] };
     for (const bad of ['lazy0', 'picky1', 'plain2', 'inplain0']) for (const n of [0, 1, 2, 3]) for (const w of [0, 1]) if (bad !== 'lazy0') yield { bad, story: [['list'], ['pick', n], ['wait', 1500], ...w ? [['walk']] : [], ['wait', 900]] };
     for (let i = 0; i < (all ? 20000 : 1500); i++) yield { story: Array.from({ length: 3 + r() * 14 | 0 }, () => one(what)()), hand: r() < .2, ...r() < .1 ? { bad: 'picky1' } : {} };
   },

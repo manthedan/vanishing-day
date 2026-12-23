@@ -26,8 +26,9 @@ export async function run({ from, all: many = false, page = 0, families = FAMILI
   const list = []; for (const n of families) list.push(await family(n, from));
   const all = worlds.map((n) => p.worlds.get(n) ?? (() => { throw new Error(`there is no world ${n}`); })()), tell = (r) => say('result', JSON.stringify({ page, card, ...r })); await p.still();
   const one = async (f, w) => {
-    const t = performance.now(), cases = replay ? [replay] : (await f.cases?.(w, rand(seedOf(seed, f.name, w?.name ?? '')), many)) ?? [{}]; let n = 0;
+    const t = performance.now(), cases = replay ? [replay] : (await f.cases?.(w, rand(seedOf(seed, f.name, w?.name ?? '')), many)) ?? [{}]; let n = 0, heard = t;
     for (const c of cases.slice(0, tries)) {
+      if (performance.now() - heard > 20000) { heard = performance.now(); await tell({ alive: true }); }
       n++; let bad = await hold(f, w, c); if (!bad) continue; let small = c; if (!bad.broken && !replay) [small, bad] = await shrink(f, w, c, bad, performance.now() + 20000);
       const shot = bad.view ? `${f.name}-${w?.name ?? 'museum'}` : null; if (shot) await keep(shot, bad.view); await tell({ family: f.name, world: w?.name, ok: false, tries: n, ms: performance.now() - t, what: bad.what, repro: small, first: c, shot }); return;
     }

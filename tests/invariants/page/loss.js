@@ -3,7 +3,7 @@ import { p, S, probe, before, around, round, wait } from '/_bugs/kit.js';
 import { views, unlike } from '/_bugs/families/lives.js';
 
 const G = WebGL2RenderingContext.prototype, view = document.getElementById('view'), el = (n) => document.getElementById(n), LIMIT = 20000;
-const MAKES = Object.keys(probe.own).filter((k) => /^(create|tex|buffer|shaderSource|compile|attach|link|getProgram|getShader|getUniformLocation|vertexAttrib|enableVertex|generate|framebuffer|renderbuffer)/.test(k)), calls = new Map(), old = new Map();
+export const MAKES = Object.keys(probe.own).filter((k) => /^(create|tex|buffer|shaderSource|compile|attach|link|getProgram|getShader|getUniformLocation|vertexAttrib|enableVertex|generate|framebuffer|renderbuffer)/.test(k)), calls = new Map(), old = new Map();
 // Counts what is asked of the card to put a world on it; at the n-th time the card goes, and comes back `back` milliseconds after the page has heard of it.
 function lose(w, at, back) {
   const now = MAKES.map((k) => [k, G[k]]), x = probe.own.getExtension.call(probe.gl, 'WEBGL_lose_context'), t = { n: 0, lost: 0, end() { for (const [k, f] of now) G[k] = f; view.removeEventListener('webglcontextlost', again); } }, again = () => setTimeout(() => x.restoreContext(), back);

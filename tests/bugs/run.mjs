@@ -24,7 +24,7 @@ const SILENCE = 90000, start = performance.now(), results = [], pages = [], faul
 
 await mkdir(o.keep, { recursive: true });
 const site = await serve({ root: path.resolve(o.root), over: o.over, more: o.from, async said(name, body) {
-  if (name.endsWith('.png')) return writeFile(path.join(o.keep, path.basename(name)), body); const { page, failed, done, errors, ...r } = JSON.parse(body), from = pages[page]; from.heard = performance.now();
+  if (name.endsWith('.png')) return writeFile(path.join(o.keep, path.basename(name)), body); const { page, failed, done, alive, errors, ...r } = JSON.parse(body), from = pages[page]; from.heard = performance.now(); if (alive) return;
   if (failed) return from.end(failed); if (done) { faults.push(...errors); return from.end(); } results.push(r);
   console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.family.padEnd(9)} ${(r.world ?? 'museum').padEnd(9)} ${String(r.tries).padStart(3)} tried ${(r.ms / 1000).toFixed(1).padStart(5)} s${r.note ? '  ' + r.note : ''}${r.card === 'other' ? '  on the other card' : ''}`);
   if (!r.ok) console.log(`       ${r.what.replaceAll('\n', '\n       ')}\n       again:   node tests/bugs/run.mjs ${o.from ? `--from ${o.from} ` : ''}${r.family}${r.world ? ' --world ' + r.world : ''} --replay ${quote(JSON.stringify(r.repro))}${r.card === 'other' ? ' --card other' : ''}${o.over ? ' --over ' + o.over : ''}${r.shot ? `\n       picture: ${path.join(o.keep, r.shot + '.png')}` : ''}`);
