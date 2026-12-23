@@ -24,7 +24,8 @@ int label(vec2 q, int ch) { return int(texelFetch(uExtra2, ivec2(clamp(q, 0., .9
 // The print's own colour where it shows this thing, for as long as the visitor stands near the painter's place; otherwise the colour asked for.
 vec3 his(vec2 q, float mv, float z, vec3 own, int lab, vec2 fade, float seed) {
   float e = inside(q); if (z < ZC || e < 0.) return own;
-  float k = label(q, 0) == lab ? 1. - smoothstep(fade.x, fade.y, mv + (seed - .5) * (fade.y - fade.x) * .5) : 1. - smoothstep(.012, .04, mv);
+  bool shown = label(q, 0) == lab; if (!shown && uMode == 0) mv *= smoothstep(.1, 1.3, uP.z);         // what he left out, such as the steps down the hill, keeps to his colours until you are about to step in
+  float k = shown ? 1. - smoothstep(fade.x, fade.y, mv + (seed - .5) * (fade.y - fade.x) * .5) : 1. - smoothstep(.012, .04, mv);
   k *= mix(1., smoothstep(0., 60., e - 90. * seed), smoothstep(.0, .02, mv));
   return k > 0. ? mix(own, texture(uExtra, q, -.7).rgb, k) : own;
 }
