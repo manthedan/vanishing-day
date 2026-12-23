@@ -2,8 +2,8 @@
 (() => {
   const G = WebGL2RenderingContext.prototype, own = Object.fromEntries(Object.getOwnPropertyNames(G).map((k) => [k, Object.getOwnPropertyDescriptor(G, k).value]).filter(([, f]) => typeof f === 'function'));
   const KINDS = ['Texture', 'Buffer', 'Program', 'Shader', 'VertexArray', 'Framebuffer', 'Renderbuffer'], live = new Map();
-  // live: object -> { kind, bytes }. biggest: the most bytes handed to the card in one call, of a picture and of plain numbers. want: set it before drawing, and z holds that picture's distances.
-  const probe = window.probe = { own, gl: null, live, biggest: { picture: 0, numbers: 0 }, want: false, z: null, errors: [], words: new Set() };
+  // live: object -> { kind, bytes }. biggest: the most bytes handed to the card in one call, of a picture and of plain numbers. sizes: how large a picture on the card is. want: set it before drawing, and z holds that picture's distances.
+  const probe = window.probe = { own, gl: null, live, biggest: { picture: 0, numbers: 0 }, want: false, z: null, errors: [], words: new Set(), sizes: new WeakMap() };
   for (const k of KINDS) {
     G['create' + k] = function (...a) { probe.gl = this; const o = own['create' + k].apply(this, a); if (o) live.set(o, { kind: k, bytes: 0 }); return o; };
     G['delete' + k] = function (o) { live.delete(o); return own['delete' + k].call(this, o); };
@@ -11,9 +11,9 @@
   const at = {}, size = (o, n) => { const e = live.get(o); if (e) e.bytes = n; }, handed = (n, what = 'picture') => { probe.biggest[what] = Math.max(probe.biggest[what], n); };
   for (const k of ['Texture', 'Buffer', 'Renderbuffer']) G['bind' + k] = function (t, o) { at[k + t] = o; return own['bind' + k].call(this, t, o); };
   const px = { 0x8058: 4, 0x8814: 16, 0x881A: 8, 0x8229: 1, 0x822B: 2, 0x88F0: 4, 0x8051: 4 };          // bytes per pixel of the formats in use
-  G.texStorage2D = function (t, n, f, w, h) { size(at['Texture' + t], w * h * (px[f] ?? 4) * (n > 1 ? 4 / 3 : 1)); return own.texStorage2D.call(this, t, n, f, w, h); };
+  G.texStorage2D = function (t, n, f, w, h) { if (at['Texture' + t]) probe.sizes.set(at['Texture' + t], [w, h]); size(at['Texture' + t], w * h * (px[f] ?? 4) * (n > 1 ? 4 / 3 : 1)); return own.texStorage2D.call(this, t, n, f, w, h); };
   G.texStorage3D = function (t, n, f, w, h, d) { size(at['Texture' + t], w * h * d * (px[f] ?? 4) * (n > 1 ? 4 / 3 : 1)); return own.texStorage3D.call(this, t, n, f, w, h, d); };
-  G.texImage2D = function (...a) { const [t, , f] = a, s = a.length < 9 ? a[5] : null, w = s ? s.width ?? s.videoWidth : a[3], h = s ? s.height ?? s.videoHeight : a[4], n = w * h * (px[f] ?? 4); size(at['Texture' + t], n); if (s || a[8]) handed(n); return own.texImage2D.apply(this, a); };
+  G.texImage2D = function (...a) { const [t, , f] = a, s = a.length < 9 ? a[5] : null, w = s ? s.width ?? s.videoWidth : a[3], h = s ? s.height ?? s.videoHeight : a[4], n = w * h * (px[f] ?? 4); if (!a[1] && at['Texture' + t]) probe.sizes.set(at['Texture' + t], [w, h]); size(at['Texture' + t], n); if (s || a[8]) handed(n); return own.texImage2D.apply(this, a); };
   G.texSubImage2D = function (...a) { if (a.length >= 9) handed(a[4] * a[5] * 4); return own.texSubImage2D.apply(this, a); };
   G.renderbufferStorageMultisample = function (t, n, f, w, h) { size(at['Renderbuffer' + t], w * h * 4 * Math.max(1, n)); return own.renderbufferStorageMultisample.call(this, t, n, f, w, h); };
   G.bufferData = function (...a) { const n = typeof a[1] === 'number' ? a[1] : a[1].byteLength; size(at['Buffer' + a[0]], n); if (typeof a[1] !== 'number') handed(n, 'numbers'); return own.bufferData.apply(this, a); };
