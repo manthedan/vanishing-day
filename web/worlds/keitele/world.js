@@ -2,7 +2,7 @@
 // The water is the painting: a mirror picture of this world is drawn first, small, and every upright stroke of the lake takes its colour from it.
 import { clamp, mix, ease, random, inOrder, gl } from '../../engine/gl.js';
 import { packTint } from '../../engine/brush.js';
-import { layStrokes } from '../../engine/world.js';
+import { emptyArray, layStrokes } from '../../engine/world.js';
 const { abs, sin, cos, hypot, exp, PI, min, max, floor, atan2, sqrt } = Math, TAU = 2 * PI, f = (v) => (Number.isInteger(v) ? v + '.' : String(v));
 const STRETCH = 2.5, WIDE = .86;                                       // reflections are 2.5 times as long as the things (measured on the island); the mirror sees a little wider than the eye
 const NEAR = [-48, 0, 96, 4], FAR = [-280, -10, 560, 16];              // ground.png: two maps of the ribbons. x0, z0, size, metres spanned by the distance
@@ -148,7 +148,7 @@ function mirror(w, V) {
   const m = w.state.mirror; if (!m || !w.ready || V.t <= .5) return; const fb = gl.getParameter(gl.FRAMEBUFFER_BINDING), vp = gl.getParameter(gl.VIEWPORT), st = gl.isEnabled(gl.STENCIL_TEST), s = STRETCH, flip = (a) => [a[0], -s * a[1], a[2]], { P, B } = w;
   const M = { ...V, pos: [V.pos[0], -V.pos[1] / s, V.pos[2]], r: flip(V.r), u: flip(V.u), f: flip(V.f), foc: [V.foc[0] * WIDE, V.foc[1] * WIDE], res: [m.w, m.h], k: V.k * 2 }, strip = (b, n = 4) => { gl.bindVertexArray(b.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, n, b.n); };
   w.bind(); gl.bindFramebuffer(gl.FRAMEBUFFER, m.fb); gl.viewport(0, 0, m.w, m.h); gl.disable(gl.STENCIL_TEST); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
-  gl.depthFunc(gl.ALWAYS); gl.bindVertexArray(m.none); w.use(P.mirrorSky, M); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LEQUAL);
+  gl.depthFunc(gl.ALWAYS); gl.bindVertexArray(emptyArray()); w.use(P.mirrorSky, M); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LEQUAL);
   if (V.mode && V.pos[2] > w.D.ZC) { w.use(P.mirrorFrame, M); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   let u = w.use(P.mirrorSolids, M); gl.uniform1f(u.uFull, 26); strip(B.solids); if (w.state.boat.n) { gl.uniform1f(u.uFull, 1e4); gl.bindVertexArray(B.boat.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w.state.boat.n); }
   u = w.use(P.canvas, M); gl.uniform1f(u.uShow, 1); layStrokes(u, B.far);
@@ -282,17 +282,18 @@ export default {
   },
   reset(w) { const s = w.state, L = w.files.lake; s.steps.fill(0); s.last = null; s.s = L.rest; s.shown = L.rest; s.solid = 1; s.fade = 0; s.beat = 0; s.pace = 0; },
   build(w, { UNIT, buffer, addTexture }) {
-    const st = w.state, old = st.mirror, c = w.canvasData, far = []; if (old) { gl.deleteFramebuffer(old.fb); gl.deleteRenderbuffer(old.rb); }
+    const st = w.state, c = w.canvasData, far = [];
     for (let i = 0; i < c.length; i += 8) if (c[i + 6] >= 6 && c[i + 6] <= 8) far.push(...c.subarray(i, i + 8)); w.B.far = buffer(new Float32Array(far), [4, 4], true); st.woods.forEach(([a, b], i) => { w.B['wood' + i] = buffer(w.solidData.subarray(a, b), [4, 4, 4, 4], true); }); w.B.boat = buffer(new Float32Array(st.crew.data.length), [4, 4, 4, 4], true, gl.DYNAMIC_DRAW);
     const tall = innerHeight > innerWidth, mw = tall ? 320 : 640, mh = tall ? 576 : 360, tex = gl.createTexture(), rb = gl.createRenderbuffer(), fb = gl.createFramebuffer(), was = gl.getParameter(gl.FRAMEBUFFER_BINDING); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1 + Math.log2(max(mw, mh)) | 0, gl.RGBA8, mw, mh);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, mw, mh); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb); gl.bindFramebuffer(gl.FRAMEBUFFER, was);
-    addTexture(UNIT.uExtra, tex); st.mirror = { fb, rb, tex, w: mw, h: mh, unit: UNIT.uExtra, none: gl.createVertexArray() }; this.row(w, 0);
+    addTexture(UNIT.uExtra, tex); st.mirror = { fb, rb, tex, w: mw, h: mh, unit: UNIT.uExtra }; this.row(w, 0);
   },
+  free({ state: s }) { if (s.mirror) { gl.deleteFramebuffer(s.mirror.fb); gl.deleteRenderbuffer(s.mirror.rb); s.mirror = null; } },
   programs: (D, def, sh, R) => ({ solids: solids(D, def, sh), lake: lake(D, def, sh, R), mirrorSky: mirrorSky(D, def, sh), mirrorFrame: mirrorFrame(D, def, sh), mirrorSolids: mirrorSolids(D, def, sh) }),
   uniforms(u, w) { const s = w.state; if (u.uCourse) gl.uniform4f(u.uCourse, s.shown, w.files.lake.length, 0, 0); if (u['uStep[0]']) gl.uniform4fv(u['uStep[0]'], s.steps); if (u.uBoat) gl.uniform4fv(u.uBoat, s.uBoat); },
   draw(w, V) {
-    if (V.t > .9) { const u = w.use(w.P.lake, V); gl.uniform1f(u.uCov, 4.8); gl.bindVertexArray(w.state.mirror.none); [410, 205, 102, 51, 25.6, 12.8, 6.4, 3.2].forEach((R, i) => { const M = [24, 28, 34, 44, 56, 68, 72, 60][i], n = 2 * M + 2; gl.uniform1i(u.uN, n); gl.uniform1i(u.uLevel, 7 - i); gl.uniform1f(u.uCell, R / M); gl.uniform1f(u.uR0, R / 2); gl.uniform1f(u.uR1, R); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n * n); }); }
+    if (V.t > .9) { const u = w.use(w.P.lake, V); gl.uniform1f(u.uCov, 4.8); gl.bindVertexArray(emptyArray()); [410, 205, 102, 51, 25.6, 12.8, 6.4, 3.2].forEach((R, i) => { const M = [24, 28, 34, 44, 56, 68, 72, 60][i], n = 2 * M + 2; gl.uniform1i(u.uN, n); gl.uniform1i(u.uLevel, 7 - i); gl.uniform1f(u.uCell, R / M); gl.uniform1f(u.uR0, R / 2); gl.uniform1f(u.uR1, R); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n * n); }); }
     const near = V.mode ? w.state.woods.findIndex(([, , x, z, d]) => hypot(V.pos[0] - x, V.pos[2] - z) < d) : -1; if (near >= 0) { const u = w.use(w.P.solids, V), b = w.B['wood' + near]; gl.uniform1f(u.uFull, 1e4); gl.bindVertexArray(b.a); for (let c = 1; c < 4; c++) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 4 * c, 4, b.n); }
     if (V.t > .3 && w.state.boat.n) { const u = w.use(w.P.solids, V); gl.uniform1f(u.uFull, 1e4); gl.bindVertexArray(w.B.boat.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w.state.boat.n); }
   },

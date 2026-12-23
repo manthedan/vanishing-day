@@ -2,7 +2,7 @@
 import { gl, canvas, UNIT, compile, texture, textureInSteps, buffer, file, numbers, unpack, json, pixelsInSteps, inOrder, dims, clamp, mix, random, breathe } from './gl.js';
 import * as sh from './shaders.js';
 import { Brush, packTint } from './brush.js';
-let empty = null; canvas.addEventListener('webglcontextlost', () => { empty = null; });
+let empty = null, card = 0; canvas.addEventListener('webglcontextlost', () => { empty = null; card++; });         // card: which graphics card we are on, counting the ones that were taken away
 export const emptyArray = () => empty ??= gl.createVertexArray();
 export const hand = matchMedia('(pointer: coarse)').matches || /[?&]hand\b/.test(location.search);            // phones and tablets: smaller pictures on the graphics card, fewer worlds at once
 export const quality = { cells: 64, cover: 15 }, calm = matchMedia('(prefers-reduced-motion: reduce)').matches ? .3 : 1;
@@ -72,21 +72,23 @@ export class World {
   // Put everything on the graphics card, a piece at a time. Runs again if the card drops out and comes back.
   build() { return this.building ??= this.#build().finally(() => { this.building = null; }); }
   async #build() {
-    const { D, def, files, scene } = this, R = scene.atlas?.ranges, turn = this.turn = (this.turn ?? 0) + 1, gone = () => turn !== this.turn || gl.isContextLost(); this.ready = false;
+    const { D, def, files, scene } = this, R = scene.atlas?.ranges, turn = this.turn = (this.turn ?? 0) + 1, mine = card, gone = () => turn !== this.turn || gl.isContextLost(); this.ready = false;
     const T = async (u, k, o) => { if (!files[k] || gone()) return; const i = await unpack(files[k], hand && (k === 'paint' || k === 'atlas') ? 2048 : 0); if (gone()) return; await breathe(1); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); const t = await textureInSteps(i, o); i.close?.(); if (gone()) return gl.deleteTexture(t); this.tex.push([u, t]); };
-    const jobs = { bg: compile(def.background?.(D, def, sh) ?? sh.background(D, def), 'background'), canvas: compile(sh.canvasStrokes(D, def), 'canvas') };
-    if (def.lay) jobs.ground = compile(sh.groundStrokes(D, def, R), 'ground'); if (this.solidData?.length) jobs.solids = compile(sh.solidStrokes(D, def), 'solids');
-    if (this.skyData) jobs.sky = compile(sh.skyStrokes(D, def), 'sky'); if (this.spriteData) jobs.sprites = compile(sh.sprites(D, def), 'sprites');
-    for (const [k, v] of Object.entries(def.programs?.(D, def, sh, R) ?? {})) jobs[k] = compile(v, k);
-    this.tex = []; await T(UNIT.uPaint, 'paint'); await T(UNIT.uAtlas, 'atlas'); await T(UNIT.uSprites, 'sprites'); await T(UNIT.uSky, 'sky', { mips: false, wrapX: gl.REPEAT }); await T(UNIT.uGround, 'ground', { mips: false }); if (gone()) return false; if (this.tab) this.tex.push([UNIT.uTab, texture(this.tab, { data: [512, 2] })]);
-    while (!gone() && Object.values(jobs).some((j) => j.busy())) await new Promise((r) => setTimeout(r, 12)); if (gone()) return false;
-    const P = {}; for (const k in jobs) P[k] = jobs[k].done(); await breathe(1); if (gone()) return false;
+    const text = { bg: def.background?.(D, def, sh) ?? sh.background(D, def), canvas: sh.canvasStrokes(D, def) };
+    if (def.lay) text.ground = sh.groundStrokes(D, def, R); if (this.solidData?.length) text.solids = sh.solidStrokes(D, def);
+    if (this.skyData) text.sky = sh.skyStrokes(D, def); if (this.spriteData) text.sprites = sh.sprites(D, def);
+    Object.assign(text, def.programs?.(D, def, sh, R));                      // a world may bring its own instead of one of these: compile only what will be used
+    const jobs = {}; for (const k in text) jobs[k] = compile(text[k], k); const drop = () => { for (const k in jobs) jobs[k].drop(); return false; };
+    this.tex = []; await T(UNIT.uPaint, 'paint'); await T(UNIT.uAtlas, 'atlas'); await T(UNIT.uSprites, 'sprites'); await T(UNIT.uSky, 'sky', { mips: false, wrapX: gl.REPEAT }); await T(UNIT.uGround, 'ground', { mips: false }); if (gone()) return drop(); if (this.tab) this.tex.push([UNIT.uTab, texture(this.tab, { data: [512, 2] })]);
+    while (!gone() && Object.values(jobs).some((j) => j.busy())) await new Promise((r) => setTimeout(r, 12)); if (gone()) return drop();
+    const P = {}; for (const k in jobs) P[k] = jobs[k].done(); await breathe(1); if (gone()) return drop();
     const B = { canvas: buffer(this.canvasData, [4, 4], true) }; if (this.solidData?.length) B.solids = buffer(this.solidData, [4, 4, 4, 4], true); if (this.skyData) B.sky = buffer(this.skyData, [4, 4, 1], true); if (this.spriteData) B.sprites = buffer(this.spriteData, [4, 4, 4], true, gl.DYNAMIC_DRAW);
     this.P = P; this.B = B; await def.build?.(this, { gl, UNIT, texture, buffer, unpack, addTexture: (u, t) => this.tex.push([u, t]) });
-    return this.ready = !gone();
+    if (!gone()) return this.ready = true; if (mine === card) this.#clear(); return false;
   }
   // Give the card's memory back. load() has kept the files, so build() can hang it again quickly.
-  free() { this.turn = (this.turn ?? 0) + 1; this.ready = false; for (const [, t] of this.tex) gl.deleteTexture(t); for (const k in this.B) { gl.deleteBuffer(this.B[k].b); gl.deleteVertexArray(this.B[k].a); } for (const k in this.P) if (this.P[k]) gl.deleteProgram(this.P[k].p); this.tex = []; this.B = {}; this.P = {}; }
+  free() { this.turn = (this.turn ?? 0) + 1; this.ready = false; this.#clear(); }
+  #clear() { this.def.free?.(this); for (const [, t] of this.tex) gl.deleteTexture(t); for (const k in this.B) { gl.deleteBuffer(this.B[k].b); gl.deleteVertexArray(this.B[k].a); } for (const k in this.P) if (this.P[k]) gl.deleteProgram(this.P[k].p); this.tex = []; this.B = {}; this.P = {}; }
   // Pictures standing in this world, for trodden() in the ground shader: canvas centre, half width, facing.
   doors() { const d = this.doorData ??= new Float32Array(16); d.fill(0); this.kids.slice(0, 4).forEach(({ pose: p, D }, i) => d.set([p.x + 3.2 * Math.sin(p.yaw), p.z + 3.2 * Math.cos(p.yaw), D.hung.HW, p.yaw], i * 4)); return d; }
   updateSprites() { if (this.B.sprites) { gl.bindBuffer(gl.ARRAY_BUFFER, this.B.sprites.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.spriteData); } }

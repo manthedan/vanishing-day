@@ -1,6 +1,7 @@
 // Berthe Morisot, The Harbor at Lorient. A still harbour in morning light, her sister Edma in white on the parapet, thin masts and their reflections.
 // The water is painted from what really stands above it, wherever you look from. Walk far enough, look back, and someone is painting where you came in.
 import { clamp, mix, ease, breathe } from '../../engine/gl.js';
+import { emptyArray } from '../../engine/world.js';
 import { makePlan, keep, floor, MAP, MAPU, AIR, SEA, THICK, N } from './plan.js';
 import { Wash, washMain, washMirror, skyMirror, MOVE, GUARD, TURNED, DEPTH, MOVERS } from './wash.js';
 import { pool, touches, mirrorTarget } from './water.js';
@@ -153,13 +154,14 @@ void main() {
   },
   async build(w, { buffer, gl, UNIT, addTexture }) {
     const s = w.state, t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, N, N, 0, gl.RGBA, gl.FLOAT, s.plan.map); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); addTexture(UNIT.uGround, t);
-    w.B.movers = buffer(s.moverData, [4, 4, 4, 4], true); w.B.wash = buffer(s.washData ??= s.wash.data, [4, 4, 4, 4, 4], true); w.B.easel = buffer(s.easel, [4, 4], true); s.mirror?.free(); s.mirror = null;
+    w.B.movers = buffer(s.moverData, [4, 4, 4, 4], true); w.B.wash = buffer(s.washData ??= s.wash.data, [4, 4, 4, 4, 4], true); w.B.easel = buffer(s.easel, [4, 4], true);
   },
+  free({ state: s }) { s.mirror?.free(); s.mirror = null; },
   uniforms(u, w, V, gl) {
     const s = w.state; if (u['uMv[0]']) gl.uniform4fv(u['uMv[0]'], s.mv); if (u['uRock[0]']) { const r = s.rock ??= new Float32Array(36); for (const b of s.boats) if (b.kind) { const i = b.kind - 21; r[i * 4] = b.at[0]; r[i * 4 + 1] = b.a ?? 0; r[i * 4 + 2] = b.y ?? 0; } gl.uniform4fv(u['uRock[0]'], r); }
   },
   draw(w, V, gl) {
-    const s = w.state, { P, B } = w, inst = (b, n = b.n) => { gl.bindVertexArray(b.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); }, tri = (p) => { gl.bindVertexArray(s.none ??= gl.createVertexArray()); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+    const s = w.state, { P, B } = w, inst = (b, n = b.n) => { gl.bindVertexArray(b.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); }, tri = (p) => { gl.bindVertexArray(emptyArray()); gl.drawArrays(gl.TRIANGLES, 0, 3); };
     const live = V.mode === 1 || (V.t > .9 && V.pos[2] > .2);               // in the picture, or at its sill
     if (live) {                                                            // first the world upside down, small
       const mw = Math.min(800, Math.max(320, Math.round(V.res[0] * .5))), mh = Math.max(2, Math.round(mw * V.res[1] / V.res[0])); if (!s.mirror || s.mirror.w !== mw || s.mirror.h !== mh || !gl.isTexture(s.mirror.t)) { s.mirror?.free(); s.mirror = mirrorTarget(gl, mw, mh); }
@@ -169,7 +171,7 @@ void main() {
     }
     if (V.t <= .3) return;
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); w.use(P.pool, V); tri(); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); w.use(P.washMain, V); inst(B.wash);
-    if (live) { const u = w.use(P.touches, V), C = 34; gl.bindVertexArray(s.none); gl.uniform1i(u.uN, 2 * C + 2); gl.uniform1f(u.uCov, 7.5); for (let l = 0, R = 8; l < 7; l++, R *= 2) { gl.uniform1i(u.uLevel, l); gl.uniform1f(u.uCell, R / C); gl.uniform1f(u.uR0, R / 2); gl.uniform1f(u.uR1, R); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, (2 * C + 2) ** 2); } }
+    if (live) { const u = w.use(P.touches, V), C = 34; gl.bindVertexArray(emptyArray()); gl.uniform1i(u.uN, 2 * C + 2); gl.uniform1f(u.uCov, 7.5); for (let l = 0, R = 8; l < 7; l++, R *= 2) { gl.uniform1i(u.uLevel, l); gl.uniform1f(u.uCell, R / C); gl.uniform1f(u.uR0, R / 2); gl.uniform1f(u.uR1, R); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, (2 * C + 2) ** 2); } }
     { const u = w.use(P.movers, V); gl.uniform1f(u.uFull, 26); inst(B.movers); }
     if (V.mode === 1 && s.come && Math.hypot(V.pos[0], V.pos[2]) < 60) { const u = w.use(P.easel, V), g = s.grow ?? 1, n = s.strokes ?? 0; gl.uniform2f(u.uCount, s.easel0 + n - (g < 1 ? 1 : 0), g < 1 ? ease(0, 1, g) : 0); inst(B.easel, Math.min(B.easel.n, s.easel0 + n + 1)); }
   },

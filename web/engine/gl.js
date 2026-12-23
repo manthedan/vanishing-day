@@ -24,6 +24,7 @@ export function compile([vs, fs], name = '') {
       gl.useProgram(p); for (const k in UNIT) if (u[k]) gl.uniform1i(u[k], UNIT[k]);
       return { p, u };
     },
+    drop() { for (const o of sh) gl.deleteShader(o); gl.deleteProgram(p); },
   };
 }
 export const program = (pair, name) => compile(pair, name).done();

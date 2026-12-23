@@ -1,6 +1,7 @@
 // Claude Monet, Wheatstacks. One field, two stacks, four of his canvases: the light and the year turn as you walk round them.
 // Seasons: 0 late summer, 1 white frost at sunrise, 2 snow under a golden sky, 3 snow in violet haze, and round to 0 again.
 import { clamp, mix, ease, random, breathe, textureInSteps } from '../../engine/gl.js';
+import { emptyArray } from '../../engine/world.js';
 const PI = Math.PI, TAU = 2 * PI, RH = 170, RT = 56, SKY_STROKES = 30000, EASEL = 1.15;            // EASEL: how far each standing canvas is from its painter's eye
 const BL = [-11.6, 4.6], PLACES = new Float32Array([BL[0], -.16, BL[1], 1.2, -13.6, 0, 7.4, -1.95, -13.25, 0, 9.0, -1.75]);                       // Blanche; the canvases leaning in the grass, and the way they face
 const CUTS = new Float32Array([.0039, .0029, .9766, .7478, .002, .7507, .498, .9919, .502, .7507, .998, .9912]), wrap = (a, m = TAU) => ((a % m) + m) % m, four = (f) => [0, 1, 2, 3].map(f);
@@ -301,7 +302,7 @@ export default {
     for (let i = 0; i < SKY_STROKES; i++) { if (!(i & 1023)) await breathe(4); const s = mix(-.03, .9995, (i + r()) / SKY_STROKES), az = i * 2.399963 % TAU - PI, c = Math.sqrt(1 - s * s), big = r() < .25; sky.set([c * Math.sin(az), s, c * Math.cos(az), r(), (big ? .082 : .038 + .03 * r()) * (.85 + .4 * s), 1, r(), r(), 0], i * 9); } w.skyData = sky;
   },
   async build(w, { gl, UNIT, texture, unpack, addTexture }) {
-    w.state.empty = null; const F = w.files, small = matchMedia('(pointer: coarse)').matches ? 1600 : 0, up = async (u, f, o, most = 0) => { const i = await unpack(f, most); addTexture(u, await textureInSteps(i, o)); i.close?.(); };
+    const F = w.files, small = matchMedia('(pointer: coarse)').matches ? 1600 : 0, up = async (u, f, o, most = 0) => { const i = await unpack(f, most); addTexture(u, await textureInSteps(i, o)); i.close?.(); };
     await up(UNIT.uExtra, F.maps, { mips: false }); await up(11, F.bare, { mips: false }); await up(UNIT.uExtra2, F.p1, {}, small); await up(UNIT.uExtra3, F.p2, {}, small); await up(UNIT.uExtra4, F.p3, {}, small);
     const p = new Float32Array(4096); for (let i = 0; i < 1024; i++) p.set([w.scene.hills[i], w.scene.trees[i], 0, 0], i * 4); addTexture(12, texture(p, { data: [1024, 1] }));
     for (const k of ['c1', 'c2', 'c3']) {
@@ -315,9 +316,9 @@ export default {
   },
   show(w) { return w.state.gate?.[0] ?? 1; },
   draw(w, V, gl) {
-    const { P, B, D } = w, s = now(w, V), none = gl.createVertexArray; if (V.t > .3) { w.use(P.heart, V); gl.bindVertexArray(s.empty ??= none.call(gl)); gl.drawArraysInstanced(gl.TRIANGLES, 0, 48 * 14 * 6, 2); } if (V.mode === 0) return;
+    const { P, B, D } = w, s = now(w, V); if (V.t > .3) { w.use(P.heart, V); gl.bindVertexArray(emptyArray()); gl.drawArraysInstanced(gl.TRIANGLES, 0, 48 * 14 * 6, 2); } if (V.mode === 0) return;
     let u = w.use(P.canvases, V); for (const i of [1, 2, 3]) if (s.gate[i] > 0) { gl.uniform1i(u.uWhich, i); gl.uniform4fv(u.uHide, s.hide[i]); gl.uniform1f(u.uNear, s.near[i]); gl.uniform1f(u.uOpen, s.open[i]); gl.uniform1i(u.uPic, 7 + i); gl.bindVertexArray(B['c' + i].a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, B['c' + i].n); }
-    u = w.use(P.panels, V); gl.bindVertexArray(s.empty); for (const i of [1, 2, 3]) { const open = s.open[i]; gl.uniform1i(u.uWhich, i); gl.uniform1i(u.uPic, 7 + i); gl.uniform1f(u.uOpen, open); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    u = w.use(P.panels, V); gl.bindVertexArray(emptyArray()); for (const i of [1, 2, 3]) { const open = s.open[i]; gl.uniform1i(u.uWhich, i); gl.uniform1i(u.uPic, 7 + i); gl.uniform1f(u.uOpen, open); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
     if (s.figure > 0) { u = w.use(P.figures, V); gl.uniform4fv(u['uAt[0]'], PLACES); gl.uniform4fv(u['uCut[0]'], CUTS); gl.uniform1f(u.uFig, s.figure); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 3); }
     u = w.use(P.air, V); gl.uniform1f(u.uQuiet, Math.max(...s.open)); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 900);
   },

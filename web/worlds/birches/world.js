@@ -1,6 +1,6 @@
 // Gustav Klimt, Birch Forest. A wood without an edge; further in, one leaf in a hundred is gold, then one in ten, and then the Tree of Life.
 import { clamp, breathe, textureInSteps } from '../../engine/gl.js';
-import { quality } from '../../engine/world.js';
+import { quality, emptyArray } from '../../engine/world.js';
 import { PER, HALF, MID, TREE, TRUNK, CARD, wrap, plantTrees, trunkRows, plantCards, treeOfLife } from './wood.js';
 import { ROWS, TWIGS, TWIG, HANG, FOOT, backdrop, trunks, twigs, touches, falling, cards, boughs, stem } from './paint.js';
 const SEE = 46;                                                          // how far trunks are drawn, metres
@@ -58,7 +58,7 @@ export default {
     let c = 0; const cs = Math.min(see, 26); pick(s.cards, 2, 6, (i, r) => { if ((r < cs || s.cards[i + 15] > .5) && c < 1300) s.cardBuf.set(s.cards.subarray(i, i + CARD), c++ * CARD); }); if (show > 0) { s.cardBuf.set(s.hang, c * CARD); c += s.hang.length / CARD; } if (c) { gl.bindBuffer(gl.ARRAY_BUFFER, B.cards.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, s.cardBuf, 0, c * CARD); u = w.use(P.cards, V); gl.uniform1f(u.uSee, d < 60 ? 60 : cs); quad(B.cards, c); } s.count[2] = c; const fine = quality.cells / 64;
     // leaves on the ground and overhead
     u = w.use(P.touches, V); gl.uniform4fv(u['uStep[0]'], s.steps);  
-    for (const [kind, M0, R0, levels] of [[0, 56, 1.6, 6], [1, 50, 8, 3]]) { const M = Math.round(M0 * fine), N = 2 * M + 2; gl.uniform1i(u.uKind, kind); gl.uniform1i(u.uN, N); for (let l = 0, R = R0; l < levels; l++, R *= 2) { const cell = PER / Math.round(PER / (R / M)); gl.uniform1i(u.uLevel, l); gl.uniform1f(u.uCell, cell); gl.uniform1f(u.uR0, R / 2); gl.uniform1f(u.uR1, R); gl.bindVertexArray(s.none ??= gl.createVertexArray()); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, N * N); } }
+    for (const [kind, M0, R0, levels] of [[0, 56, 1.6, 6], [1, 50, 8, 3]]) { const M = Math.round(M0 * fine), N = 2 * M + 2; gl.uniform1i(u.uKind, kind); gl.uniform1i(u.uN, N); for (let l = 0, R = R0; l < levels; l++, R *= 2) { const cell = PER / Math.round(PER / (R / M)); gl.uniform1i(u.uLevel, l); gl.uniform1f(u.uCell, cell); gl.uniform1f(u.uR0, R / 2); gl.uniform1f(u.uR1, R); gl.bindVertexArray(emptyArray()); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, N * N); } }
     w.use(P.falling, V); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 90);
   },
 
