@@ -77,11 +77,11 @@ export const settle = () => new Promise((ok) => setImmediate(ok));
 
 export class Page {
   now = 0; seq = 0; tasks = []; frame = null; errors = []; said = []; calm = 0; steps = 0; wrongs = [];
-  // defs: { name: source text of a world.js }, or null for the worlds in web/. museum: { hall, inside }. files(url): what the server answers. over: a folder whose files come before those in web/.
+  // defs: { name: source text of a world.js }, or null for the worlds in web/. museum: { hall, inside }. files(url): what the server answers (null: there is no such file; 'cut': the line breaks; 'never': nothing, ever; { late, then }: this, after so many milliseconds). over: a folder whose files come before those in web/.
   constructor({ defs = null, museum = null, files, over = null, hand = false, nulls = false, search = '?full', tick = 50, eager = false }) {
     Object.assign(this, { defs, museum, files, tick, dirs: [...over ? [path.resolve(over)] : [], path.join(ROOT, 'web')], over, hand, search, eager }); this.hung = 0; this.clock = 0;
     this.card = new Card({ nulls, onlost: () => this.later(0, () => { this.told = this.view.fire('webglcontextlost').prevented; }, 'the page hears that the card has gone') });
-    this.ids = {}; this.view = this.thing('view'); this.view.id = 'view'; this.window = new Thing('window', this); this.document = new Thing('document', this); this.audio = [];
+    this.ids = {}; this.thing('note').hidden = true; this.view = this.thing('view'); this.view.id = 'view'; this.window = new Thing('window', this); this.document = new Thing('document', this); this.audio = [];
   }
   thing(id) { return this.ids[id] ??= new Thing(id, this); }
   guard(f, what) { try { return f(); } catch (e) { this.errors.push(`${what}: ${e.message}`); this.trace ??= e.stack; } }
@@ -92,7 +92,7 @@ export class Page {
     const performance = { now: () => (page.eager ? page.now : page.clock += 1000) };
     return { document: Object.assign(this.document, { getElementById: (id) => page.thing(id), createElement: el, body: this.thing('body'), pointerLockElement: null }), location: loc, matchMedia: (q) => ({ matches: q.includes('coarse') ? page.hand : false }), addEventListener: (w, f) => page.window.addEventListener(w, f), devicePixelRatio: 1, innerWidth: 640, innerHeight: 360, performance,
       requestAnimationFrame: (f) => { page.frame = { at: Math.max(page.now + page.tick, 0), run: f }; return 1; }, setTimeout: (f, ms = 0) => page.later(Math.max(1, ms), f, `timer ${ms}`), clearTimeout: (id) => { page.tasks = page.tasks.filter((t) => t.n + 1 !== id); },
-      fetch: (url) => new Promise((ok, no) => page.later(5, () => { const f = page.files(url); if (f === 'never') return; if (f === 'cut') return no(new TypeError('Failed to fetch')); const body = (v) => new Promise((ok) => page.later(1, () => ok(v), 'body ' + url)); ok({ ok: f !== null, status: f === null ? 404 : 200, blob: () => body({ name: url }), json: () => body(structuredClone(f)), text: () => body(f) }); }, 'download ' + url)),
+      fetch: (url) => new Promise((ok, no) => page.later(page.files(url)?.late ?? 5, () => { let f = page.files(url); f = f?.then ?? f; if (f === 'never') return; if (f === 'cut') return no(new TypeError('Failed to fetch')); const body = (v) => new Promise((ok) => page.later(1, () => ok(v), 'body ' + url)); ok({ ok: f !== null, status: f === null ? 404 : 200, blob: () => body({ name: url }), json: () => body(structuredClone(f)), text: () => body(f) }); }, 'download ' + url)),
       createImageBitmap: (b) => new Promise((ok) => page.later(3, () => ok({ width: 64, height: 64, close() {} }), 'unpack ' + b?.name)), AudioContext: class extends FakeAudio { constructor() { super(); page.audio.push(this); } }, URLSearchParams, URL, Blob, structuredClone,
       console: { log() {}, warn: (...a) => page.said.push(a.map((x) => x?.message ?? x).join(' ')), error: (...a) => page.said.push(a.map((x) => x?.message ?? x).join(' ')) } };
   }
