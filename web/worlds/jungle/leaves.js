@@ -33,7 +33,7 @@ float show(vec3 A, vec3 B, vec3 C, float r, float seed) {               // as gu
   float m = smoothstep(.15, .5, moved(B) + (seed - .5) * .15), inside = 0., side = 1.; vec3 P[3] = vec3[3](A, B, C);
   for (int i = 0; i < 3; i++) if (P[i].z > ZC) {
     vec2 q = onCanvas(P[i]) * IMG; float e = r / P[i].z * F * .8; if (q.x > -e && q.x < IMG.x + e && q.y > -e && q.y < IMG.y + e) inside = 1.;
-    side = min(side, uMode > 0 ? 1. - clamp((min(q.x, IMG.x - q.x) - 30. - 130. * seed) / 14., 0., 1.) : 0.);
+    side = min(side, over() * (1. - clamp((min(q.x, IMG.x - q.x) - 30. - 130. * seed) / 14., 0., 1.)));
   }
   return inside > 0. ? max(m, side) : uMode == 0 ? smoothstep(.02, .2, m) : 1.;
 }

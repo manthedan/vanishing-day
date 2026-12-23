@@ -21,7 +21,7 @@ float whole(vec2 q, float px) { float l = max(log2(px * 4.), 0.), k = floor(l); 
 vec3 gild(vec3 c, vec3 X, vec3 n, vec3 h, float k) { vec3 V = normalize(uP - X), L = vec3(.25, .9, -.35) + .55 * vec3(sin(dot(uP.xz, vec2(1.3, .8)) + h.z * 6.28), 0., cos(dot(uP.xz, vec2(-.7, 1.4)) + h.x * 6.28)), H = normalize(V + normalize(L)), m = normalize(n + (h - .5) * 1.25); float a = max(dot(m, H), 0.); return c * mix(1., .72 + .75 * a * a, k) + vec3(1., .84, .46) * pow(a, 26.) * k * .62; }
 float guard(vec3 X, float seed) {                                       // keeps what is invented out of the painter's own view
   vec3 v = X - E; vec2 q = onCanvas(X); float mv = moved(X);
-  if (v.z > ZC && q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { float side = uMode > 0 ? 1. - clamp((min(min(q.x, 1. - q.x), q.y) * IMG.x - 30. - 150. * seed) / 14., 0., 1.) : 0.; return max(smoothstep(.15, .45, mv + (seed - .5) * .15), side); }
+  if (v.z > ZC && q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { float side = over() * (1. - clamp((min(min(q.x, 1. - q.x), q.y) * IMG.x - 30. - 150. * seed) / 14., 0., 1.)); return max(smoothstep(.15, .45, mv + (seed - .5) * .15), side); }
   return 1.;
 }
 `;

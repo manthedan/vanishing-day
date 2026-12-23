@@ -104,9 +104,9 @@ void main() {
   if (uMode > 0 && a1.z > 4.5 && a1.z < 6.5) g *= 1. - smoothstep(.1, .8 + 1.4 * h.y, uP.z - ZC + abs(uP.x));       // they make way for new strokes as soon as you are in
   vec2 dir = vec2(cos(a0.z), -sin(a0.z)), nrm = vec2(dir.y, -dir.x), off = dir * q.x * len * .5 + nrm * q.y * wid * .5; vUV = (a0.xy + vec2(off.x, -off.y)) / IMG;
   if (sky) {
-    float fray = clamp((min(a0.y, min(a0.x, IMG.x - a0.x)) - 30. - 220. * h.z) / 60., 0., 1.); float off_ = uMode == 0 ? 0. : smoothstep(1., 14., distance(uP, E)); g *= mix(1., fray, uMode == 0 ? smoothstep(.05, 1.3, uP.z / K) : 1.) * mix(1., smoothstep(9., 34., z - 800. + 10. * (h.z - .5)), off_);
+    float fray = clamp((min(a0.y, min(a0.x, IMG.x - a0.x)) - 30. - 220. * h.z) / 60., 0., 1.); float off_ = uMode == 0 ? 0. : smoothstep(1., 14., distance(uP, E)); g *= mix(1., fray, over()) * mix(1., smoothstep(9., 34., z - 800. + 10. * (h.z - .5)), off_);
     float ph = fract(uTime * mix(.02, .04, h.y) * uCalm + h.x), k = live * step(.5, a1.w); slide = dir * (ph - .5) * len * .4 * k; g *= mix(1., smoothstep(0., .2, ph) * (1. - smoothstep(.8, 1., ph)), k);
-  } else if (uMode > 0) g *= clamp((min(a0.x, IMG.x - a0.x) - 10. - 300. * h.z) / 40., 0., 1.);
+  } else g *= mix(1., clamp((min(a0.x, IMG.x - a0.x) - 10. - 300. * h.z) / 40., 0., 1.), over());
   off += slide; float s = flatten(z); vec3 base = sky ? skyBase() : E, Cc = base + (X - E) * s, W = Cc + vec3(off / F * z * s, 0.), v = toView(W), a = toView(Cc);
   gl_Position = proj(v); vec4 ac = proj(vec3(a.xy, a.z * (sky ? 1. : mix(1., ice ? .975 : .97 - .001 * a1.w, uT * s * s)))); if (a.z > .06) gl_Position.z = ac.z / ac.w * gl_Position.w;
   vQ = q; vG = g; vSeed = h.z; vAsp = len / wid; if (g < .01 || (!sky && cut(X)) || (uMode == 0 && z < ZC)) gl_Position = vec4(2, 2, 2, 1);

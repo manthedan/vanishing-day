@@ -13,7 +13,7 @@ mat3 about(vec3 k, float a) { float c = cos(a), s = sin(a), t = 1. - c; return m
 export const guard = `
 float guard(vec3 X, float reach, float seed) {
   vec3 v = X - E; vec2 q = onCanvas(X); float mv = moved(X);
-  if (v.z > ZC && q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { float side = uMode > 0 ? 1. - clamp((min(q.x, 1. - q.x) * IMG.x - 30. - 130. * seed) / 14., 0., 1.) : 0.; return max(smoothstep(.15, .5, mv + (seed - .5) * .15), side); }
+  if (v.z > ZC && q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { float side = over() * (1. - clamp((min(q.x, 1. - q.x) * IMG.x - 30. - 130. * seed) / 14., 0., 1.)); return max(smoothstep(.15, .5, mv + (seed - .5) * .15), side); }
   if (uMode == 0 && v.z > ZC) { float o = max(max(-q.x, q.x - 1.) * IMG.x, max(-q.y, q.y - 1.) * IMG.y); return mix(smoothstep(.45, 1., o * v.z / (F * reach * .5)), 1., smoothstep(.1, 1.3, uP.z / K)); }
   return 1.;
 }

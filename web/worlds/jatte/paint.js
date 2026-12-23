@@ -47,13 +47,13 @@ vec3 paintAt(vec3 uv, float lod) { return uv.z > .5 ? textureLod(uExtra2, uv.xy,
 // 0 where one of his two pictures is showing from its own spot: there his strokes stand alone.
 float alone(vec3 X, float seed, float a2) {
   vec2 q = seen1(X); float g = 1., mv = moved(X); if (uMode > 0 && X.y < WATER + .01) mv += .25 * smoothstep(ZC + .2, ZC + 2.4, distance(uP, E));
-  if (in1(X, q)) { float side = uMode > 0 ? 1. - clamp((min(q.x, 1600. - q.x) - 30. - 130. * seed) / 14., 0., 1.) : 0.; g = max(smoothstep(.03, .22, mv + (seed - .5) * .06), side); }
+  if (in1(X, q)) { float side = over() * (1. - clamp((min(q.x, 1600. - q.x) - 30. - 130. * seed) / 14., 0., 1.)); g = max(smoothstep(.03, .22, mv + (seed - .5) * .06), side); }
   if (a2 > 0.) { vec2 p = seen2(X); if (in2(p)) { float m = inside(p, vec2(0.), IMG2); g *= 1. - a2 * clamp((m - 14. - 250. * seed) / 14., 0., 1.); } }
   return g;
 }
 // The same for leaves, which take over sooner and also along the top of the canvas.
 float aloneLeaf(vec3 X, float seed, float a2) {
-  vec2 q = seen1(X); float g = 1., mv = moved(X); if (in1(X, q)) { float side = uMode > 0 ? 1. - clamp((min(min(q.x, 1600. - q.x), q.y + 14.) - 30. - 150. * seed) / 14., 0., 1.) : 0.; g = max(smoothstep(.02, .13, mv + (seed - .5) * .05), side); }
+  vec2 q = seen1(X); float g = 1., mv = moved(X); if (in1(X, q)) { float side = over() * (1. - clamp((min(min(q.x, 1600. - q.x), q.y + 14.) - 30. - 150. * seed) / 14., 0., 1.)); g = max(smoothstep(.02, .13, mv + (seed - .5) * .05), side); }
   if (a2 > 0.) { vec2 p = seen2(X); if (in2(p)) g *= 1. - a2 * clamp((min(p.x, 1600. - p.x) - 14. - 230. * seed * seed) / 14., 0., 1.); } return g;
 }
 `;

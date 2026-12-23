@@ -38,6 +38,8 @@ bool cut(vec3 X) { return dot(uClip, vec4(X, 1.)) < 0.; }
 float flatten(float z) { return 1. / (z / ZC * (1. - uT) + uT); }
 // How far the viewer has moved from E, as a share of the distance to X. 0 at E: there the painting's own strokes must stand alone.
 float moved(vec3 X) { return distance(uP, E) / max(distance(X, E), .01) * smoothstep(.55, 1., uT); }
+// 0 in the hall, 1 from well before the frame on. Whatever looks different inside changes with this, on the way there: with uMode alone it would change all at once, as you step over.
+float over() { return uMode == 0 ? smoothstep(.05, 1.3, uP.z / K) : 1.; }
 uvec3 pcg(uvec3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v; }
 vec3 hash3(ivec3 p) { return vec3(pcg(uvec3(p + 32768)) >> 8u) / 16777216.; }
 float vnoise(vec2 p) {
@@ -104,8 +106,8 @@ void main() {
   vUV = (a0.xy + vec2(off.x, -off.y)) / IMG;
   if (sky) {                                                          // as you go in, the edge of the canvas frays into the wider sky
     vec2 e = min(a0.xy, vec2(IMG.x - a0.x, 1e4)); float fray = clamp((min(e.x, e.y) - 24. - 130. * h.z) / 14., 0., 1.);
-    g *= mix(1., fray, uMode == 0 ? smoothstep(.05, 1.3, uP.z / K) : 1.);
-  } else if (uMode > 0) g *= clamp((min(a0.x, IMG.x - a0.x) - 10. - 110. * h.z) / 14., 0., 1.);
+    g *= mix(1., fray, over());
+  } else g *= mix(1., clamp((min(a0.x, IMG.x - a0.x) - 10. - 110. * h.z) / 14., 0., 1.), over());
   float live = smoothstep(.0, .9, uT), sway = 0.; vec2 slide = vec2(0);
   if (sky) {                                                          // the sky is slowly repainted, stroke by stroke
     float ph = fract(uTime * mix(.03, .055, h.y) * uCalm + h.x), k = step(.02, uT) * step(a1.w, 1.5);
@@ -154,7 +156,7 @@ const guard = `
 float guard(vec3 X, float reach, float seed) {
   vec3 v = X - E; vec2 q = onCanvas(X); float mv = moved(X);
   if (v.z > ZC && q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) {
-    float side = uMode > 0 ? 1. - clamp((min(q.x, 1. - q.x) * IMG.x - 30. - 130. * seed) / 14., 0., 1.) : 0.;
+    float side = over() * (1. - clamp((min(q.x, 1. - q.x) * IMG.x - 30. - 130. * seed) / 14., 0., 1.));
     return max(smoothstep(.15, .5, mv + (seed - .5) * .15), side);
   }
   if (uMode == 0 && v.z > ZC) { float o = max(max(-q.x, q.x - 1.) * IMG.x, max(-q.y, q.y - 1.) * IMG.y); return mix(smoothstep(.45, 1., o * v.z / (F * reach * .5)), 1., smoothstep(.1, 1.3, uP.z / K)); }

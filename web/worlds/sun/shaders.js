@@ -68,7 +68,7 @@ void main() {
     float ph = fract(uTime * mix(.03, .06, h.y) * uCalm + h.x), k = step(.5, a1.w); slide = out_ * (ph - .5) * min(len * .34, 9.) * live * k * smoothstep(.05, .12, r); g *= mix(1., smoothstep(0., .12, ph) * (1. - smoothstep(.88, 1., ph)), k * live);
     slide += out_ * b * (3. + 13. * r) * step(.5, a1.w); off *= 1. + b * .16; vGlow = b;
   }
-  vCorner = uMode == 0 ? smoothstep(.05, 1.3, uP.z / K) : 1.; vNight = turned(h.z); vSky = sky ? smoothstep(1., .35, r) * .5 + .4 : sea ? .45 : 0.; off += slide;
+  vCorner = over(); vNight = turned(h.z); vSky = sky ? smoothstep(1., .35, r) * .5 + .4 : sea ? .45 : 0.; off += slide;
   float s = flatten(z); vec3 C = E + (X - E) * s; if (sky && uMode > 0) C += (uP - E) * smoothstep(7., 26., distance(uP, E)); float zz = z * s;       // the sky goes along with you
   vec3 W = C + vec3(off / F * zz, 0.); if (sea) { vec2 q2 = vec2(a0.x + off.x - IMG.x * .5, max(a0.y - off.y - HOR, 4.)); W = E + vec3(q2.x, -q2.y, F) * min((E.y - ${f(SEA)}) / q2.y, 700. / F) * s; }     // the water lies flat
   vec3 v = toView(W), a = toView(C); gl_Position = proj(v); vec4 ac = proj(vec3(a.xy, a.z * (1. - .0006 * a1.w))); if (sky) gl_Position.z = gl_Position.w * FARTHEST; else if (a.z > .06) gl_Position.z = ac.z / ac.w * gl_Position.w;
@@ -88,7 +88,7 @@ void main() {
 export const ground = (D, sh, sun, R) => [sh.common(D) + sh.palette(R) + light(sun) + land + `
 uniform sampler2D uTab, uExtra2, uExtra3; uniform int uN, uLevel; uniform float uCell, uR0, uR1, uCov; out vec2 vUV, vQ; out vec3 vTint; out float vG, vSeed;
 float seenByHim(vec3 X, float seed, bool his) {                                  // his own strokes stand alone until you walk away from his spot
-  vec3 v = X - E; vec2 q = onCanvas(X); if (v.z > ZC && q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { float side = uMode > 0 ? 1. - clamp((min(q.x, 1. - q.x) * IMG.x - 30. - 120. * seed) / 14., 0., 1.) : 0.; return max(his || uMode == 0 ? smoothstep(.05, .22, moved(X) + (seed - .5) * .10) : smoothstep(.004, .03, moved(X)), side); }
+  vec3 v = X - E; vec2 q = onCanvas(X); if (v.z > ZC && q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { float side = over() * (1. - clamp((min(q.x, 1. - q.x) * IMG.x - 30. - 120. * seed) / 14., 0., 1.)); return max(his || uMode == 0 ? smoothstep(.05, .22, moved(X) + (seed - .5) * .10) : smoothstep(.004, .03, moved(X)), side); }
   if (uMode == 0 && v.z > ZC) return smoothstep(.1, 1.3, uP.z / K); return 1.;
 }
 void main() {
