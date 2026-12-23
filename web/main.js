@@ -39,10 +39,11 @@ function stock() {
 }
 
 // ---------- controls ----------
-const keys = new Set(), sound = new Sound(); let drag = null, holding = false;
+const keys = new Map(), sound = new Sound(); let drag = null, holding = false;
 const turn = (dx, dy, k) => { S.yaw += dx * k; S.pitch = clamp(S.pitch - dy * k, -1.2, 1.35); };
-addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey || $('plan').open) return; const k = e.key.toLowerCase(); if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) { if (k !== 'shift') { stopTour(); e.preventDefault(); } keys.add(k); } });
-addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => { keys.clear(); holding = false; });
+// keys: which are down, by their place on the keyboard, and what each said it was when it went down. With Option held a key says something else when it comes up; and while Cmd is held a Mac doesn't tell us that a key came up at all, so then none counts as down.
+addEventListener('keydown', (e) => { if (e.metaKey) keys.clear(); if (e.ctrlKey || e.metaKey || e.altKey || $('plan').open) return; const k = e.key.toLowerCase(); if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) { if (k !== 'shift') { stopTour(); e.preventDefault(); } keys.set(e.code, k); } });
+addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); holding = false; });
 canvas.addEventListener('pointerdown', (e) => {
   stopTour(); drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId);
   if (e.pointerType === 'mouse' && !document.pointerLockElement && canvas.requestPointerLock) { try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* dragging still works */ } }
@@ -54,7 +55,7 @@ canvas.addEventListener('pointermove', (e) => {
 for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, () => { drag = null; });
 document.addEventListener('pointerlockchange', () => document.body.classList.toggle('locked', document.pointerLockElement === canvas));
 const hold = $('hold'); hold.addEventListener('pointerdown', (e) => { stopTour(); holding = true; hold.setPointerCapture(e.pointerId); }); for (const t of ['pointerup', 'pointercancel']) hold.addEventListener(t, () => { holding = false; }); hold.addEventListener('contextmenu', (e) => e.preventDefault());
-const want = () => { const k = (...n) => n.some((x) => keys.has(x)); return { z: k('w', 'arrowup') - k('s', 'arrowdown') + (holding ? 1 : 0), x: k('d') - k('a'), turn: k('arrowright') - k('arrowleft'), fast: keys.has('shift') }; };
+const want = () => { const down = new Set(keys.values()), k = (...n) => n.some((x) => down.has(x)); return { z: k('w', 'arrowup') - k('s', 'arrowdown') + (holding ? 1 : 0), x: k('d') - k('a'), turn: k('arrowright') - k('arrowleft'), fast: k('shift') }; };
 
 // A blink between places, so that jumping across the building doesn't look like a fault.
 let blinking = false; function blink(then) { if (blinking) return; blinking = true; canvas.classList.add('blink'); setTimeout(() => { blinking = false; then(); }, 260); }
