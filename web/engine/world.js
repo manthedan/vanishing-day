@@ -1,5 +1,5 @@
 // A painted world: loads its files, keeps its buffers, and draws itself for any camera.
-import { gl, canvas, UNIT, compile, texture, textureInSteps, buffer, file, unpack, json, pixelsInSteps, dims, clamp, mix, random, breathe } from './gl.js';
+import { gl, canvas, UNIT, compile, texture, textureInSteps, buffer, file, numbers, unpack, json, pixelsInSteps, dims, clamp, mix, random, breathe } from './gl.js';
 import * as sh from './shaders.js';
 import { Brush, packTint } from './brush.js';
 let empty = null; canvas.addEventListener('webglcontextlost', () => { empty = null; });
@@ -16,7 +16,7 @@ export class World {
   load(tick = () => {}) {
     return this.loading ??= (async () => {
       const F = { paint: 'painting.jpg', atlas: 'strokes.webp', sky: 'sky.png', ground: 'ground.png', canvas: 'canvas.json', scene: 'scene.json', ...this.def.files }, list = Object.entries(F).filter(([, f]) => f); let done = 0;
-      this.files = Object.fromEntries(await Promise.all(list.map(async ([k, f]) => { const v = await (f.endsWith('.json') ? json : file)(this.base + f); tick(++done / list.length); return [k, v]; })));
+      this.files = Object.fromEntries(await Promise.all(list.map(async ([k, f]) => { const v = await (f.endsWith('.json') ? json : f.endsWith('.bin') ? numbers : file)(this.base + f); tick(++done / list.length); return [k, v]; })));
       await this.prepare(); await this.def.setup?.(this);
       if (this.def.solids || this.scene.behind) { const b = this.brush = new Brush(this.scene.atlas, { hidden: (p, L) => this.hidden(p, L) }); await this.layBehind(b); const job = this.def.solids?.(b, this); if (job?.next) while (!job.next().done) await breathe(); this.solidData = b.data; this.brush = null; }
       this.laid = true; return this;

@@ -58,6 +58,11 @@ export function buffer(data, layout, instanced, usage = gl.STATIC_DRAW) {
 let since = performance.now(); export async function breathe(ms = 6) { if (performance.now() - since < ms) return; await new Promise((r) => setTimeout(r)); since = performance.now(); }
 const got = (url, how) => fetch(url).then((r) => { if (!r.ok) throw new Error(`${url} (${r.status})`); return r[how](); });
 export const file = (url) => got(url, 'blob');
+// Raw numbers ('x.bin') travel as text ('x.bin.json', see tools/pack_bins.py), because a hosted page may not serve raw files.
+export async function numbers(url) {
+  const t = (await got(`${url}.json`, 'text')).trim().slice(1, -1); if (Uint8Array.fromBase64) return new Blob([Uint8Array.fromBase64(t)]);
+  const parts = []; for (let i = 0; i < t.length; i += 65536) { const s = atob(t.slice(i, i + 65536)), d = new Uint8Array(s.length); for (let j = 0; j < s.length; j++) d[j] = s.charCodeAt(j); parts.push(d); await breathe(3); } return new Blob(parts);
+}
 // Pictures stay packed (as blobs) and are unpacked, off the main thread, only when the graphics card needs them.
 // most: the longest side wanted; bigger pictures are halved until they fit.
 export async function unpack(blob, most = 0) {
