@@ -10,7 +10,7 @@
 //   once     true when it is about the whole museum and not one world at a time
 import { p, S, root, rand, seedOf, fresh, around, keep, say, probe } from './kit.js';
 
-export const FAMILIES = ['labels', 'files', 'hall', 'crossing', 'edge', 'far', 'behind', 'close', 'still', 'ways', 'tours', 'lives', 'memory', 'loading'];
+export const FAMILIES = ['labels', 'files', 'hall', 'crossing', 'edge', 'far', 'behind', 'close', 'still', 'ways', 'tours', 'lives', 'memory', 'visit', 'loading'];
 const family = async (n) => ({ name: n, ...(await import(`./families/${n}.js`)).default });
 
 const key = (c) => JSON.stringify(Object.entries(c).filter(([, v]) => v !== 0).sort());
