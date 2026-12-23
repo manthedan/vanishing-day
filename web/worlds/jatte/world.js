@@ -83,7 +83,7 @@ export default {
   },
   reset(w) { const s = w.state; s.clock = 0; s.girl.head = s.girl.body = 0; },
   draw(w, V, gl) {
-    const { P, B, state: s } = w; if (V.t < .3) return; const E = gl.TRIANGLES, t = s.clock;
+    const { P, B, state: s } = w; const E = gl.TRIANGLES, t = s.clock;
     // people
     let u = w.use(P.people, V); gl.bindVertexArray(B.people.a); const part = ([a, n], o) => { gl.uniform4fv(u.uFrom, o.from); gl.uniform4fv(u.uTo, o.to); gl.uniform3fv(u.uHow, o.how); gl.drawElements(E, n, gl.UNSIGNED_INT, a * 4); };
     part(s.all, STILL); const g = s.girl, turn = (a) => ({ from: [g.at[0], 0, g.at[1], a], to: [g.at[0], 0, g.at[1], 1], how: [1, 0, 0] }); part(s.at.body, turn(g.body)); part(s.at.head, turn(g.head));
