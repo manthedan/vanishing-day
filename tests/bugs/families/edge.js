@@ -60,7 +60,7 @@ const pick = (r, a, b) => a + r() * (b - a);
 export default {
   says: 'the edge of the canvas never shows: no band along it, and no paint cut off straight, walking up to the frame and just inside it',
   cases(w, r) {
-    const H = w.D.hung.HW, c = [{ x: 0, z: 1, yaw: 0, pitch: 0 }, { x: 0, z: 3.43, yaw: -.4, pitch: .1 }, { x: 0, z: 3.43, yaw: .4, pitch: .1 }];
+    const H = w.D.hung.HW, c = [{ x: 0, z: .3, yaw: 0, pitch: 0 }, { x: 0, z: .6, yaw: 0, pitch: 0 }, { x: 0, z: 1, yaw: 0, pitch: 0 }, { x: 0, z: 3.43, yaw: -.4, pitch: .1 }, { x: 0, z: 3.43, yaw: .4, pitch: .1 }];
     for (let i = 0; i < 4; i++) { const z = pick(r, .4, 2.9), x = pick(r, -.8, .8) * H; c.push({ x: round(x), z: round(z), yaw: round(Math.atan2(pick(r, -.7, .7) * H - x, 3.2 - z) * .8), pitch: round(pick(r, -.2, .2)) }); }
     for (let i = 0; i < 4; i++) { const s = r() < .5 ? -1 : 1; c.push({ x: round(pick(r, -.1, .5) * -s), z: round(pick(r, 3.3, 5)), yaw: round(s * pick(r, .3, .9)), pitch: round(pick(r, -.1, .25)) }); }
     return c;
