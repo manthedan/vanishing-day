@@ -94,5 +94,5 @@ function hangOne(w) { if (!w.thumb) return; w.frame = buildFrame(w.D); w.small =
 // (Re)build what every frame shares. Worlds build themselves.
 export function rebuild() {
   target = null; P = { hole: program(hole, 'hole'), flat: program(flat, 'flat'), frame: program(frameShader, 'frame'), finish: program(finish, 'finish') };
-  for (const w of scene.worlds.values()) { w.hung = false; w.ready = false; w.B = {}; w.P = {}; w.tex = []; w.turn = (w.turn ?? 0) + 1; w.building = null; hangOne(w); } scene.root.build(); return !gl.isContextLost();
+  for (const w of scene.worlds.values()) { w.hung = false; w.ready = false; w.B = {}; w.P = {}; w.tex = []; w.turn++; hangOne(w); } scene.root.build(); return !gl.isContextLost();
 }
