@@ -1,0 +1,46 @@
+// What Python wrote and what the page reads: sizes, shapes, packed numbers and colours, for every world, from the real files.
+import { closeSync, existsSync, openSync, readFileSync, readSync } from 'node:fs';
+import path from 'node:path';
+import { Page, ROOT } from '../museum.mjs';
+import { files as toy } from '../toys.mjs';
+
+// How many bytes one row of each packed file has, as its build.py writes it. (reeds: 16 at the start, then a library of 16 each, then half floats)
+const ROW = { walls: 10, bricks: 8, relief: 1, bathers: 14, forms: 20, frost: 14, gold: 14, violet: 14, mount: 36, view2: 16, reeds: 2 };
+const find = (over, p) => [over && path.resolve(over, p), path.join(ROOT, 'web', p)].find((f) => f && existsSync(f));
+// The size of a picture, from its first bytes.
+function sizeOf(file) {
+  const b = Buffer.alloc(65536), fd = openSync(file); readSync(fd, b, 0, b.length, 0); closeSync(fd); if (b.toString('latin1', 1, 4) === 'PNG') return [b.readUInt32BE(16), b.readUInt32BE(20)];
+  if (b.toString('latin1', 0, 4) === 'RIFF') { const k = b.toString('latin1', 12, 16); if (k === 'VP8X') return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)]; if (k === 'VP8L') { const n = b.readUInt32LE(21); return [1 + (n & 16383), 1 + (n >> 14 & 16383)]; } return [b.readUInt16LE(26) & 16383, b.readUInt16LE(28) & 16383]; }
+  for (let i = 2; i < b.length;) { const m = b[i + 1]; if (m >= 0xC0 && m <= 0xCF && ![0xC4, 0xC8, 0xCC].includes(m)) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)]; i += 2 + b.readUInt16BE(i + 2); } throw new Error('no size in ' + file);
+}
+let one = null, museum = null; async function page(over) { if (museum && one === over) return museum; const p = new Page({ files: (url) => (url.endsWith('.bin.json') ? readFileSync(find(over, url), 'utf8') : toy(url)), over }); const g = p.globals; p.globals = () => Object.assign(g.call(p), { atob, Uint8Array, Float32Array, Uint32Array, Float64Array }); await p.start(); await p.until(() => p.worlds?.size); one = over; return museum = p; }
+const ask = async (p, job) => { let r = null, e = null; job.then((v) => { r = v; }, (x) => { e = x; }); for (let i = 0; i < 1e5 && r === null && !e; i++) { if (!(await p.step())) await new Promise((ok) => setTimeout(ok)); } if (e) throw e; return r; };
+
+const LAWS = {
+  'every file a world names is there': ({ w, F, at }) => Object.values(F).map((f) => (f.endsWith('.bin') ? f + '.json' : f)).find((f) => !at(f)),
+  'the picture has the shape of its frame': ({ w, F, at }) => { const { W, H } = w.D; for (const f of [F.paint, 'flat.jpg']) { const [a, b] = sizeOf(at(f)); if (Math.min(Math.abs(a - b * W / H), Math.abs(b - a * H / W)) > 2) return `${f} is ${a} x ${b}, the frame ${W} x ${H}`; } },
+  'the frame in world.js is the one the picture was measured in': ({ w, S }) => { const f = w.def.frame; for (const [k, v] of [['height', f.H], ['horizon', f.HOR], ['hw', f.HW], ['eye', f.EYE ?? 1.6]]) if (S[k] !== undefined && Math.abs(S[k] - v) > .001) return `${k} is ${S[k]} in scene.json and ${v} in world.js`; },
+  'the library of strokes has the size it says, and every stroke lies in it': ({ F, S, at }) => { const A = S.atlas; if (!A) return; const [a, b] = sizeOf(at(F.atlas)), n = A.strokes.length; if (a !== A.size[0] || b !== A.size[1]) return `${F.atlas} is ${a} x ${b}, scene.json says ${A.size}`; if (n > 512) return `${n} strokes`; const i = A.strokes.findIndex(([x, y, w, h, ...c]) => !(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= a && y + h <= b && c.length >= 3 && c.slice(0, 3).every((q) => q >= 0 && q <= 255))); if (i >= 0) return `stroke ${i}: ${A.strokes[i]}`; for (const [k, [from, m]] of Object.entries(A.ranges)) if (!(from >= 0 && m > 0 && from + m <= n)) return `group ${k} is ${m} from ${from}, of ${n}`; },
+  'every row of the canvas is eight numbers, in front of the painter, on a layer the shaders know': ({ F, at }) => { const rows = JSON.parse(readFileSync(at(F.canvas))); const i = rows.findIndex((r) => r.length !== 8 || !r.every(Number.isFinite) || r[5] <= 0 || r[3] < 0 || r[4] < 0 || !Number.isInteger(r[6])); if (i >= 0) return `row ${i}: ${rows[i]}`; },
+  'the sky is twice half as high as it is wide': ({ F, at, w }) => { if (!F.sky || w.def.sky === false || w.name === 'stacks') return; const [a, b] = sizeOf(at(F.sky)); if (b & 1 || a % 2) return `${F.sky} is ${a} x ${b}`; },
+  'no more than four pictures stand in a world, no more than 24 hang in the hall': ({ w, p }) => { if (w.kids.length > 4) return `${w.kids.length} in ${w.name}`; if (p.root.kids.length > 24) return `${p.root.kids.length} in the hall`; },
+};
+export default {
+  says: 'what the build wrote is what the page reads: every file there, every size and frame as it says, packed numbers and colours the same after unpacking, whichever way the browser does it',
+  async *cases(r, all) {
+    const p = await page(null); for (const n of p.worlds.keys()) { for (const law of Object.keys(LAWS)) yield { world: n, law }; for (const f of Object.values(p.worlds.get(n).def.files ?? {})) if (f?.endsWith('.bin')) for (const old of [false, true]) yield { bin: `worlds/${n}/${f}`, old }; }
+    for (let i = 0; i < (all ? 400 : 20); i++) yield { tint: r() * 1e9 | 0 }; for (let i = 0; i < (all ? 400 : 20); i++) yield { order: r() * 1e9 | 0, n: r() * 60 | 0 };
+  },
+  async check({ world, law, bin, old, tint, order, n, over }) {
+    const p = await page(over ?? null), bad = (law, what) => ({ law, what: `${law}: ${what}` });
+    if (world) { const w = p.worlds.get(world), F = Object.fromEntries(Object.entries({ paint: 'painting.jpg', atlas: 'strokes.webp', sky: 'sky.png', ground: 'ground.png', canvas: 'canvas.json', scene: 'scene.json', ...w.def.files }).filter(([, f]) => f)), at = (f) => find(over, `worlds/${world}/${f}`), S = JSON.parse(readFileSync(at('scene.json'))), what = LAWS[law]({ w, F, S, at, p }); return what ? bad(law, `${world}: ${what}`) : null; }
+    if (bin) {                                                          // old: as a browser does it that can't unpack base64 by itself
+      const t = JSON.parse(readFileSync(find(over, bin + '.json'), 'utf8')), raw = Buffer.from(t, 'base64'), has = Uint8Array.fromBase64; if (raw.toString('base64') !== t) return bad('packed numbers are whole', `${bin} is not base64 from end to end`); let got; try { if (old) delete Uint8Array.fromBase64; got = new Uint8Array(await (await ask(p, p.gljs.numbers(bin))).arrayBuffer()); } catch (e) { return bad('packed numbers come out as they went in', `${bin}: ${e.message}`); } finally { Uint8Array.fromBase64 = has; }
+      if (Buffer.compare(raw, got)) return bad('packed numbers come out as they went in', `${bin}, ${old ? 'the old way' : 'at once'}: ${got.length} bytes, not ${raw.length}, or others`); const row = ROW[path.basename(bin, '.bin')]; if (!row) return bad('the test knows how long a row is', bin); return raw.length % row ? bad('packed numbers are whole', `${bin} has ${raw.length} bytes, which is not a number of rows of ${row}`) : null;
+    }
+    const seed = p.gljs.random(tint ?? order);
+    if (tint !== undefined) { const { packTint } = p.modules.get('engine/brush.js').namespace, c = [0, 1, 2].map(() => .2 + seed() * 1.8), f = new Float32Array([packTint(...c)]), b = new Uint8Array(f.buffer); for (let i = 0; i < 3; i++) if (Math.abs(b[i] / 128 - Math.min(220 / 128, Math.max(40 / 128, c[i]))) > .5 / 128 + 1e-6) return bad('a colour keeps its value on the way to the card', `${c} became ${[...b].map((x) => x / 128)}`); return b[3] ? bad('a colour keeps its value on the way to the card', 'something in the last byte, which could make it no number at all') : null; }
+    const rows = Array.from({ length: n }, (_, i) => [seed() * 5 | 0, i, seed()]), all = p.gljs.inOrder(new Float32Array(rows.flat()), (i, a) => rows[i][0], 3), want = rows.map((q) => q.map(Math.fround)).sort((a, b) => a[0] - b[0] || a[1] - b[1]).flat(); return want.some((x, i) => x !== all[i]) || all.length !== n * 3 ? bad('putting rows in order loses none, doubles none, and keeps equals as they were', `${n} rows`) : null;
+  },
+  simpler: () => [],
+};

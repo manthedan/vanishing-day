@@ -101,7 +101,7 @@ export class Page {
     const text = (p) => (p === 'museum.js' && this.museum ? `export const hall = ${JSON.stringify(this.museum.hall)}, inside = ${JSON.stringify(this.museum.inside ?? {})};` : this.defs && /^worlds\/(?!gallery)/.test(p) ? this.defs[p.split('/')[1]] ?? (() => { throw new Error('no world ' + p); })() : source(this.dirs, p));
     const get = (p) => { if (!made.has(p)) made.set(p, new vm.SourceTextModule(text(p), { context: c, identifier: p, importModuleDynamically: async (s) => { const m = get(path.join(path.dirname(p), s)); if (m.status === 'unlinked') await m.link(link); if (m.status === 'linked') await m.evaluate(); return m; } })); return made.get(p); }, link = (s, from) => get(path.join(path.dirname(from.identifier), s));
     const main = get('main.js'); await main.link(link); this.done = main.evaluate(); this.done.catch((e) => { this.errors.push('main.js stopped: ' + e.message); }); await settle();
-    this.engine = made.get('engine/scene.js').namespace; this.visitor = made.get('engine/visitor.js').namespace; this.gljs = made.get('engine/gl.js').namespace; this.quality = made.get('engine/world.js').namespace.quality; return this;
+    this.modules = made; this.engine = made.get('engine/scene.js').namespace; this.visitor = made.get('engine/visitor.js').namespace; this.gljs = made.get('engine/gl.js').namespace; this.quality = made.get('engine/world.js').namespace.quality; return this;
   }
   get S() { return this.visitor.S; } get scene() { return this.engine?.scene; } get worlds() { return this.scene?.worlds; } get root() { return this.scene.root; }
   // Run the next thing the page is waiting for. False when there is nothing at all.
