@@ -1,0 +1,7 @@
+# sun: Edvard Munch, The Sun (1911, the great hall of the University of Oslo). Port 8807
+Scan: `source/sun.jpg` (4661 x 2703, crop the frame edge; check on Commons which version it is).
+What is there: the sun coming up over the sea between bare rocks at Kragerø, its rays drawn as straight coloured bars and rings of dashes over sky, sea and land; pale violet, blue and rose rock faces; a green slope; small trees; the horizon line shining.
+Hand: thin fast paint, long lines, raw canvas showing, dashes of pure red, yellow, green and blue laid out along circles and rays around the sun. The light is drawn as marks, not as glow. All of the invented world must know where the sun is: on every surface the dashes line up with rays and rings around it (compute the direction from the sun's place on the screen or in the sky), and faces turned from it are violet and blue.
+Walk: down between the rocks over the green hollow to the shore, and out on a skerry. Behind you: the bare coast, pines, long shadows pointing away from the sun.
+Alive: the rays breathe, a pulse of dashes runs outward ring by ring, slowly, like a heartbeat; the sea glitters along the sun's road.
+Surprise: stay by the water and the white night comes: the sun sinks to the horizon and turns into Munch's other sign, the moon with its long column of light on the water (as in *Summer Night's Dream / The Voice*, 1893, and *The Dance on the Shore*; public domain). The colours turn from rose and white to blue and violet, mark by mark. Going back up the slope brings the morning back.

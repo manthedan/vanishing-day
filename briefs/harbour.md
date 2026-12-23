@@ -1,0 +1,8 @@
+# harbour: Berthe Morisot, The Harbor at Lorient (1869). Port 8812
+Scan: `source/harbour.jpg` (4000 x 2343, National Gallery of Art, Washington, CC0). Manet admired it so much that she gave it to him.
+What is there: morning light over a still harbour; a young woman in white (her sister Edma) sitting on the stone parapet with a parasol, at the right; boats with thin masts; pale houses along the far quay; the parapet running diagonally into the picture; sky and water taking up half the canvas each.
+Hand: quick, light, wet-looking touches; pale greys, blues, creams; edges left open; reflections as a few loose horizontal and vertical dabs. Nothing outlined, nothing finished. Keep the air in it: gaps where the ground tone shows are part of her style (but the ground tone is painted canvas, never empty space).
+Walk: along the parapet and the quay, past Edma, round the harbour basin on stone and cobbles, over a small bridge or a jetty of planks, to the houses on the other side. Steps going down to the water. The town, a street or two between the houses, and the open sea beyond the harbour mouth.
+Reflections must be right from wherever you stand: write a shader that lays the water in loose strokes coloured by what stands above it (sky map, houses, boats).
+Alive: boats rock a little and their mast reflections break and join; the parasol turns slowly in her hand; light drifts over the water; a gull or two.
+Surprise: from the far quay you see the small figure of a woman at an easel on the near side, just where you came in: Berthe herself, painting her sister. On her canvas is this picture, unfinished, one stroke more each time you look.

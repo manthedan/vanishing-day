@@ -1,0 +1,90 @@
+// The graphics card: one context, shared by every painted world.
+export const $ = (id) => document.getElementById(id);
+export const canvas = $('view');
+export const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+export function fail(m) { $('note').textContent = m; $('note').hidden = false; $('loading').hidden = true; throw new Error(m); }
+if (!gl) fail('This page draws with WebGL 2, which this browser has switched off or doesn’t support. A current version of Chrome, Edge, Firefox or Safari should work.');
+
+export const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
+export const ease = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+export const random = (seed) => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+// Texture slots, the same in every world. The uExtra slots are free for a world's own use.
+export const UNIT = { uPaint: 0, uAtlas: 1, uSprites: 2, uSky: 3, uGround: 4, uExtra: 5, uTab: 6, uImg: 7, uExtra2: 8, uExtra3: 9, uExtra4: 10 };
+
+const parallel = gl.getExtension('KHR_parallel_shader_compile');
+// Start compiling now; call .done() for the finished program once .busy() is false.
+export function compile([vs, fs], name = '') {
+  const p = gl.createProgram(), sh = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([t, s]) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); return o; }); gl.linkProgram(p);
+  return {
+    busy: () => !!parallel && !gl.isContextLost() && !gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR),
+    done() {
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { if (gl.isContextLost()) return null; const log = sh.map((o) => gl.getShaderInfoLog(o)).join('') + gl.getProgramInfoLog(p); console.error('SHADER', name, log); throw new Error(`shader ${name}: ${log}`); }
+      sh.forEach((o) => gl.deleteShader(o)); const u = {}; for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); }
+      gl.useProgram(p); for (const k in UNIT) if (u[k]) gl.uniform1i(u[k], UNIT[k]);
+      return { p, u };
+    },
+  };
+}
+export const program = (pair, name) => compile(pair, name).done();
+export function texture(src, { mips = true, wrapX = gl.CLAMP_TO_EDGE, inner = gl.RGBA8, data = false } = {}) {
+  const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
+  if (data) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, data[0], data[1], 0, gl.RGBA, gl.FLOAT, src); mips = false; } else gl.texImage2D(gl.TEXTURE_2D, 0, inner, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  return finish(t, mips, wrapX, data);
+}
+function finish(t, mips, wrapX, data) {
+  if (mips) gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, data ? gl.NEAREST : mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, data ? gl.NEAREST : gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrapX); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const an = mips && gl.getExtension('EXT_texture_filter_anisotropic'); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+  return t;
+}
+// A big picture goes to the card a strip at a time, so that the frame being drawn doesn't have to wait for all of it.
+export async function textureInSteps(src, { mips = true, wrapX = gl.CLAMP_TO_EDGE } = {}) {
+  const { width: w, height: h } = src, t = gl.createTexture(), rows = Math.max(64, 2 ** 20 / w | 0), bind = () => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); }; bind(); gl.texStorage2D(gl.TEXTURE_2D, mips ? 1 + Math.log2(Math.max(w, h)) | 0 : 1, gl.RGBA8, w, h);
+  for (let y = 0; y < h; y += rows) {
+    bind(); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, Math.min(rows, h - y), gl.RGBA, gl.UNSIGNED_BYTE, src); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); await breathe(3); if (gl.isContextLost()) return t;
+  }
+  bind(); finish(t, mips, wrapX, false); await breathe(1); return t;
+}
+export function buffer(data, layout, instanced, usage = gl.STATIC_DRAW) {
+  const a = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(a); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, usage);
+  const stride = layout.reduce((x, y) => x + y) * 4; let off = 0;
+  layout.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride, off); if (instanced) gl.vertexAttribDivisor(i, 1); off += n * 4; });
+  gl.bindVertexArray(null); return { a, b, n: data.length * 4 / stride };
+}
+// Long jobs call this now and then, so the picture on screen keeps moving while a new world is prepared.
+let since = performance.now(); export async function breathe(ms = 6) { if (performance.now() - since < ms) return; await new Promise((r) => setTimeout(r)); since = performance.now(); }
+const got = (url, how) => fetch(url).then((r) => { if (!r.ok) throw new Error(`${url} (${r.status})`); return r[how](); });
+export const file = (url) => got(url, 'blob');
+// Pictures stay packed (as blobs) and are unpacked, off the main thread, only when the graphics card needs them.
+// most: the longest side wanted; bigger pictures are halved until they fit.
+export async function unpack(blob, most = 0) {
+  const how = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+  try { const i = await createImageBitmap(blob, how); let k = 1; while (most && Math.max(i.width, i.height) * k > most) k /= 2; if (k === 1) return i; const s = await createImageBitmap(i, { ...how, resizeWidth: Math.round(i.width * k), resizeHeight: Math.round(i.height * k), resizeQuality: 'high' }); i.close(); return s; }
+  catch { const u = URL.createObjectURL(blob); try { return await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('picture')); i.src = u; }); } finally { URL.revokeObjectURL(u); } }
+}
+export const picture = (url) => file(url).then(unpack);
+export const json = (url) => got(url, 'json');
+export function pixels(img, w = img.width, h = img.height) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h); return { w, h, d: x.getImageData(0, 0, w, h).data }; }
+
+// The same for a big picture, a strip at a time.
+export async function pixelsInSteps(img) {
+  const { width: w, height: h } = img, rows = Math.max(16, 2 ** 20 / w | 0), d = new Uint8ClampedArray(w * h * 4), c = document.createElement('canvas'); c.width = w; c.height = Math.min(rows, h); const x = c.getContext('2d', { willReadFrequently: true }); x.globalCompositeOperation = 'copy';
+  for (let y = 0; y < h; y += rows) { const n = Math.min(rows, h - y); x.drawImage(img, 0, y, w, n, 0, 0, w, n); d.set(x.getImageData(0, 0, w, n).data, y * w * 4); await breathe(3); } return { w, h, d };
+}
+
+// ---------- frames and poses ----------
+// A painting is 1600 px wide on paper, H tall, with the painter's eye level on row HOR. HW is half its hung width in metres.
+// EYE is how high the painter's eye was above the ground, in the world's own metres: 1.6 standing in a field, more from a hill or a bridge.
+// The gallery visitor's eye is always at 1.6, so K = EYE / 1.6 is how much bigger the world is than its picture on the wall.
+export function dims({ H, HOR, HW, EYE = 1.6 }) {
+  const W = 1600, K = EYE / 1.6, F = W * 3.2 / (2 * HW), of = (k) => ({ HW: HW * k, ZC: 3.2 * k, YT: (1.6 + HOR / F * 3.2) * k, YB: (1.6 - (H - HOR) / F * 3.2) * k });
+  return { W, H, HOR, F, EYE, K, ...of(K), hung: of(1) };
+}
+const rot = (v, c, s) => [v[0] * c - v[2] * s, v[1], v[0] * s + v[2] * c];
+// A pose says where the painter's feet stand in the parent world, and which way the painter faces. These work in "hung" metres, the parent's; multiply by K for the world's own.
+export const inward = (p, v) => rot([v[0] - p.x, v[1] - (p.y || 0), v[2] - p.z], Math.cos(p.yaw), Math.sin(p.yaw));
+export const outward = (p, v) => { const q = rot(v, Math.cos(p.yaw), -Math.sin(p.yaw)); return [q[0] + p.x, q[1] + (p.y || 0), q[2] + p.z]; };
+export const turnIn = (p, v) => rot(v, Math.cos(p.yaw), Math.sin(p.yaw)), turnOut = (p, v) => rot(v, Math.cos(p.yaw), -Math.sin(p.yaw));

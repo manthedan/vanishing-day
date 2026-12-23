@@ -1,0 +1,7 @@
+# church: Vincent van Gogh, The Church at Auvers (June 1890). Port 8802
+Scans: `source/google.jpg` (3434 x 4433, public domain, fine detail, but it turns the blue to violet) and `source/dalbera.jpg` (4031 x 5106, a photograph, CC BY 2.0, colours much closer to the painting in the Musée d'Orsay). Build from google.jpg with its colours moved to the true cobalt blue, warm stone and yellow-green (fit a colour mapping on matching areas); use the other only as a colour reference.
+In the museum it stands on the right-hand path of *Wheatfield with Crows*.
+What is there: the apse of the church, buckling as if alive, under a sky of deep blue; a path that forks round it; a woman in a Dutch bonnet walking away on the left path; flecked grass; village roofs at the edges.
+Build the whole church as a thing you can walk all the way round: apse, chapel, transept with the orange roof, square tower, nave behind, all drawn with his dark wobbling outlines (bend everything by a slow noise so no line is straight), windows of dark blue glass. No collapse into a box: the outline strokes and the lean are the character.
+Alive: the woman walks slowly on along her path and round the church; the sky churns; the grass ripples.
+Surprise: behind the church a lane leads up, as it does in Auvers, to the cemetery wall beside the wheat, where two plain stones stand side by side under one blanket of ivy: Vincent and Theo. Quiet, and simple. No words needed beyond the names on the stones, if any.

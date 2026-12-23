@@ -1,0 +1,6 @@
+paintings/*/source/
+paintings/*/build/
+paintings/*/look/
+media/
+__pycache__/
+*.mp4

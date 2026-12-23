@@ -1,0 +1,8 @@
+# keitele: Akseli Gallen-Kallela, Lake Keitele (1905). Port 8810
+Scan: `source/keitele.jpg` (5422 x 4226, National Gallery, London).
+What is there: a lake, looked at from a little above. Zigzag bands of wind-ruffled grey cross still silver water that mirrors white clouds in long upright strokes; a dark wooded island; blue hills; a strip of bright cloud at the top. In Finnish legend the bands are the wake of Väinämöinen, the hero of the Kalevala, rowing by.
+The horizon is high, so check the limit on `hw` in ENGINE.md; the picture hangs fairly small, a window more than a door. EYE a bit above the water, on a rock.
+Walk: on the water. Your steps sink nothing; rings spread from where you walk, and the still mirror breaks into dabs and heals behind you. Out to the island (rock, moss, tall dark pines you can walk among, on real ground), and on to the far shore. Behind you the near shore: rocks and firs, as he painted Finnish woods.
+Hand: two kinds of stroke against each other. Still water: long **vertical** strokes of white, silver, blue-black, mirroring clouds and trees. Ruffled water: flat **horizontal** matt grey dabs in bands with crisp zigzag edges. Reflections must be right: what stands above the horizon shows in the still water below, from wherever you stand (write a shader for it; mirror the sky map, the hills and the island).
+Alive: the bands move, very slowly, across the lake; light travels on the still water.
+Surprise: follow the zigzag bands to where they begin, and there he is, far off in the haze: a small boat, an old man rowing, the wake opening behind him. He never comes closer than a certain distance. Paint him from the lake's own strokes, simply, as a silhouette.

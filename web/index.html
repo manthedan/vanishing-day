@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Step into the Paintings</title>
+<meta name="claude:search" content="A museum hall where every painting is a way in. Step over the frame and walk around inside Van Gogh's wheatfield, Monet's wheatstacks, Klimt's birch wood, Hiroshige's rain and more. Each world is built from brushstrokes cut out of the painting itself. Take the guided walks or explore with keyboard, mouse or touch. An immersive 3D gallery, walkable art, or portals into pictures.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* One full-window picture. The controls sit on a single quiet line at the foot of it, like a gallery's printed notice. */
+:root {
+  color-scheme: dark;
+  --ink: #f7f2e4; --ink-soft: #ddd5c0; --shade: rgba(22, 22, 30, .78); --line: rgba(247, 242, 228, .28); --wheat: #f0d43a; --night: #16203c;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: #cfcac0; color: var(--ink); font: 16px/1.4 var(--serif); overflow: hidden; }
+[hidden] { display: none !important; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
+#view:active { cursor: grabbing; }
+.foot { position: fixed; left: 16px; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; pointer-events: none; transition: opacity .5s; }
+.foot > * { pointer-events: auto; }
+button { font: inherit; color: var(--ink); background: var(--shade); border: 1px solid var(--line); border-radius: 3px; padding: 9px 16px; min-height: 42px; cursor: pointer; }
+button:hover { border-color: var(--ink); }
+button:focus-visible { outline: 3px solid var(--wheat); outline-offset: 2px; }
+#walk { background: var(--wheat); color: var(--night); border-color: var(--wheat); font-weight: 600; }
+#walk:hover { background: #ffe75e; }
+#back { display: none; }
+.away #back { display: block; }
+.hint { margin: 0; padding: 9px 14px; background: var(--shade); border-radius: 3px; color: var(--ink-soft); max-width: 60ch; pointer-events: none; }
+.hint.in, .hint.touch { display: none; }
+.away .hint.out { display: none; } .away .hint.in { display: block; }
+.touring .hint, .locked .hint { display: none !important; }
+.locked .foot { opacity: .0; }
+#view { transition: filter .24s, opacity .24s; } #view.blink { opacity: 0; }
+#where { margin: 0 0 0 auto; padding: 9px 14px; background: var(--shade); border-radius: 3px; font-style: italic; pointer-events: none; }
+#where:empty { display: none; }
+dialog { width: min(1080px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 24px; overflow: auto; color: #2a261f; background: #f6f3ec; border: 0; border-radius: 4px; }
+dialog::backdrop { background: rgba(22, 22, 30, .6); }
+dialog h2 { margin: 0; font-weight: 600; font-size: 26px; }
+.top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+#pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 22px 18px; }
+#pictures button { display: flex; flex-direction: column; justify-content: flex-start; text-align: left; padding: 0; color: inherit; background: none; border: 0; border-radius: 2px; }
+#pictures img { width: 100%; height: 150px; object-fit: contain; object-position: 0 100%; margin-bottom: 8px; } #pictures button:hover span { text-decoration: underline; }
+#pictures span { font-style: italic; } #pictures small { color: #6a6256; font-size: 14px; } dialog button:focus-visible { outline-color: #8a5a10; }
+#shut { color: #2a261f; background: none; border-color: #b9b1a0; } #shut:hover { border-color: #2a261f; } details { margin: 24px 0 0; font-size: 13px; color: #6a6256; } summary { cursor: pointer; padding: 6px 0; } #credits p { margin: 8px 0 0; max-width: 90ch; }
+@media (max-width: 720px) { #where { display: none; } #pictures { grid-template-columns: repeat(2, 1fr); gap: 18px 14px; } #pictures img { height: 110px; } }
+#hold { display: none; position: fixed; right: 18px; bottom: 132px; width: 84px; height: 84px; border-radius: 50%; padding: 0; user-select: none; -webkit-user-select: none; touch-action: none; }
+@media (pointer: coarse) { #hold { display: block; } .touring #hold { display: none; } .hint.out, .away .hint.in { display: none; } .hint.touch { display: block; } }
+#loading { position: fixed; inset: auto 0 84px; margin: auto; width: 240px; text-align: center; color: #3a352c; }
+#loading i { display: block; height: 3px; margin-top: 10px; background: rgba(58, 53, 44, .2); }
+#bar { display: block; height: 100%; background: #3a352c; transform: scaleX(0); transform-origin: 0 50%; transition: transform .3s; }
+#note { position: fixed; inset: 0; margin: auto; height: fit-content; max-width: 44ch; padding: 22px 26px; background: var(--night); border-radius: 3px; }
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="A long museum hall. You can walk into every painting on its walls."></canvas>
+<div class="foot">
+  <button id="walk" type="button">Walk me in</button>
+  <button id="back" type="button">Back to the gallery</button>
+  <button id="list" type="button">Paintings</button>
+  <button id="sound" type="button" aria-pressed="false">Sound off</button>
+  <p class="hint out">Or walk yourself: click the picture to look around, W A S D to move.</p>
+  <p class="hint in">Click to look around, W A S D to walk, Shift to hurry. The way out is back through the frame.</p>
+  <p class="hint touch">Drag to look around.</p>
+  <p id="where" aria-live="polite"></p>
+</div>
+<button id="hold" type="button">Hold to walk</button>
+<dialog id="plan" aria-labelledby="plan-title">
+  <div class="top"><h2 id="plan-title">Paintings</h2><form method="dialog"><button id="shut">Close</button></form></div>
+  <div id="pictures"></div>
+  <details><summary>Where the pictures come from</summary><div id="credits"></div></details>
+</dialog>
+<p id="loading">Hanging the paintings <i><b id="bar"></b></i></p>
+<div id="note" role="alert" hidden></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

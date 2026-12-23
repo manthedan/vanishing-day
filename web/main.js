@@ -1,0 +1,117 @@
+import { $, canvas, gl, fail, clamp, ease, inward } from './engine/gl.js';
+import { World, quality, hand } from './engine/world.js';
+import { scene, render, rebuild, fetchThumb, openness } from './engine/scene.js';
+import { S, on, move, place, walk, startTour, stopTour, facing, front, toHall, tourOf } from './engine/visitor.js';
+import { Gallery } from './worlds/gallery/world.js';
+import { Sound } from './engine/sound.js';
+import * as museum from './museum.js';
+
+const ask = new URLSearchParams(location.search), only = ask.get('world')?.split(','), hall = only ?? museum.hall, inside = only ? {} : museum.inside;   // ?world=name hangs just that one, for working on it; &full never lowers the quality
+
+// Browsers can take the graphics card away (at start-up, after sleep) and give it back a moment later. Wait for it, then rebuild.
+let lost = false, waiting = 0, running = false;
+const say = (m) => { $('note').textContent = m; $('note').hidden = false; $('loading').hidden = true; };
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; clearTimeout(waiting); waiting = setTimeout(() => say('The graphics card let go of the picture. Reload the page to hang it again.'), 6000); });
+canvas.addEventListener('webglcontextrestored', () => { lost = false; clearTimeout(waiting); if (scene.root) open(); });
+
+// ---------- hanging the pictures ----------
+const wanted = [...hall, ...Object.values(inside).flat().map((c) => c.world)], bar = (x) => { $('bar').style.transform = `scaleX(${x})`; };
+const found = await Promise.all(wanted.map(async (name) => {
+  try { const def = (await import(`./worlds/${name}/world.js`)).default, w = new World(name, def); await fetchThumb(w); return w; } catch (e) { console.warn('not hung:', name, e); if (only) say(`${name}: ${e.message}`); }
+}));
+for (const w of found) if (w) scene.worlds.set(w.name, w);
+const W = scene.worlds, root = scene.root = new Gallery(), hung = hall.map((n) => W.get(n)).filter(Boolean); if (!hung.length) fail('The paintings didn’t load. Reload the page to try again.');
+for (const [name, list] of Object.entries(inside)) for (const { world, at: [x, z], yaw } of list) {
+  const p = W.get(name), c = W.get(world); if (!c) continue; if (!p) { W.delete(world); continue; }
+  c.parent = p; p.kids.push(c); const px = x - 3.2 * Math.sin(yaw), pz = z - 3.2 * Math.cos(yaw); c.pose = { x: px, z: pz, y: p.height(x, z), yaw };
+}
+root.hang(hung); S.world = root;
+
+// Worlds load as you come near them, and the ones you left longest ago give their memory back.
+let busy = null; const KEEP = hand ? 3 : 5;
+function distance(w) { if (w === S.world) return -2; if (w.parent === S.world || w === S.world.parent) { if (w === S.world.parent) return -1; const [x, , z] = inward(w.pose, [S.x, 0, S.z]); return Math.hypot(x, z - 3.2); } const [a, b] = toHall(w, 0, w.D.ZC), [c, d] = toHall(S.world, S.x, S.z); return 20 + Math.hypot(a - c, b - d); }
+async function hang(w, tick) { await w.load(tick); return w.ready || w.build(); }
+function stock() {
+  const goals = S.tour?.goals ?? [], order = [...W.values()].filter((w) => !w.failed).map((w) => [distance(w) - (goals.includes(w) ? 30 : 0), w]).sort((a, b) => a[0] - b[0]);
+  if (!busy) { const next = order.find(([d, w], i) => !w.ready && (d < 14 || i < 2)); if (next) busy = hang(next[1]).catch(() => { next[1].failed = true; }).finally(() => { busy = null; }); }
+  order.filter(([, w]) => w.ready).slice(KEEP).forEach(([, w]) => w.free());
+}
+
+// ---------- controls ----------
+const keys = new Set(), sound = new Sound(); let drag = null, holding = false;
+const turn = (dx, dy, k) => { S.yaw += dx * k; S.pitch = clamp(S.pitch - dy * k, -1.2, 1.35); };
+addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey || $('plan').open) return; const k = e.key.toLowerCase(); if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) { if (k !== 'shift') { stopTour(); e.preventDefault(); } keys.add(k); } });
+addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => { keys.clear(); holding = false; });
+canvas.addEventListener('pointerdown', (e) => {
+  stopTour(); drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId);
+  if (e.pointerType === 'mouse' && !document.pointerLockElement && canvas.requestPointerLock) { try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* dragging still works */ } }
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (document.pointerLockElement === canvas) turn(e.movementX, e.movementY, .0022);
+  else if (drag && e.pointerId === drag.id) { turn(-(e.clientX - drag.x), -(e.clientY - drag.y), .0045); drag.x = e.clientX; drag.y = e.clientY; }
+});
+for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, () => { drag = null; });
+document.addEventListener('pointerlockchange', () => document.body.classList.toggle('locked', document.pointerLockElement === canvas));
+const hold = $('hold'); hold.addEventListener('pointerdown', (e) => { stopTour(); holding = true; hold.setPointerCapture(e.pointerId); }); for (const t of ['pointerup', 'pointercancel']) hold.addEventListener(t, () => { holding = false; }); hold.addEventListener('contextmenu', (e) => e.preventDefault());
+const want = () => { const k = (...n) => n.some((x) => keys.has(x)); return { z: k('w', 'arrowup') - k('s', 'arrowdown') + (holding ? 1 : 0), x: k('d') - k('a'), turn: k('arrowright') - k('arrowleft'), fast: keys.has('shift') }; };
+
+// A blink between places, so that jumping across the building doesn't look like a fault.
+let blinking = false; function blink(then) { if (blinking) return; blinking = true; canvas.classList.add('blink'); setTimeout(() => { then(); canvas.classList.remove('blink'); blinking = false; }, 260); }
+const before = (w, back = 4.1) => { const [p, x, z, yaw] = front(w, back); place(p, x, z, yaw, -.02); };
+const outer = (w) => { while (w.parent && w.parent !== root) w = w.parent; return w; };
+let last = hung[0];                                                    // the picture the visitor was with most recently
+$('walk').addEventListener('click', () => { if (S.tour) return stopTour(); if (S.world === root) startTour(facing() ?? last); else { const w = outer(S.world); blink(() => startTour(w, { lead: false })); } });
+$('back').addEventListener('click', () => { const w = outer(S.world); if (w === root) return; blink(() => { stopTour(); for (const v of W.values()) v.reset(); before(w); }); });
+$('sound').addEventListener('click', async () => { try { const x = await sound.toggle(); $('sound').textContent = x ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', x); } catch { $('sound').textContent = 'Sound unavailable'; } });
+$('list').addEventListener('click', () => { stopTour(); $('plan').showModal(); });
+$('plan').addEventListener('click', (e) => { if (e.target === $('plan')) $('plan').close(); });
+for (const w of W.values()) {
+  const b = document.createElement('button'), i = document.createElement('img'), t = document.createElement('span'), a = document.createElement('small'); b.type = 'button'; i.src = w.base + 'flat.jpg'; i.alt = ''; i.loading = 'lazy'; t.textContent = w.def.about.title; a.textContent = w.parent === root ? w.def.about.who : `${w.def.about.who}. Inside ${w.parent.def.about.title}`; b.append(i, t, a); $('pictures').append(b);
+  b.addEventListener('click', () => { $('plan').close(); blink(() => before(w)); });
+}
+$('list').hidden = W.size < 2; 
+for (const { def: { about } } of W.values()) if (about.credit) { const p = document.createElement('p'), t = document.createElement('i'); t.textContent = about.title; p.append(t, ' ', about.credit); $('credits').append(p); }
+
+on.cross = (w) => { document.body.classList.toggle('away', w !== root); };
+on.tour = (t) => { document.body.classList.toggle('touring', !!t); $('walk').textContent = t ? 'Stop' : 'Walk me in'; };
+function caption() { const w = S.world === root ? facing() : S.world; if (w) last = outer(w); const a = w?.def.about, text = a ? `${a.title}, ${a.who}` : ''; if ($('where').textContent !== text) $('where').textContent = text; }
+
+// ---------- the loop ----------
+function listen() {
+  const w = S.world === root ? facing() : S.world; let near = 1; if (S.world === root && w) near = .22 * openness(inward(w.pose, [S.x, 0, S.z]), w.D.hung); sound.play(w?.def.sound, w ? near : 0, w?.time ?? 0);
+}
+let then = 0, slow = 0, tock = 0;
+function frame(now) {
+  requestAnimationFrame(frame); const raw = (now - then) / 1000; then = now; if (S.frozen || lost) return;
+  move(Math.min(raw, .05), want()); render(S); if (now > tock) { tock = now + 300; stock(); caption(); listen(); }
+  // Slower machines get fewer pixels, then fewer strokes: every second or so spent below 27 frames a second takes one step down. Time spent hanging a new world doesn't count.
+  slow = busy || ask.has('full') ? 0 : raw > 1 / 27 ? slow + Math.min(raw, .4) : Math.max(0, slow - raw * 2);
+  if (slow > 1.1) { slow = 0; if (scene.scale > .5) scene.scale = Math.max(.5, scene.scale * .8); else if (quality.cells > 32) quality.cells -= 16; }
+}
+async function open() {
+  let first; try {
+    if (lost || gl.isContextLost() || !rebuild()) return; busy = null; first = S.world === root ? facing() ?? hung[0] : S.world;
+    await hang(first, (x) => bar(.1 + .8 * x)); if (lost || gl.isContextLost()) return; bar(1); if (S.world.parent && !S.world.ready) return;
+  } catch (e) { if (gl.isContextLost()) return; say('Part of the painting didn’t load. Reload the page to try again.'); throw e; }   // opens again when the card comes back
+  move(0, want()); render(S); $('loading').hidden = $('note').hidden = true; document.body.classList.add('ready'); caption();
+  if (!running) { running = true; requestAnimationFrame((t) => { then = t; frame(t); }); }
+}
+const [p0, x0, z0] = front(hung[0], 4.1); place(p0, x0 + .7, z0, -.075, -.02); on.cross(root);
+const named = W.get(location.hash.slice(1)); if (named) before(named);
+await open();
+
+// For checking the picture from fixed spots, and for recording.
+window.portal = {
+  S, scene, quality, worlds: W, place, walk, tourOf, step: (dt) => move(dt, { x: 0, z: 0, turn: 0 }), render: () => render(S),
+  // Wait until a world (and everything around it) can be drawn.
+  async need(...names) { for (const n of names) { const w = W.get(n); if (!w) throw new Error('no world ' + n); await w.load(); if (!w.ready) await w.build(); } return true; },
+  // Stand at (x, z) in a world's own metres, facing yaw (0 = into the picture, positive = to the right), and draw one still frame.
+  // z up to the canvas plane counts as outside, looking in; pass { away: true } to stand behind the frame, inside the world.
+  async pose(x, z, yaw = 0, pitch = 0, { world = hung[0].name, away, time = 20, steps = 0 } = {}) {
+    S.frozen = true; stopTour(); const w = W.get(world); await this.need(world); for (let p = w.parent; p && p !== root; p = p.parent) await this.need(p.name); const { K, ZC } = w.D, inn = away ?? z > ZC;
+    if (inn) place(w, x, z, yaw, pitch); else { const [px, pz] = ((q) => q)(toParent(w, x / K, z / K)); place(w.parent, px, pz, yaw + w.pose.yaw, pitch); }
+    for (const v of W.values()) { v.reset(); v.time = time; } render(S); for (const v of W.values()) if (v.ready) v.step(0, null); for (let i = 0; i < steps * 10; i++) this.step(.1); render(S); return true;
+  },
+  record(world = hung[0].name) { S.frozen = true; startTour(W.get(world), { lead: false }); return S.tour.length; }, play() { S.frozen = false; },
+};
+function toParent(w, x, z) { const c = Math.cos(w.pose.yaw), s = Math.sin(w.pose.yaw); return [x * c + z * s + w.pose.x, -x * s + z * c + w.pose.z]; }

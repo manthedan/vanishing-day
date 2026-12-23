@@ -1,0 +1,119 @@
+// The gallery: one long white hall under a skylight. Pictures hang low enough to step over the frame.
+// The first hangs on the end wall you start in front of, the last on the far end wall, and the rest face each other down the sides.
+import { gl, UNIT, program, texture, buffer, dims, inward, outward, clamp } from '../../engine/gl.js';
+import { common } from '../../engine/shaders.js';
+import { mesh, drawMesh } from '../../engine/frame.js';
+
+export const X = 6.6, Z1 = 3.2, H = 4.6, BAY = 7.6, FIRST = -5.8, MAX = 24;
+const D0 = dims({ H: 759, HOR: 318, HW: 2.4 });                        // only the eye height matters here
+export function poses(n) {                                             // where the painter stands for each of n pictures
+  const rows = Math.ceil(Math.max(0, n - 2) / 2), Z0 = rows ? FIRST - BAY * (rows - 1) - 5.4 : -8.4, list = [];
+  for (let i = 0; i < n; i++) list.push(i === 0 ? { x: 0, z: 0, yaw: 0 } : i === n - 1 ? { x: 0, z: Z0 + 3.2, yaw: Math.PI } : { x: i % 2 ? -(X - 3.2) : X - 3.2, z: FIRST - BAY * ((i - 1) >> 1), yaw: i % 2 ? -Math.PI / 2 : Math.PI / 2 });
+  return { list, Z0, rows };
+}
+const benches = (rows) => rows < 2 ? [[3.6, -2.6]] : Array.from({ length: Math.floor(rows / 2) }, (_, i) => [0, FIRST - BAY * (2 * i + .5)]);
+
+function room(hung, { Z0, rows }) {
+  const { v, quad, box } = mesh();
+  const wall = (i, half, floorY = 0) => {                              // the stretch of wall that belongs to picture i. u, v = place on the wall from the picture's centre line
+    const h = hung[i], p = h?.pose ?? { x: 0, z: i ? Z0 + 3.2 : 0, yaw: i ? Math.PI : 0 }, P = (x, y, z = 3.2) => outward(p, [x, y, z]), n = [-Math.sin(p.yaw), 0, -Math.cos(p.yaw)];
+    const part = (x0, y0, x1, y1) => x1 > x0 && y1 > y0 && quad(P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1), n, 100 + i, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]), [a, b] = half;
+    if (!h) return part(-a, floorY, b, H); const { HW, YB, YT } = h.D.hung; part(-a, 0, -HW, H); part(HW, 0, b, H); part(-HW, 0, HW, YB); part(-HW, YT, HW, H);
+    const c = i % 4, r = i >> 2, uv = [[c / 4, (r + 1) / 6], [(c + 1) / 4, (r + 1) / 6], [(c + 1) / 4, r / 6], [c / 4, r / 6]]; quad(P(HW + .52, 1.2, 3.194), P(HW + 1.12, 1.2, 3.194), P(HW + 1.12, 1.62, 3.194), P(HW + .52, 1.62, 3.194), n, 200 + i, uv);
+  };
+  const n = hung.length; wall(0, [X, X]); if (n > 1) wall(n - 1, [X, X]); else quad([-X, 0, Z0], [X, 0, Z0], [X, H, Z0], [-X, H, Z0], [0, 0, 1], 0);
+  for (const side of [-1, 1]) {
+    let from = Z1; for (let r = 0; r < rows; r++) {
+      const i = 1 + 2 * r + (side > 0 ? 1 : 0), zc = FIRST - BAY * r, next = r === rows - 1 ? Z0 : zc - BAY / 2;
+      if (i < n - 1) wall(i, side < 0 ? [zc - next, from - zc] : [from - zc, zc - next]); else quad([side * X, 0, next], [side * X, 0, from], [side * X, H, from], [side * X, H, next], [-side, 0, 0], 0); from = next;
+    }
+    if (!rows) quad([side * X, 0, Z0], [side * X, 0, Z1], [side * X, H, Z1], [side * X, H, Z0], [-side, 0, 0], 0);
+    box(side < 0 ? -X : X - .018, 0, Z0, side < 0 ? -X + .018 : X, .11, Z1, 4);
+  }
+  quad([-X, 0, Z0], [X, 0, Z0], [X, 0, Z1], [-X, 0, Z1], [0, 1, 0], 1); quad([-X, H, Z0], [X, H, Z0], [X, H, Z1], [-X, H, Z1], [0, -1, 0], 2);
+  box(-X, 0, Z1 - .018, X, .11, Z1, 4); box(-X, 0, Z0, X, .11, Z0 + .018, 4);
+  for (const [bx, bz] of benches(rows)) { box(bx - .3, .37, bz - 1.15, bx + .3, .46, bz + 1.15, 5); for (const d of [-.95, .87]) box(bx - .2, 0, bz + d, bx + .2, .37, bz + d + .08, 5); }
+  return new Float32Array(v);
+}
+function labels(hung) {
+  const c = document.createElement('canvas'), W = 640, L = 448; c.width = W * 4; c.height = L * 6; const x = c.getContext('2d'); x.fillStyle = '#f6f3ec'; x.fillRect(0, 0, c.width, c.height); x.textBaseline = 'alphabetic';
+  hung.forEach((h, i) => { if (!h) return; const { who, title, when, lines } = h.about, x0 = (i % 4) * W + 46; let y = (i >> 2) * L + 78; const say = (t, font, col, step) => { x.font = font; x.fillStyle = col; x.fillText(t, x0, y, W - 80); y += step; };
+    say(who, '600 36px Georgia, serif', '#24211c', 58); say(title, 'italic 41px Georgia, serif', '#24211c', 50); say(when, '25px Georgia, serif', '#57514a', 34); lines.forEach((t) => { if (t === '') y += 22; else say(t, '25px Georgia, serif', y > (i >> 2) * L + 290 ? '#24211c' : '#57514a', 34); }); });
+  return c;
+}
+const shader = [common(null) + `
+layout(location = 0) in vec3 a0; layout(location = 1) in vec3 a1; layout(location = 2) in vec3 a2;    // position | normal | material, u, v
+out vec3 vX, vN; out vec2 vUV; flat out int vM, vI;
+void main() { vX = a0; vN = a1; vUV = a2.yz; int m = int(a2.x + .5); vI = m % 100; vM = m >= 200 ? 6 : m >= 100 ? 7 : m; gl_Position = proj(toView(a0)); }`, common(null) + `
+precision highp sampler2DArray;
+uniform sampler2D uExtra; uniform sampler2DArray uPaint; uniform vec4 uPic[${MAX}]; uniform vec3 uGlow[${MAX}]; uniform vec3 uHall;    // half width, bottom, top, hung? | mean colour | back wall z, rows, count
+in vec3 vX, vN; in vec2 vUV; flat in int vM, vI; out vec4 o;
+const float X = ${X}, Z1 = ${Z1}, H = ${H}, BAY = ${BAY}, FIRST = ${FIRST};
+vec3 picture(int i, vec2 p, float lod) { vec2 q = clamp(vec2(p.x / (2. * uPic[i].x) + .5, (uPic[i].z - p.y) / (uPic[i].z - uPic[i].y)), .01, .99); return textureLod(uPaint, vec3(q, float(i)), lod).rgb; }
+float spot(float x, float y, vec4 Q) { return exp(-pow(length(vec2(x, y - 1.55) / vec2(Q.x * .75 + 1.7, 1.9)), 2.4)) * Q.w; }
+int bayAt(float z, float side) { float r = clamp(floor((FIRST + BAY * .5 - z) / BAY), 0., max(uHall.y - 1., 0.)); int i = 1 + 2 * int(r) + (side > 0. ? 1 : 0); return uHall.y > .5 && i < int(uHall.z) - 1 ? i : -1; }
+float bayZ(int i) { return FIRST - BAY * float((i - 1) / 2); }
+void main() {
+  vec3 V = normalize(uP - vX), n = normalize(vN), warm = vec3(1., .965, .905), col; if (dot(n, V) < 0.) n = -n;
+  float Z0 = uHall.x, pool = 0.; vec4 P = vec4(0); int last = int(uHall.z) - 1;
+  if (vM == 7) P = uPic[vI];
+  if (vM == 7 && (vI == 0 || vI == last)) pool = spot(vUV.x, vX.y, P);
+  else if ((vM == 7 || vM == 0) && abs(vN.x) > .5) { int s = vN.x > 0. ? 0 : 1; float r = floor((FIRST + BAY * .5 - vX.z) / BAY); for (int k = -1; k <= 1; k++) { int j = 1 + 2 * (int(r) + k) + s; if (j > 0 && j < last) pool = max(pool, spot(vX.z - bayZ(j), vX.y, uPic[j])); } }
+  if (vM == 0 || vM == 7) {                                            // plaster walls, each picture in its pool of light
+    col = vec3(.90, .885, .855) * (.72 + .38 * pool) * warm;
+    float ao = min(min(vX.y, H - vX.y), max(min(X - abs(vX.x), 9.), min(Z1 - vX.z, vX.z - Z0))); col *= .88 + .12 * smoothstep(0., .9, ao);
+    col *= .985 + .03 * vnoise(vX.xy * 40. + vX.z * 37.);
+    if (P.w > 0.) { vec2 q = abs(vUV - vec2(0., (P.y + P.z) * .5 - .07)) - vec2(P.x + .17, (P.z - P.y) * .5 + .17); float s = length(max(q, 0.)) + min(max(q.x, q.y), 0.); col *= .62 + .38 * smoothstep(-.02, .26, s); }
+  } else if (vM == 1) {                                                // oak floor, polished enough to hold a reflection
+    vec2 p = vec2(vX.x / .19, vX.z); float row = floor(p.x), z = p.y / 1.9 + hash3(ivec3(int(row), 1, 1)).x * 3., id = floor(z); vec3 h = hash3(ivec3(int(row), int(id), 5));
+    float grain = vnoise(vec2(vX.x * 95. + h.x * 80., vX.z * 5. + h.y * 50.)) * .6 + vnoise(vec2(vX.x * 26. + h.z * 60., vX.z * 1.6)) * .4;
+    col = mix(vec3(.47, .33, .21), vec3(.63, .47, .31), h.x * .55 + grain * .45) * .80;
+    float gx = min(fract(p.x), 1. - fract(p.x)) * .19, gz = min(fract(z), 1. - fract(z)) * 1.9, aa = length(uP - vX) * .0016; col *= .72 + .28 * smoothstep(.0008, .0024 + aa, min(gx, gz));
+    vec3 R = reflect(-V, vec3(0, 1, 0)); float fr = .05 + .55 * pow(1. - max(V.y, 0.), 4.), tx = (X - sign(R.x) * vX.x) / max(abs(R.x), 1e-4), tz = (R.z > 0. ? Z1 - vX.z : vX.z - Z0) / max(abs(R.z), 1e-4), along = min(tx, tz); vec3 hit = vX + R * along;
+    int i = tz < tx ? (R.z > 0. ? 0 : last) : bayAt(hit.z, R.x); if (tz < tx && R.z < 0. && last == 0) i = -1; vec2 at = tz < tx ? vec2(R.z > 0. ? hit.x : -hit.x, hit.y) : vec2(R.x > 0. ? bayZ(i) - hit.z : hit.z - bayZ(i), hit.y);
+    vec3 wallR = vec3(.72, .70, .68) * (.5 + .5 * exp(-hit.y * .25)); wallR = mix(wallR, vec3(.80), smoothstep(H * .7, H * 1.9, hit.y)); col = mix(col, wallR, fr);
+    if (i >= 0) { vec4 Q = uPic[i]; vec2 iq = vec2(Q.x, (Q.z - Q.y) * .5) - abs(at - vec2(0., (Q.z + Q.y) * .5)); float soft = .03 + along * .035, inside = smoothstep(-soft, soft, min(iq.x, iq.y)) * Q.w; if (inside > 0.) col = mix(col, picture(i, at + (h.xy - .5) * .05, clamp(along * .45 - 1., 0., 6.)), fr * inside); }
+    float lit = uPic[0].w * exp(-pow(Z1 - vX.z, 2.) * .05 - vX.x * vX.x * .05); vec3 glow = uGlow[0] * lit;
+    if (last > 0) { float b = exp(-pow(vX.z - Z0, 2.) * .05 - vX.x * vX.x * .05); lit += b; glow += uGlow[last] * b; }
+    for (int s = -1; s <= 1; s += 2) { int j = bayAt(vX.z, float(s)); if (j > 0) { float a = X - float(s) * vX.x, b = exp(-a * a * .07 - pow(vX.z - bayZ(j), 2.) * .10); lit += b * .8; glow += uGlow[j] * b * .8; } }
+    col *= .74 + .42 * min(lit, 1.2) + .30 * (glow - lit * .5); col *= .55 + .45 * smoothstep(0., .5, min(min(Z1 - vX.z, vX.z - Z0), X - abs(vX.x)));
+  } else if (vM == 2) {                                                // ceiling, with a long skylight
+    vec2 g = vec2(abs(vX.x) - 1.7, abs(fract((vX.z - Z1 - .9) / 1.9) - .5) * 1.9); float in_ = smoothstep(.0, -.03, g.x) * step(Z0 + 1.2, vX.z) * step(vX.z, Z1 - 1.2);
+    float bars = smoothstep(.93, .915, g.y) * smoothstep(.02, .035, abs(abs(vX.x) - .57)); col = mix(vec3(.80, .79, .77) * (.92 + .08 * smoothstep(2.6, 0., g.x)), mix(vec3(.70, .70, .69), vec3(.985, .985, .97), bars), in_);
+  } else if (vM == 4) col = vec3(.86, .85, .82) * (.78 + .2 * max(n.y, 0.));
+  else if (vM == 5) { float dif = max(n.y, 0.); col = mix(vec3(.115, .095, .085), vec3(.25, .21, .19), dif) * (1. + .1 * vnoise(vX.xz * 60.)); }
+  else col = texture(uExtra, vUV).rgb * .99;
+  o = vec4(col, 1.);
+}`];
+
+export class Gallery {
+  constructor() { Object.assign(this, { name: 'gallery', ready: false, D: D0, def: {}, time: 0, kids: [], parent: null }); }
+  height() { return 0; }
+  eye() { return 1.6; }
+  // hung: worlds in hanging order, each with its frame size (D) and small picture (thumb, an image).
+  hang(hung) { this.hung = this.kids = hung; this.plan = poses(hung.length); this.plan.benches = benches(this.plan.rows); hung.forEach((w, i) => { w.parent = this; w.pose = this.plan.list[i]; }); }
+  build() {
+    const hung = this.hung.map((w) => ({ D: w.D, pose: w.pose, about: w.def.about })), n = this.hung.length; this.P = program(shader, 'gallery'); this.B = buffer(room(hung, this.plan), [3, 3, 3], false);
+    const t = gl.createTexture(), c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d', { willReadFrequently: true }); this.glow = new Float32Array(MAX * 3); this.pics = new Float32Array(MAX * 4);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 9, gl.RGBA8, 256, 256, n);
+    this.hung.forEach((w, i) => { x.drawImage(w.thumb, 0, 0, 256, 256); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, 256, 256, 1, gl.RGBA, gl.UNSIGNED_BYTE, c); const d = x.getImageData(0, 0, 256, 256).data; let s = [0, 0, 0]; for (let k = 0; k < d.length; k += 64) for (let j = 0; j < 3; j++) s[j] += d[k + j]; this.glow.set(s.map((v) => v / (d.length / 64) / 255), i * 3); this.pics.set([w.D.hung.HW, w.D.hung.YB, w.D.hung.YT, 1], i * 4); });
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.array = t; this.label = texture(labels(hung)); return this.ready = true;
+  }
+  draw(V) {
+    const { p, u } = this.P; gl.useProgram(p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.array); gl.activeTexture(gl.TEXTURE0 + UNIT.uExtra); gl.bindTexture(gl.TEXTURE_2D, this.label);
+    gl.uniform3fv(u.uP, V.pos); gl.uniform3fv(u.uR, V.r); gl.uniform3fv(u.uU, V.u); gl.uniform3fv(u.uFw, V.f); gl.uniform2fv(u.uFoc, V.foc); gl.uniform1f(u.uK, V.k); gl.uniform4fv(u['uPic[0]'], this.pics); gl.uniform3fv(u['uGlow[0]'], this.glow); gl.uniform3f(u.uHall, this.plan.Z0, this.plan.rows, this.hung.length);
+    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.depthFunc(gl.LEQUAL); drawMesh(this.B);
+  }
+  step(dt) { this.time += dt; }
+  // Keep the visitor inside the walls and off the benches; the way out is through a picture.
+  keep(x, z) {
+    const { Z0, benches } = this.plan, wall = .3;
+    for (const [bx, bz] of benches) { const dx = x - bx, dz = z - bz, px = .55 - Math.abs(dx), pz = 1.4 - Math.abs(dz); if (px > 0 && pz > 0) { if (px < pz) x += Math.sign(dx || 1) * px; else z += Math.sign(dz || 1) * pz; } }
+    for (const w of this.kids) {                                       // in a doorway: stay between the sides of the frame
+      const [lx, , lz] = inward(w.pose, [x, 0, z]), { HW } = w.D.hung; if (!w.ready || lz < 3.2 - wall || lz > 4 || Math.abs(lx) > HW + .5) continue;
+      if (Math.abs(lx) < HW - .02) { const q = outward(w.pose, [clamp(lx, -HW + .15, HW - .15), 0, lz]); return [q[0], q[2]]; }
+    }
+    return [clamp(x, -X + wall, X - wall), clamp(z, Z0 + wall, Z1 - wall)];
+  }
+}

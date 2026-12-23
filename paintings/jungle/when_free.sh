@@ -1,0 +1,3 @@
+#!/bin/bash
+# Run a heavy job once the shared machine has at least 6 GB free: when_free.sh command...
+until [ "$(free -g | awk '/Mem/{print $7}')" -ge 6 ]; do sleep 8; done; exec nice "$@"

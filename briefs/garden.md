@@ -1,0 +1,7 @@
+# garden: Vincent van Gogh, Daubigny's Garden (Auvers, July 1890). Port 8801
+Scan: `source/basel.jpg` (3870 x 2136, crop the edges; its colours run a little hot, temper them if it helps). `source/study.jpg` is Van Gogh's own first version of the same garden (June 1890, Van Gogh Museum), a square study.
+In the museum this picture stands on the left-hand path of *Wheatfield with Crows*: you are already inside one Van Gogh and step into a second. (Frames standing outdoors get legs by themselves.)
+What is there: a lawn of long curving strokes; an oval bed edged in lilac; a black cat crossing the lower left; lime trees; a table, bench and chairs, with Madame Daubigny and a companion tiny at the back; the pink house with its blue roof; the garden gate, roses and hollyhocks on the right; the church of Auvers above the trees at top right; a big dark bush at left.
+Walk: round the bed, across to the table, along the house, up to the gate. The whole garden should be enclosed as a real one is (hedge, wall, house), with the rest of the village and the church tower beyond.
+Alive: the cat really walks (lift, heal), keeps its distance, sits down now and then. Flowers and trees stir.
+Surprise: from one spot in the garden the view turns into the other painting, the square study, roses in front, lining up as he painted it. Let the garden's colours cool towards it as you come near, stroke by stroke.
