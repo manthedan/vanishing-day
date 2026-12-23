@@ -247,7 +247,7 @@ void main() {
   },
   background: (D, def, sh) => { const s = sh.background(D, def); s[1] = s[1].replace('d.y < .06', 'd.y < .17').replace('gl_FragDepth = k > 0. && (uMode > 0 || uT > .99) ? depthOf(REACH * 1.3) : 1.;', `
   // bare ground hides what stands far behind it (the bands on the horizon), except where his own strokes lie
-  float zb = REACH * 3.4; vec3 G = uP + d * k; vec2 gq = onCanvas(G); if (k < REACH && !(G.z > ZC && all(greaterThan(gq, vec2(0))) && all(lessThan(gq, vec2(1))))) zb = min(zb, (k * 1.7 + 6.) * dot(d, uFw)); if (uMode == 0) zb *= flatten(zb);
+  float zb = REACH * 3.4; vec3 G = uP + d * k; vec2 gq = onCanvas(G); if (k < REACH && !(G.z > ZC && all(greaterThan(gq, vec2(0))) && all(lessThan(gq, vec2(1))))) zb = min(zb, (k * 1.7 + 6.) * dot(d, uFw)); if (uMode == 0) { float m = dot(d, uFw) / max(d.z, .01), Z = uP.z + zb / m; zb = (Z * flatten(Z) - uP.z) * m; }   // as deep as everything else that stands there while the picture opens
   gl_FragDepth = k > 0. && (uMode > 0 || uT > .3) ? depthOf(zb) : 1.;`).replace('c = tone(X);', 'c = tone(X); if (k >= REACH) c = mix(c, vec3(.26, .40, .42), .8 * smoothstep(60., -10., X.z));').replace('if (X.z > ZC - .2 &&', 'if (unseen(X.xz) < .5 && X.z > ZC - .2 &&'); return s; },
   async build(w, { buffer, texture, addTexture, unpack, UNIT }) { w.B.mesh = buffer(w.meshData, [3, 2, 4], false); await breathe(1); w.B.wall = buffer(w.wallData, [4, 4, 4, 4, 4], true); await breathe(1); const i = await unpack(w.files.church); addTexture(UNIT.uExtra, texture(i)); i.close?.();
     if (w.thumb) { await breathe(1); w.tex.unshift([UNIT.uImg, await textureInSteps(w.thumb)]); } },   // painting.jpg has lost the woman, so from across the hall you see the untouched one
