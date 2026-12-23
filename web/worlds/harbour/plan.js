@@ -67,7 +67,7 @@ export function floor(w, x, z) {
   if (b > -.3 && b < BLEN + .5 && Math.abs(c) < BW + .1) return Math.max(deckY(b), y);
   if (t > -46 && t < .32 && d > -.12 && d < THICK + .05) return Math.max(y, top(z));
   if (rect(x, z, STAGE, -.2) > 0 && x > STAIR.x1 - .3) return STAGE.y; if (rect(x, z, STAIR, -.2) > 0) { const k = clamp((x - STAIR.x0 - .5) / (STAIR.x1 - STAIR.x0 - .7), 0, 1); return mix(p.at(-32, 24)[1], STAGE.y + .12, k); }
-  if (rect(x, z, LAND0, -.3) > 0) return LAND0.y; if (y < -1.4 && Math.hypot(x, z - 2) < 4) return LAND0.y; return y;
+  if (rect(x, z, LAND0, -.3) > 0) return LAND0.y; if (y < -2.9 && Math.hypot(x, z - 2) < 4) return LAND0.y; return y;      // who steps in over the open water glides to the stone; the bank further on is ground, all the way down
 }
 export const MAPU = 'uniform sampler2D uGround;' + MAP;
 
