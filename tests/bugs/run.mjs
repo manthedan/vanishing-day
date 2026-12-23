@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Every past bug, as something that must hold for every world. See README.md.
 //
-//   node tests/bugs/run.mjs                       everything, about two minutes
+//   node tests/bugs/run.mjs                       everything, about three minutes
 //   node tests/bugs/run.mjs hall edge             these families
 //   node tests/bugs/run.mjs --world jatte,sun     these worlds
 //   node tests/bugs/run.mjs edge --world rocket --replay '{"x":0.5}'    one case, as printed by a failure
@@ -47,7 +47,7 @@ let code = 1; if (o.list) {
 } else {
   const { hall, inside } = await import('data:text/javascript,' + encodeURIComponent(await readFile(path.resolve(o.root, 'web/museum.js'), 'utf8'))), all = split(o.world).length ? split(o.world) : [...hall, ...Object.values(inside).flat().map((c) => c.world)], n = o.stay ? 1 : Math.min(+o.pages, all.length);
   const asked = families.length ? families : names, both = asked.filter((n) => o.card === 'other' || /^ {2}cards: true,$/m.test(text[n])), turns = [...o.card === 'other' ? [] : [['this', asked]], ...o.card === 'this' || !both.length ? [] : [['other', both]]];
-  const broken = (await Promise.all(Array.from({ length: n }, async (_, i) => { for (const [card, list] of turns) { const b = await work(i, all.filter((_, j) => j % n === i), !o.world && i === 0, card, list); if (b) return b; } }))).filter(Boolean), bad = results.filter((r) => !r.ok), said = {}; for (const e of faults) said[e.split('\n')[0]] = (said[e.split('\n')[0]] ?? 0) + 1;
+  const broken = (await Promise.all(Array.from({ length: n }, async (_, i) => { for (const [card, list] of turns) { const b = await work(i, all.filter((_, j) => j % n === i), !o.world && i === n - 1, card, list); if (b) return b; } }))).filter(Boolean), bad = results.filter((r) => !r.ok), said = {}; for (const e of faults) said[e.split('\n')[0]] = (said[e.split('\n')[0]] ?? 0) + 1;
   for (const b of broken) console.log('BROKEN ' + b); for (const e in said) console.log(`page error, ${said[e]} times: ${e}`);
   console.log(`\n${results.length - bad.length} of ${results.length} hold, ${results.reduce((n, r) => n + r.tries, 0)} cases, ${((performance.now() - start) / 1000).toFixed(0)} s${bad.length ? '. Failed: ' + bad.map((r) => `${r.family}/${r.world ?? 'museum'}${r.card === 'other' ? ' on the other card' : ''}`).join(', ') : ''}`);
   code = broken.length || bad.length || faults.length || !results.length ? 1 : 0;

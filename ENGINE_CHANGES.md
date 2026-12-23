@@ -13,3 +13,11 @@
 - keitele, shower, murnau and sun had their own ways of layering the sky by depth; now they sort their rows. sun paints its light in two passes, day and night, over the canvas.
 - church: the whorls no longer break off at the edge of his canvas where a tree or a roof reaches it (`sky.png`, `build.py`).
 - jatte: the dots on the lawn changed colour from frame to frame, because the number their colour is drawn from was interpolated. It is `flat` now.
+
+## Every past bug, for every world
+- `tests/bugs/`: what the bugs so far have in common, as things that must hold for every world. `node tests/bugs/run.mjs --world <name>` before you say a world is done.
+- New in every shader: `over()`, 0 in the hall and 1 from well before the frame on. What looks different inside changes with this and no longer with `uMode`, so nothing jumps while you step over the frame. `canvasStrokes()` and `groundStrokes()` do so by themselves.
+- Also new there: `trim()`. A brush mark that lies on something and reaches through the frame is cut off at the frame now, not left out until you are inside. `solidStrokes()` does it by itself; a world that replaces text in that shader must look for the new lines.
+- New in a world's definition: `strip` (ground strokes come up to the edge of the canvas sooner) and `enter()` (called when a visitor steps over the frame).
+- A guided walk that starts behind a bench now goes round it (`roundBenches` in visitor.js).
+- `free()` gives back everything a world had on the card, programs and vertex arrays too, also when it is freed half way through loading.

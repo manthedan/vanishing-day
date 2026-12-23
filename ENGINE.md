@@ -77,7 +77,9 @@ export default {
   lay: `void lay(vec2 xz, float d, vec3 h, vec3 k, vec3 e, inout Lay s) { … }`,
   solids(b, w) { … },                    // or *solids(b, w) with yield now and then for long jobs
   sky: { groups, layers: [[8000, 1.5], [24000, 1]], size: 1, pull: .62, jitter: .35 },   // false = no sky strokes
+  strip: '.1, 1.3',                      // optional: how far past the painter's spot (hung metres) ground strokes come right up to the edge of the canvas. Sooner ('.02, .35') when bare ground shows there as a band
   setup(w) {}, step(w, dt, me, calm) {}, reset(w) {},   // w.state is yours; me = { x, y, z, right } or null when nobody is inside
+  enter() {}, free(w) {},                // optional: the moment a visitor steps over the frame; when the world's memory is given back
   programs: (D, def, sh, R) => ({ name: [vertex, fragment] }), build(w, tools) {}, draw(w, V, gl) {}, late(w, V, gl) {}, uniforms(u, w, V, gl) {},
   sound: { wind: 1, leaves: 0, rain: 0, water: 0 }, light: [1, 1, 1],   // light: colour of daylight on frames standing in this world
   tour: [[seconds, x, z, yaw, pitch], …],
@@ -97,7 +99,7 @@ export default {
 
 **Sprites** (from `lift`): fill `w.spriteData = new Float32Array(n * 12)` in `setup`, one row each: x, y, z, wing (0), width, height, roll, 1 = turns to face the viewer / 0 = flat to the canvas, u0, v0, u1, v1 (from `w.scene.sprites[i].uv`), and call `w.updateSprites()` in `step` when they move. Bottom of the sprite at `y − height/2`.
 
-**`programs`/`draw`**: your own passes. `V` = camera; `const u = w.use(w.P.name, V)` sets the common uniforms; `sh.common(D, terrain)` has all the helpers and `proj`, `projCard`, `flatten`; `sh.atlasFrag(D)` draws a library stroke. In a vertex shader, honour looking in from outside: `uMode == 0` → `float fl = flatten(X.z); C = E + (X − E) * fl`, scale offsets by `fl`, and drop what is nearer than the canvas plane or `cut(X)`. Extra textures: `build(w, { texture, addTexture, unpack, UNIT })` with `UNIT.uExtra…uExtra4`; extra files go in `files` and arrive as blobs in `w.files`.
+**`programs`/`draw`**: your own passes. `V` = camera; `const u = w.use(w.P.name, V)` sets the common uniforms; `sh.common(D, terrain)` has all the helpers and `proj`, `projCard`, `flatten`; `sh.atlasFrag(D)` draws a library stroke. In a vertex shader, honour looking in from outside: `uMode == 0` → `float fl = flatten(X.z); C = E + (X − E) * fl`, scale offsets by `fl`, and drop what is nearer than the canvas plane or `cut(X)`. Whatever else looks different inside must not change with `uMode`, or it jumps in the very moment you step over the frame: use `over()`, which is 0 in the hall and has come to 1 well before the frame, as in `mix(outside, inside, over())`. Extra textures: `build(w, { texture, addTexture, unpack, UNIT })` with `UNIT.uExtra…uExtra4`; extra files go in `files` and arrive as blobs in `w.files`.
 
 **Tour**: seconds, x, z, yaw, pitch. yaw 0 = into the picture, positive = right, may run past ±π so turns go the short way. z up to ZC is outside. Start about `z = −4.1` (in *hung* metres × K), pause ~2 s at z = 0 where it matches the painting, cross, walk slowly (≤ 1.6 m/s), turn gently (≤ 40°/s), look back at the frame once, end on the best view.
 
@@ -111,5 +113,6 @@ export default {
 - [ ] `walk` stops you where a body would stop, never traps you (test by script: many random walks), and you can always get back to the frame.
 - [ ] Movement, surprise and tour looked at in several frames each.
 - [ ] A phone-shaped window (`tools/look.sh open 390 844`) still shows the picture well.
+- [ ] `node tests/bugs/run.mjs --world <name>` holds: every bug this museum has had, looked for in your world (see `tests/bugs/README.md`).
 - [ ] No console errors. Frame time: `tools/look.sh eval "(async()=>{const g=portal,t=performance.now();for(let i=0;i<60;i++){g.step(.016);g.render()}return (performance.now()-t)/60})()"` ≤ ~3 ms here.
 - [ ] `paintings/<name>/NOTES.md`: what is the painter's and what is invented, the surprise, sources and licences, known weak spots, 3–5 poses that show it at its best.
