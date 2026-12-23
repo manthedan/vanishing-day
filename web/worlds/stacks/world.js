@@ -214,11 +214,11 @@ void main() {
 // The same three as they stand on their easels. Come close and the canvas opens: what it shows is exactly what stands behind it.
 const panels = (D, sh, R) => [sh.common(D) + shared(R) + `
 uniform int uWhich; out vec2 vPx; out vec3 vX;
-void main() { ${corner} vec4 S = uSA[uWhich], T = uSB[uWhich]; vPx = (q * .5 + .5) * vec2(1636., T.w + 36.) - 18.; vX = vec3(S.x, S.z, S.y) + (vec3(T.x, 0., -T.y) * (vPx.x - 800.) / S.w + vec3(0., (T.z - vPx.y) / S.w, 0.) + vec3(T.y, 0., T.x)) * ${EASEL}; gl_Position = cut(vX) || uMode == 0 ? vec4(2, 2, 2, 1) : proj(toView(vX)); }`, sh.common(D) + shared(R) + `
+void main() { ${corner} vec4 S = uSA[uWhich], T = uSB[uWhich]; vPx = (q * .5 + .5) * vec2(1636., T.w + 36.) - 18.; vX = vec3(S.x, S.z, S.y) + (vec3(T.x, 0., -T.y) * (vPx.x - 800.) / S.w + vec3(0., (T.z - vPx.y) / S.w, 0.) + vec3(T.y, 0., T.x)) * ${EASEL}; gl_Position = cut(vX) || (uMode == 0 && vX.z < ZC + .1) ? vec4(2, 2, 2, 1) : proj(toView(vX)); }`, sh.common(D) + shared(R) + `
 uniform int uWhich; uniform sampler2D uPic; uniform float uOpen; in vec2 vPx; in vec3 vX; out vec4 o;
 void main() {
   vec4 T = uSB[uWhich]; vec2 e = min(vPx, vec2(1600., T.w) - vPx); float edge = min(e.x, e.y), n = vnoise(vPx * vec2(.012, .05) + 3.) * .75 + .25 * vnoise(vPx * vec2(.05, .2)); vec3 c; bool back = dot(uP - vX, vec3(T.y, 0., T.x)) > 0.;
-  float o1 = 1.; for (int i = 0; i < 4; i++) { if (i == uWhich || uGate[i] <= 0.) continue; vec2 l = local(i, vX.xz); if (l.y < 1.) continue; vec3 Ei = vec3(uSA[i].x, uSA[i].z, uSA[i].y); vec2 q = inPicture(i, vX, l); if (q.x < 0. || q.x > 1600.) continue; o1 = min(o1, max(smoothstep(.06, .24, distance(uP, Ei) / distance(vX, Ei)), 1. - uGate[i])); } if (o1 < n + .02) discard;
+  float o1 = over(); for (int i = 0; i < 4; i++) { if (i == uWhich || uGate[i] <= 0.) continue; vec2 l = local(i, vX.xz); if (l.y < 1.) continue; vec3 Ei = vec3(uSA[i].x, uSA[i].z, uSA[i].y); vec2 q = inPicture(i, vX, l); if (q.x < 0. || q.x > 1600.) continue; o1 = min(o1, max(smoothstep(.06, .24, distance(uP, Ei) / distance(vX, Ei)), 1. - uGate[i])); } if (o1 < n + .02) discard;
   if (edge > 0. && !back) { if (uOpen * 1.1 > n) discard; c = texture(uPic, vPx / vec2(1600., T.w)).rgb; }
   else { float s = vnoise(vPx * vec2(.02, .3)) * .6 + .4 * vnoise(vPx * vec2(.3, .02)); c = mix(vec3(.60, .50, .38), vec3(.78, .69, .54), s); if (back) { float bar = min(min(e.x, e.y), abs(vPx.x - 800.) - 0.); c *= edge < 70. || abs(vPx.x - 800.) < 40. ? vec3(.74, .60, .46) + .25 * s : vec3(.92); if (uOpen * 1.1 > n && edge > 0.) discard; } }
   o = vec4(c, 1.);
@@ -249,7 +249,7 @@ void main() {
   if (i > 1) p += vec3(.35 * t + .5 * sin(t * .5 + k.y * 6.), -(.45 + .25 * k.y) * t, .2 * t + .5 * cos(t * .4 + k.z * 6.)); else if (i == 0) p += vec3(.25 * t + .4 * sin(t * .3 + k.y * 6.), .15 * sin(t * .4 + k.z * 6.) * 3., .1 * t);
   vec3 X = vec3(uP.x, 0., uP.z) + vec3(mod(p.x - uP.x, box.x) - box.x * .5, mod(p.y, box.y), mod(p.z - uP.z, box.z) - box.z * .5); float g = 1., L = i > 1 ? .042 : .03; vec3 want = i > 1 ? vec3(.95, .93, .98) : vec3(.98, .86, .60);
   if (i == 1) { X.y = .03; g = pow(max(0., sin(t * (1. + 2. * k.x) + k.y * 6.28)), 6.); want = vec3(1., .94, .88); L = .07; if (shadow(X.xz) < 0.) return; } else if (i == 0) X.y = .2 + X.y * .45;
-  vec3 v = toView(X); if (v.z < .7 || w < .1) return; for (int j = 0; j < 2; j++) if (distance(X.xz, uStack[j].xy) < uStack[j].z) return; float edge = length(X.xz - uP.xz); g *= (1. - smoothstep(5.5, 7.4, edge)) * smoothstep(1., 2.8, v.z) * (1. - uQuiet); if (g < .05) return; L *= .6 + .8 * k.z; if (i != 1) L *= g;
+  if (uMode == 0) { if (X.z < ZC + .1) return; g *= over(); } vec3 v = toView(X); if (v.z < .7 || w < .1) return; for (int j = 0; j < 2; j++) if (distance(X.xz, uStack[j].xy) < uStack[j].z) return; float edge = length(X.xz - uP.xz); g *= (1. - smoothstep(5.5, 7.4, edge)) * smoothstep(1., 2.8, v.z) * (1. - uQuiet); if (g < .05) return; L *= .6 + .8 * k.z; if (i != 1) L *= g;
   int s = pick(i == 0 ? FIELD[0] : FIELD[3], want, me, 5); vec4 r = texelFetch(uTab, ivec2(s, 0), 0), c = texelFetch(uTab, ivec2(s, 1), 0); vTint = tintTo(want, c.rgb, .9); ${corner} float a = k.y * 6.28 + (i > 1 ? t * .6 * (k.x - .5) : 0.);
   gl_Position = projCard(X, (vec2(cos(a), sin(a)) * q.x * L + vec2(-sin(a), cos(a)) * q.y * L * .5) * .5, 0.); vUV = r.xy + (q * .5 + .5) * r.zw; vQ = q; vG = i == 1 ? g : 1.; vSeed = h.x;
 }`, sh.atlasFrag(D)];
@@ -316,8 +316,8 @@ export default {
   },
   show(w) { return w.state.gate?.[0] ?? 1; },
   draw(w, V, gl) {
-    const { P, B, D } = w, s = now(w, V); if (V.t > .3) { w.use(P.heart, V); gl.bindVertexArray(emptyArray()); gl.drawArraysInstanced(gl.TRIANGLES, 0, 48 * 14 * 6, 2); } if (V.mode === 0) return;
-    let u = w.use(P.canvases, V); for (const i of [1, 2, 3]) if (s.gate[i] > 0) { gl.uniform1i(u.uWhich, i); gl.uniform4fv(u.uHide, s.hide[i]); gl.uniform1f(u.uNear, s.near[i]); gl.uniform1f(u.uOpen, s.open[i]); gl.uniform1i(u.uPic, 7 + i); gl.bindVertexArray(B['c' + i].a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, B['c' + i].n); }
+    const { P, B, D } = w, s = now(w, V); if (V.t > .3) { w.use(P.heart, V); gl.bindVertexArray(emptyArray()); gl.drawArraysInstanced(gl.TRIANGLES, 0, 48 * 14 * 6, 2); } if (V.t < 1) return;       // from the hall: his easels and the dust, once you stand where he stood
+    let u = V.mode && w.use(P.canvases, V); for (const i of [1, 2, 3]) if (V.mode && s.gate[i] > 0) { gl.uniform1i(u.uWhich, i); gl.uniform4fv(u.uHide, s.hide[i]); gl.uniform1f(u.uNear, s.near[i]); gl.uniform1f(u.uOpen, s.open[i]); gl.uniform1i(u.uPic, 7 + i); gl.bindVertexArray(B['c' + i].a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, B['c' + i].n); }
     u = w.use(P.panels, V); gl.bindVertexArray(emptyArray()); for (const i of [1, 2, 3]) { const open = s.open[i]; gl.uniform1i(u.uWhich, i); gl.uniform1i(u.uPic, 7 + i); gl.uniform1f(u.uOpen, open); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
     if (s.figure > 0) { u = w.use(P.figures, V); gl.uniform4fv(u['uAt[0]'], PLACES); gl.uniform4fv(u['uCut[0]'], CUTS); gl.uniform1f(u.uFig, s.figure); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 3); }
     u = w.use(P.air, V); gl.uniform1f(u.uQuiet, Math.max(...s.open)); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 900);
