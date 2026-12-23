@@ -8,7 +8,7 @@ uniform vec4 uWind;                // strength, how far the wind has blown (m), 
 const vec3 PAPER = ${n3(S.paper)}, LIGHT = ${n3(S.light)}, DARK = ${n3(S.dark)}, INK = vec3(.235, .295, .40), SHEET = vec3(.955, .885, .745);
 const float LINE = 1. / 1219.;     // one pixel of the print, as an angle
 vec3 deepEye() { return E + (uP - E) * uT / (1. - uP.z * (1. - uT) / ZC); }
-float shift(vec3 P, vec3 X) { return distance(P, E) / max(distance(X, E), .01); }
+float shift(vec3 P, vec3 X) { return distance(P, E) / max(distance(X, E), .01) * (uMode == 0 ? smoothstep(0., .6, uP.z / uK) : 1.); }     // until you stand where he stood, everything keeps the colours he gave it
 vec3 squash(vec3 X) { return E + (X - E) * flatten(X.z); }
 vec4 stand(vec3 X) { return proj(toView(squash(X))); }
 bool gone(vec3 X) { return cut(squash(X)) || (uMode == 0 && X.z < ZC); }
