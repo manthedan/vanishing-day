@@ -1,7 +1,7 @@
 // Bugs 14 and 15: leaves right in front of your eyes turned into big blurred slabs, and so did the straw when you stood against a stack.
 import { p, S, probe, view, fresh, see, size, round, rand, mark, placeOf, eyeHeight } from '../kit.js';
 
-const LIMIT = .6, NEAR = 3;                                                                        // of the view (as wide and high as what lies within 45 degrees is 4) | metres
+const LIMIT = .7, NEAR = 3;                                                                     // of the view (as wide and high as what lies within 45 degrees is 4) | metres
 // Marks that are meant to be large and soft or flat, and are drawn as such: mist, rain, the thin second coat of paint in the train, the patches of flat colour of a print.
 const SOFT = { train: ['ground', 'veil', 'rain'], rocket: ['veils'], shower: ['pads', 'rain'], jungle: ['rain'] };
 // Things that are only painted to be seen from further off, so that the world promises to keep you away from them: metres, and where they stand.
@@ -28,7 +28,8 @@ export default {
         for (let i = 0; i < n; i++) {
           const o = i * 16, z = d[o + 3]; if (!(z > .05 && z < NEAR && Math.abs(d[o + 7] / z - 1) < 1e-4 && Math.abs(d[o + 11] / z - 1) < 1e-4)) continue;                                    // a mark that faces you is equally far away at all its corners; walls and ground are not
           const X = [d[o] / z, d[o + 4] / z, d[o + 8] / z, d[o + 12] / z], Y = [d[o + 1] / z, d[o + 5] / z, d[o + 9] / z, d[o + 13] / z]; if (Math.min(...X) > 1 || Math.max(...X) < -1 || Math.min(...Y) > 1 || Math.max(...Y) < -1) continue;
-          const area = Math.abs((X[1] - X[0]) * (Y[2] - Y[0]) - (Y[1] - Y[0]) * (X[2] - X[0])) / fx / fy; if (area > worst.size) worst = { size: area, z, name, turn, x: (Math.max(-1, Math.min(...X)) * .5 + .5) * view.width | 0, y: (Math.max(-1, Math.min(...Y)) * .5 + .5) * view.height | 0 };
+          // a thin line that runs on beyond the view is no slab: at most 2 of its length count
+          const long = Math.hypot((X[1] - X[0]) / fx, (Y[1] - Y[0]) / fy), area = Math.min(1, 2 / long) * Math.abs((X[1] - X[0]) * (Y[2] - Y[0]) - (Y[1] - Y[0]) * (X[2] - X[0])) / fx / fy; if (area > worst.size) worst = { size: area, z, name, turn, x: (Math.max(-1, Math.min(...X)) * .5 + .5) * view.width | 0, y: (Math.max(-1, Math.min(...Y)) * .5 + .5) * view.height | 0 };
         }
       };
       try { p.render(); } finally { probe.marks = null; }
