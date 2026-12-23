@@ -61,7 +61,7 @@ class Thing {                                                          // anythi
   append(...c) { this.children.push(...c); } setAttribute(k, v) { this.attributes[k] = String(v); } setPointerCapture() {} showModal() { this.open = true; } close() { this.open = false; }
   getContext(k) { return k === 'webgl2' ? this.page.card.gl : { fillRect() {}, fillText() {}, drawImage() {}, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(128) }) }; }
 }
-// What the page plays. value: where each volume is heading, at once.
+// What the page plays. value: where each volume is heading, at once. It may play as soon as it asks; with page.asked = [] it waits there for a yes or a no, and with 'none' there is nothing to play on.
 class FakeAudio {
   static all = []; sampleRate = 100; currentTime = 0; state = 'suspended'; constructor() { FakeAudio.all.push(this); }
   createBuffer(c, n) { return { getChannelData: () => new Float32Array(n + 9001) }; } param() { return { value: 0, setTargetAtTime(v) { this.value = v; } }; }
@@ -93,7 +93,7 @@ export class Page {
     return { document: Object.assign(this.document, { getElementById: (id) => page.thing(id), createElement: el, body: this.thing('body'), pointerLockElement: null }), location: loc, matchMedia: (q) => ({ matches: q.includes('coarse') ? page.hand : false }), addEventListener: (w, f) => page.window.addEventListener(w, f), devicePixelRatio: 1, innerWidth: 640, innerHeight: 360, performance,
       requestAnimationFrame: (f) => { page.frame = { at: Math.max(page.now + page.tick, 0), run: f }; return 1; }, setTimeout: (f, ms = 0) => page.later(Math.max(1, ms), f, `timer ${ms}`), clearTimeout: (id) => { page.tasks = page.tasks.filter((t) => t.n + 1 !== id); },
       fetch: (url) => new Promise((ok, no) => page.later(page.files(url)?.late ?? 5, () => { let f = page.files(url); f = f?.then ?? f; if (f === 'never') return; if (f === 'cut') return no(new TypeError('Failed to fetch')); const body = (v) => new Promise((ok) => page.later(1, () => ok(v), 'body ' + url)); ok({ ok: f !== null, status: f === null ? 404 : 200, blob: () => body({ name: url }), json: () => body(structuredClone(f)), text: () => body(f) }); }, 'download ' + url)),
-      createImageBitmap: (b) => new Promise((ok) => page.later(3, () => ok({ width: 64, height: 64, close() {} }), 'unpack ' + b?.name)), AudioContext: class extends FakeAudio { constructor() { super(); page.audio.push(this); } }, URLSearchParams, URL, Blob, structuredClone,
+      createImageBitmap: (b) => new Promise((ok) => page.later(3, () => ok({ width: 64, height: 64, close() {} }), 'unpack ' + b?.name)), AudioContext: class extends FakeAudio { constructor() { if (page.asked === 'none') throw new Error('no loudspeaker'); super(); page.audio.push(this); } resume() { return page.asked ? new Promise((ok, no) => page.asked.push({ yes: () => super.resume().then(ok), no: () => no(new Error('not now')) })) : super.resume(); } }, URLSearchParams, URL, Blob, structuredClone,
       console: { log() {}, warn: (...a) => page.said.push(a.map((x) => x?.message ?? x).join(' ')), error: (...a) => page.said.push(a.map((x) => x?.message ?? x).join(' ')) } };
   }
   async start() {

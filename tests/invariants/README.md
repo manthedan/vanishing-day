@@ -22,6 +22,7 @@ A failure is made as small as it goes, and printed with the command that repeats
 | `desk` | Whatever is pressed, in any order: you go where you asked; every guided walk ends, doesn't jump, and leaves you standing; with every key up nothing moves; off is silent and on is as loud as the place you are in. | Every two things after one another from five beginnings; stories of up to 17 events. The keyboard behaves like a Mac's: with Cmd down, no key is said to come up; with Option down, it comes up under another name. |
 | `downloads` | Whichever files are missing, cut off or nine seconds late: the others hang, nothing is asked for over and over, a world that lacks a file isn't shown, and who can't be shown anything is told so. | Every file alone in three ways; up to seven at once. |
 | `files` | What Python wrote is what the page reads: files, sizes, frames, strokes, packed numbers (both ways a browser can unpack them), colours, order. | Every world and every packed file. |
+| `sound` | The button says what you hear, and the last click counts, however long the browser takes to let the page be heard, and whether it does or not. | Every order of up to seven clicks and answers, the answers in either order; a computer that can't play anything. |
 
 The worlds in the first, third and fourth are toys (`toys.mjs`) with the habits of the real ones on the card, and next to nothing in them.
 

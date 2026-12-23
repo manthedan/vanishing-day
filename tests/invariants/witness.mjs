@@ -100,6 +100,8 @@ export const WITNESSES = [
   ['stories', 'every visit has its sheets', ['worlds/ejiri/world.js', 'else { s.land = null; s.T', 'else { s.T'], 'ejiri', { story: 'every visit has its sheets', seed: 1 }],
   ['stories', 'what lies on the ground stays there', ['worlds/ejiri/world.js', 's.land === null && T > 2', '!(s.land >= 0) && T > 2'], 'ejiri', { story: 'what lies on the ground stays there', seed: 1 }],
   ['stories', 'the rower is put back whole', ['worlds/keitele/world.js', 's.solid = 1; s.hide = 0;', 's.solid = 1;'], 'keitele', { story: 'the rower is put back whole', seed: 1 }],
+  ['sound', 'the last click counts', ['engine/sound.js', "await ask; if (this.is === ask) this.is = 'on';", "await ask; this.is = 'on';"]],
+  ['sound', 'the button says what you hear', ['engine/sound.js', "if (this.is === ask) { this.is = 'off'; throw e; }", 'throw e;'], ['engine/sound.js', "if (this.is !== 'off') { this.is = 'off'; return false; }", "if (this.is === 'on') { this.is = 'off'; return true; }"]],
 ];
 
 const { values: o, positionals: asked } = parseArgs({ allowPositionals: true, options: { law: { type: 'string', default: '' }, session: { type: 'string', default: 'museum-bugs' } } }), BENCH = (await readdir(path.join(HERE, 'bench'))).map((f) => f.slice(0, -4));
