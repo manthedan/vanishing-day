@@ -175,7 +175,7 @@ void main() {
     if (type == 6) { g *= .55 + .45 * smoothstep(-.6, .4, sin(uTime * 1.3 * uCalm + seed * 40.)); g = mix(g, 1., n * .7); }
   }
   if (water) { g *= fade; }
-  bool low = d.y < -.0015; if ((!low && (type == 5 || (type < 2 && n > .01)) ? 1 : 0) != uTurn) return; vec3 base = uMode == 0 ? E : uP; float far = 772.; if (low) far = min(${f(SEA)} / d.y + (-base.y) / d.y, 772.) - (type == 6 ? .25 : 0.); if (low && far < 0.) return;
+  bool low = d.y < -.0015; if ((!low && (type == 5 || (type < 2 && n > .01)) ? 1 : 0) != uTurn) return; vec3 base = mix(E, uP, over()); float far = 772.; if (low) far = min(${f(SEA)} / d.y + (-base.y) / d.y, 772.) - (type == 6 ? .25 : 0.); if (low && far < 0.) return;
   vec3 X = base + d * far; vec2 q = onCanvas(base == E ? X : E + d * 700.);                       // inside his picture his own strokes do it
   vec2 qs = vec2(d.x / d.z * F + IMG.x * .5, HOR - d.y / d.z * F); if (type != 5 && !open_ && d.z > 0. && qs.x > 0. && qs.x < IMG.x && qs.y > 0. && qs.y < IMG.y) {
     float edge = clamp((min(min(qs.x, IMG.x - qs.x), qs.y) - 14. - 200. * fract(seed * 5.3)) / 14., 0., 1.), keep = mix(1., edge, over()); if (type == 0 || type == 1) keep *= 1. - n; g *= low ? max(1. - keep, max(smoothstep(.08, .30, moved(X) + (fract(seed * 9.1) - .5) * .08), gone(seed))) : 1. - keep; }
