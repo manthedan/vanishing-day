@@ -96,12 +96,12 @@ export default {
   },
   walk(x, z, S, w) {
     const { boxes = [] } = w.state, f = w.state.far ?? far(S.z); x = clamp(x, -15, 42); z = clamp(z, -26, 113); if (z > TOP[1]) x = clamp(x, TOP[0] - 13, TOP[0] + 13);
-    const inside = (b, x, z) => { const X = x - b.x, Z = z - b.z, u = X * b.c - Z * b.s, v = X * b.s + Z * b.c; return Math.abs(u) < b.w && Math.abs(v) < b.d ? [u, v] : null; };
+    const LEAN = .01, inside = (b, x, z, by = 0) => { const X = x - b.x, Z = z - b.z, u = X * b.c - Z * b.s, v = X * b.s + Z * b.c; return Math.abs(u) < b.w - by && Math.abs(v) < b.d - by ? [u, v] : null; };      // LEAN: whoever was put back to a wall stands on its very edge, and rounding may say inside. That is not in there yet
     for (let i = 0; i < 2; i++) for (const b of boxes) {
-      const q = inside(b, x, z); if (!q || b.loose(f) > .55) continue; const o = inside(b, S.x, S.z); if (o) continue;                                  // never hold somebody who is already in there
-      const X = S.x - b.x, Z = S.z - b.z, u = X * b.c - Z * b.s, v = X * b.s + Z * b.c; if (Math.abs(u) >= b.w) q[0] = Math.sign(u) * b.w; else q[1] = Math.sign(v) * b.d; x = b.x + q[0] * b.c + q[1] * b.s; z = b.z - q[0] * b.s + q[1] * b.c;
+      const q = inside(b, x, z); if (!q || b.loose(f) > .55) continue; if (inside(b, S.x, S.z, LEAN)) continue;                                  // never hold somebody who is already in there
+      const X = S.x - b.x, Z = S.z - b.z, u = X * b.c - Z * b.s, v = X * b.s + Z * b.c; if (Math.abs(u) >= b.w - LEAN) q[0] = Math.sign(u) * b.w; else q[1] = Math.sign(v) * b.d; x = b.x + q[0] * b.c + q[1] * b.s; z = b.z - q[0] * b.s + q[1] * b.c;
     }
-    return boxes.some((b) => inside(b, x, z) && b.loose(f) <= .55 && !inside(b, S.x, S.z) && (Math.abs(inside(b, x, z)[0]) < b.w - .01 && Math.abs(inside(b, x, z)[1]) < b.d - .01)) ? [S.x, S.z] : [x, z];
+    return boxes.some((b) => b.loose(f) <= .55 && inside(b, x, z, LEAN) && !inside(b, S.x, S.z, LEAN)) ? [S.x, S.z] : [x, z];
   },
   tour: [[0, .6, -4.1, -.07, -.01], [2.9, 0, 0, 0, 0], [4.6, 0, 0, 0, 0], [7.6, .35, 5, .04, 0], [10.7, 1.2, 10, 1.6, .04], [12.4, 1.5, 12.8, 2.75, .02], [14, 1.9, 15.4, 2.7, .02], [17, 3, 20.4, 1.1, .05], [19.3, 3.9, 24, .72, .05], [23.5, 8, 29.5, .72, .06], [27.7, 14, 33, .52, .08], [32.8, 18.6, 40, .16, .1], [38.9, 19.3, 50, .02, .18], [45.3, 15.9, 60, -.08, .26],
     [51.4, 14.6, 70, -.2, .27], [57.7, 11.6, 80, -.36, .27], [64.4, 7, 90, -.32, .2], [68.2, 4.8, 95.6, -.12, .07], [70.6, 4, 98, 0, 0], [73, 4, 98, 0, 0], [76, 4, 98, 1.6, -.04], [78.6, 4, 98, 3.05, -.11], [82, 4, 98, 3.2, -.12]],
