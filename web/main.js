@@ -88,7 +88,7 @@ function show(dt) {
   if (S.world.failed) before(outer(S.world)); const ready = S.world.ready; canvas.classList.toggle('blink', blinking || !ready); $('loading').hidden = ready || blinking; if (ready) { move(dt, want()); render(S); }
 }
 function frame(now) {
-  requestAnimationFrame(frame); const raw = (now - then) / 1000; then = now; if (S.frozen || lost) return;
+  requestAnimationFrame(frame); const raw = (now - then) / 1000; then = now; if (S.frozen || lost || gl.isContextLost()) return;      // the page is told that the card has gone a moment after it went
   show(Math.min(raw, .05)); if (now > tock) { tock = now + 300; stock(); caption(); listen(); }
   // Slower machines get fewer pixels, then fewer strokes: every second or so spent below 27 frames a second takes one step down. Time spent hanging a new world doesn't count.
   slow = busy || ask.has('full') ? 0 : raw > 1 / 27 ? slow + Math.min(raw, .4) : Math.max(0, slow - raw * 2);
