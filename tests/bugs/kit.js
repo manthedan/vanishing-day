@@ -38,11 +38,14 @@ export async function keep(name, v) {
 }
 // How large to draw, in pixels.
 export function size(w, h) { view.style.width = w + 'px'; view.style.height = h + 'px'; }
-// How two views from the same spot differ, in patches of (2r + 1) x (2r + 1) blocks, worst first. Differences are averaged with their sign, so brush marks that shifted a little cancel out and a thing that came or went doesn't.
+// How two views from the same spot differ, in patches of (2r + 1) x (2r + 1) blocks, worst first. Differences are averaged with their sign, so brush marks that shifted a little cancel out and a thing that came or went doesn't. rest: how much light and dark there is in the patch anyway, in the quieter of the two views.
 export function patches(a, b, { cell = 14, r = 1, skip = null } = {}) {
-  const W = a.w / cell | 0, H = a.h / cell | 0, s = new Float64Array(W * H * 3), n = new Float64Array(W * H), out = [];
-  for (let y = 0; y < H * cell; y++) for (let x = 0; x < W * cell; x++) { const i = y * a.w + x; if (skip?.(i, x, y)) continue; const j = (y / cell | 0) * W + (x / cell | 0); n[j]++; for (let k = 0; k < 3; k++) s[j * 3 + k] += a.c[i * 4 + k] - b.c[i * 4 + k]; }
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let m = 0; const d = [0, 0, 0]; for (let v = Math.max(0, y - r); v <= Math.min(H - 1, y + r); v++) for (let u = Math.max(0, x - r); u <= Math.min(W - 1, x + r); u++) { const j = v * W + u; m += n[j]; for (let k = 0; k < 3; k++) d[k] += s[j * 3 + k]; } if (m > cell * cell * (r + 1) ** 2) out.push({ d: Math.max(...d.map((q) => Math.abs(q / m))), x: x * cell, y: y * cell }); }
+  const W = a.w / cell | 0, H = a.h / cell | 0, N = W * H, s = new Float64Array(N * 3), l = new Float64Array(N * 2), q = new Float64Array(N * 2), n = new Float64Array(N), out = [];
+  for (let y = 0; y < H * cell; y++) for (let x = 0; x < W * cell; x++) { const i = y * a.w + x; if (skip?.(i, x, y)) continue; const j = (y / cell | 0) * W + (x / cell | 0); n[j]++; let e = 0, f = 0; for (let k = 0; k < 3; k++) { const c = a.c[i * 4 + k], d = b.c[i * 4 + k]; s[j * 3 + k] += c - d; e += c; f += d; } e /= 3; f /= 3; l[j * 2] += e; l[j * 2 + 1] += f; q[j * 2] += e * e; q[j * 2 + 1] += f * f; }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let m = 0; const d = [0, 0, 0], L = [0, 0], Q = [0, 0]; for (let v = Math.max(0, y - r); v <= Math.min(H - 1, y + r); v++) for (let u = Math.max(0, x - r); u <= Math.min(W - 1, x + r); u++) { const j = v * W + u; m += n[j]; for (let k = 0; k < 3; k++) d[k] += s[j * 3 + k]; for (let k = 0; k < 2; k++) { L[k] += l[j * 2 + k]; Q[k] += q[j * 2 + k]; } }
+    if (m > cell * cell * (r + 1) ** 2) out.push({ d: Math.max(...d.map((q) => Math.abs(q / m))), rest: Math.sqrt(Math.max(0, Math.min(Q[0] / m - (L[0] / m) ** 2, Q[1] / m - (L[1] / m) ** 2))), x: x * cell, y: y * cell });
+  }
   return out.sort((p, q) => q.d - p.d);
 }
 // Put a box round what went wrong, so that the picture shows it.
