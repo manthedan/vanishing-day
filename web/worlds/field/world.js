@@ -36,6 +36,7 @@ export default {
     }
     float worn = trodden(xz);                                           // the wheat is flattened in front of the pictures that stand in this field
     if (worn > .5 + (e.z - .5) * .3) { s.heff = 1.7; s.y = gy + .03 + .1 * k.y; s.ax = normalize(vec3(k.x - .5, .06, k.z - .5)); s.thin = .7; s.L *= 1.1; s.grp = h.z < .5 ? G_path_light : h.z < .8 ? G_wheat_up : G_path_green; s.shade = .94; return; }
+    if (uMode == 0) s.g *= smoothstep(0., .6, uP.z / K);               // on the way up to the picture his own wheat and grass are all there is; ours only from where he stood
     float crop = clamp(sd / .55, 0., 1.) * (1. - .8 * worn), top = .95 * crop, up = 1. - .8 * k.y * k.y * (1. - .6 * far); s.flat_ = false; s.heff = .9 + .9 * (1. - smoothstep(.3, 1.2, sd));
     s.phi = mix(-.35, 1.05, smoothstep(.22, .62, vnoise(xz * .09 + 5.))) + (e.x - .5) * .5;            // which way this patch of crop leans
     if (B.g > .5) { s.grp = G_bush; top = .6 * crop; s.L *= .95; }
