@@ -32,10 +32,11 @@ export const fewer = ({ list }) => list.map((_, i) => ({ list: list.filter((_, j
 export default {
   says: 'whatever happens to a world, in whatever order (built, freed, reset, visited, the graphics card taken away and given back), afterwards it draws the same as a fresh one',
   first: (w) => { before.set(w, views(w)); },
-  // One list that always holds the dangerous things, in a random order, and a long visit that ends inside; and one that may hold anything.
+  // One list that always holds the dangerous things, in a random order, and a visit that ends inside; two long guided visits, broken off somewhere; and one list that may hold anything.
   cases: (w, r) => {
     const mixed = [['lose', r() < .6 ? 0 : round(r() * 40, 0)], ['free'], ['reset']].map((q) => [r(), q]).sort((a, b) => a[0] - b[0]).flatMap(([, q]) => [['build', round(r() * 60, 0)], q]);
-    return [{ list: [...mixed, ['build'], ['tour', round(45 + r() * 30, 0)], ['stay', 4]] }, { list: Array.from({ length: 6 }, () => some(r)) }];
+    const long = () => ({ list: [['build'], ['tour', round(40 + r() * 40, 0)]] });
+    return [{ list: [...mixed, ['build'], ['stay', 4]] }, long(), long(), { list: Array.from({ length: 6 }, () => some(r)) }];
   },
   async check(w, { list }) {
     w.free(); await live(w, list); try { await settle(w); } catch (e) { return { what: `it could not be hung again: ${e.message}` }; } const now = views(w), old = before.get(w);
