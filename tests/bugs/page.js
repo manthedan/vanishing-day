@@ -6,11 +6,11 @@
 //   check    async (world, case) => null when it holds, otherwise { what, view? }: what went wrong, and a picture of it
 //   simpler  (case) => simpler cases, simplest first; a failing case is replaced by the first of these that still fails, until none does
 //   first    (world) => what to remember of a world before anything else is done with it
-//   late     true for what must wait until all worlds have had their turn, because it loads them once more
+//   late     true for what must wait until everything else is done, because it loads every world once more, and some keep their ground outside of themselves
 //   once     true when it is about the whole museum and not one world at a time
 import { p, S, root, rand, seedOf, fresh, around, keep, say, probe } from './kit.js';
 
-export const FAMILIES = ['labels', 'files', 'hall', 'crossing', 'edge', 'far', 'behind', 'close', 'still', 'ways', 'tours', 'lives', 'memory'];
+export const FAMILIES = ['labels', 'files', 'hall', 'crossing', 'edge', 'far', 'behind', 'close', 'still', 'ways', 'tours', 'lives', 'memory', 'loading'];
 const family = async (n) => ({ name: n, ...(await import(`./families/${n}.js`)).default });
 
 const key = (c) => JSON.stringify(Object.entries(c).filter(([, v]) => v !== 0).sort());
@@ -34,7 +34,7 @@ export async function run({ page = 0, families = FAMILIES, worlds, whole = false
   };
   const now = list.filter((f) => !f.once && !f.late), late = list.filter((f) => f.late);
   if (now.length) for (const w of all) { await p.only(...around(w)); for (const f of now) await f.first?.(w); for (const f of now) { if (!f.alone) await p.only(...around(w)); await one(f, w); } }
-  for (const w of all) for (const f of late) await one(f, w); if (whole) for (const f of list.filter((f) => f.once)) await one(f, null);
+  if (whole) for (const f of list.filter((f) => f.once)) await one(f, null); for (const w of all) for (const f of late) await one(f, w);
   await tell({ done: true, errors: probe.errors });
 }
 window.bugs = { run, FAMILIES, family };
