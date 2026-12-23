@@ -1,10 +1,10 @@
-// The page under test, served to one browser: web/ as it is, the test code under /_bugs/, the painters' notes under /_notes/, and one extra script tag so that the probe is there before the museum starts.
+// The page under test, served to one browser: web/ as it is, the test code under /_bugs/, the painters' notes under /_notes/, and one extra script tag so that the probe is there before the museum starts (two with ?othercard, see othercard.js).
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const KIND = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.md': 'text/plain; charset=utf-8' };
-const TAG = '<script src="/_bugs/probe.js"></script>\n';
+const TAG = (n) => `<script src="/_bugs/${n}.js"></script>\n`;
 
 // root: the checkout. over: a folder whose files take the place of those in web/ (to try an older or a broken version of a file without touching the checkout). said(name, body): what the page reports.
 export async function serve({ root, over = null, port = 0, said = () => {} }) {
@@ -16,10 +16,10 @@ export async function serve({ root, over = null, port = 0, said = () => {} }) {
   };
   const server = http.createServer(async (q, a) => {
     try {
-      const asked = decodeURIComponent(new URL(q.url, 'http://x').pathname), p = asked === '/' ? '/index.html' : asked;
+      const url = new URL(q.url, 'http://x'), asked = decodeURIComponent(url.pathname), p = asked === '/' ? '/index.html' : asked;
       if (q.method === 'POST') { const parts = []; for await (const c of q) parts.push(c); a.writeHead(204).end(); return await said(p.replace('/_bugs/say/', ''), Buffer.concat(parts)); }
       let body = await find(p); if (!body) return a.writeHead(404).end();
-      if (p === '/index.html') { const t = body.toString(); if (!t.includes('<script type="module"')) throw new Error('index.html has no module script to put the probe in front of'); body = t.replace('<script type="module"', TAG + '<script type="module"'); }
+      if (p === '/index.html') { const t = body.toString(); if (!t.includes('<script type="module"')) throw new Error('index.html has no module script to put the probe in front of'); body = t.replace('<script type="module"', TAG('probe') + (url.searchParams.has('othercard') ? TAG('othercard') : '') + '<script type="module"'); }
       a.writeHead(200, { 'Content-Type': KIND[path.extname(p)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' }).end(body);
     } catch (e) { console.error('server:', e); if (!a.headersSent) a.writeHead(500).end(); }
   });

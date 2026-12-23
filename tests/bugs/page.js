@@ -8,6 +8,7 @@
 //   first    (world) => what to remember of a world before anything else is done with it
 //   late     true for what must wait until everything else is done, because it loads every world once more, and some keep their ground outside of themselves
 //   once     true when it is about the whole museum and not one world at a time
+//   cards    true for what must also hold on another graphics card: it runs once more on the imitation in othercard.js
 import { p, S, root, rand, seedOf, fresh, around, keep, say, probe } from './kit.js';
 
 export const FAMILIES = ['labels', 'files', 'hall', 'crossing', 'edge', 'far', 'behind', 'close', 'still', 'ways', 'tours', 'lives', 'memory', 'visit', 'loading'];
@@ -20,10 +21,10 @@ async function shrink(f, w, one, bad, until) {
   for (let better = true; better && performance.now() < until;) { better = false; for (const s of f.simpler?.(one) ?? []) { if (performance.now() > until) break; if (seen.has(key(s))) continue; seen.add(key(s)); const b = await hold(f, w, s); if (b && !b.broken) { one = s; bad = b; better = true; break; } } }
   return [one, bad];
 }
-// page: which of the pages working side by side this is. whole: do what is about the whole museum here too. seed: any number. replay: try just this case. tries: at most so many cases per world.
-export async function run({ page = 0, families = FAMILIES, worlds, whole = false, seed = 1, replay = null, tries = Infinity }) {
+// page: which of the pages working side by side this is. whole: do what is about the whole museum here too. seed: any number. replay: try just this case. tries: at most so many cases per world. card: 'other' in the page with the imitated card.
+export async function run({ page = 0, families = FAMILIES, worlds, whole = false, seed = 1, replay = null, tries = Infinity, card }) {
   const list = []; for (const n of families) list.push(await family(n));
-  const all = worlds.map((n) => p.worlds.get(n) ?? (() => { throw new Error(`there is no world ${n}`); })()), tell = (r) => say('result', JSON.stringify({ page, ...r })); await p.still();
+  const all = worlds.map((n) => p.worlds.get(n) ?? (() => { throw new Error(`there is no world ${n}`); })()), tell = (r) => say('result', JSON.stringify({ page, card, ...r })); await p.still();
   const one = async (f, w) => {
     const t = performance.now(), cases = replay ? [replay] : (await f.cases?.(w, rand(seedOf(seed, f.name, w?.name ?? '')))) ?? [{}]; let n = 0;
     for (const c of cases.slice(0, tries)) {

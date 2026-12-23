@@ -32,7 +32,7 @@
     own.useProgram.call(g, p); own.uniform1i.call(g, own.getUniformLocation.call(g, p, 'd'), 7);
     const tex = (f) => { const t = own.createTexture.call(g); own.activeTexture.call(g, g.TEXTURE7); own.bindTexture.call(g, g.TEXTURE_2D, t); own.texStorage2D.call(g, g.TEXTURE_2D, 1, f, w, h); for (const k of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) own.texParameteri.call(g, g.TEXTURE_2D, k, g.NEAREST); return t; };
     const into = (t, a) => { const b = own.createFramebuffer.call(g); own.bindFramebuffer.call(g, g.FRAMEBUFFER, b); own.framebufferTexture2D.call(g, g.FRAMEBUFFER, a, g.TEXTURE_2D, t, 0); return b; };
-    const depth = tex(g.DEPTH24_STENCIL8), far = tex(g.R32F); return kit = { g, w, h, p, depth, a: into(depth, g.DEPTH_STENCIL_ATTACHMENT), b: into(far, g.COLOR_ATTACHMENT0), vao: own.createVertexArray.call(g), buf: new Float32Array(w * h * 4) };
+    const depth = tex(probe.other ? g.DEPTH32F_STENCIL8 : g.DEPTH24_STENCIL8), far = tex(g.R32F); return kit = { g, w, h, p, depth, a: into(depth, g.DEPTH_STENCIL_ATTACHMENT), b: into(far, g.COLOR_ATTACHMENT0), vao: own.createVertexArray.call(g), buf: new Float32Array(w * h * 4) };
   }
   G.blitFramebuffer = function (...a) {
     if (probe.want && a[8] === this.COLOR_BUFFER_BIT) {
