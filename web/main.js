@@ -105,6 +105,8 @@ window.portal = {
   S, scene, quality, worlds: W, place, walk, tourOf, step: (dt) => move(dt, { x: 0, z: 0, turn: 0 }), render: () => render(S),
   // Wait until a world (and everything around it) can be drawn.
   async need(...names) { for (const n of names) { const w = W.get(n); if (!w) throw new Error('no world ' + n); await w.load(); if (!w.ready) await w.build(); } return true; },
+  // Stop the clock and let whatever is being hung finish; keep just these worlds on the graphics card.
+  async still() { S.frozen = true; stopTour(); while (busy) await busy; }, async only(...names) { for (const w of W.values()) if (!names.includes(w.name)) w.free(); return this.need(...names); },
   // Stand at (x, z) in a world's own metres, facing yaw (0 = into the picture, positive = to the right), and draw one still frame.
   // z up to the canvas plane counts as outside, looking in; pass { away: true } to stand behind the frame, inside the world.
   async pose(x, z, yaw = 0, pitch = 0, { world = hung[0].name, away, time = 20, steps = 0 } = {}) {
