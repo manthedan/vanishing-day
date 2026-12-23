@@ -97,6 +97,8 @@ export const WITNESSES = [
   ['stories', 'the cat sits with nobody', ['worlds/garden/cat.js', "if (c.guided) { c.mode = 'walk'; c.wait = 8;", 'if (c.guided) { c.wait = 8;'], 'garden', { story: 'the cat sits with nobody at its side', seed: 385801 }],
   ['stories', 'lightning never comes at once', ['worlds/jungle/world.js', 'if (s.flashT >= 0) { s.flashT = -1; s.flashAt = w.time + 9 + s.r() * 11; } }      //', '}      //'], 'jungle', { story: 'lightning never comes at once', seed: 1 }],
   ['stories', 'no tiger lets you come close', ['worlds/jungle/world.js', "if (c.mode !== 'leap' && d <", "if (c.mode === 'sit' && d <"], 'jungle', { story: 'no tiger lets you come close', seed: 476354 }],
+  ['stories', 'every visit has its sheets', ['worlds/ejiri/world.js', 'else { s.land = null; s.T', 'else { s.T'], 'ejiri', { story: 'every visit has its sheets', seed: 1 }],
+  ['stories', 'what lies on the ground stays there', ['worlds/ejiri/world.js', 's.land === null && T > 2', '!(s.land >= 0) && T > 2'], 'ejiri', { story: 'what lies on the ground stays there', seed: 1 }],
 ];
 
 const { values: o, positionals: asked } = parseArgs({ allowPositionals: true, options: { law: { type: 'string', default: '' }, session: { type: 'string', default: 'museum-bugs' } } }), BENCH = (await readdir(path.join(HERE, 'bench'))).map((f) => f.slice(0, -4));
