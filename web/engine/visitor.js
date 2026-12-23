@@ -40,7 +40,7 @@ export function tourOf(w) { return (w.def.tour ?? [[0, 0, -4, 0, 0], [5, 0, 0, 0
 // The corners to go by so as not to walk through a bench on the way from one place in the hall to another.
 function roundBenches([x0, z0], [x1, z1]) {
   const out = []; for (const [bx, bz] of [...scene.root.plan?.benches ?? []].sort((a, b) => Math.abs(a[1] - z0) - Math.abs(b[1] - z0))) {
-    let hit = false; for (let i = 1; i < 60; i++) hit ||= Math.abs(mix(x0, x1, i / 60) - bx) < .62 && Math.abs(mix(z0, z1, i / 60) - bz) < 1.45; if (!hit) continue;
+    let hit = false; for (let i = 1; i < 60; i++) hit ||= Math.abs(mix(x0, x1, i / 60) - bx) < .78 && Math.abs(mix(z0, z1, i / 60) - bz) < 1.6; if (!hit) continue;
     const by = (s) => [[x0, z0], [x1, z1]].filter(([, z]) => (z - bz) * s < 1.5).map(([x]) => [bx + (x < bx ? -.7 : .7), bz + s * 1.6]), long = (c) => [...c, [x1, z1]].reduce(([d, x, z], [a, b]) => [d + Math.hypot(a - x, b - z), a, b], [0, x0, z0])[0], [a, b] = [by(1), by(-1)], way = long(a) < long(b) ? a : b;
     out.push(...way.filter(([x], i) => !i || x !== way[i - 1][0])); [x0, z0] = out.at(-1) ?? [x0, z0];
   }
