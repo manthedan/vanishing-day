@@ -12,17 +12,17 @@ mat3 about(vec3 k, float a) { float c = cos(a), s = sin(a), t = 1. - c; return m
 
 // Behind the strokes: the sky turns into bare canvas, and past the edge of the hill there is only that, all the way down.
 export const background = (D, def, sh) => {
-  const [v, f] = sh.background(D, def), swap = (s, a, b) => { if (!s.includes(a)) throw new Error('background: ' + a); return s.replace(a, b); }; let g = f.replace(/vec3 skyAt\(vec3 d\)[^\n]*\n/, '');
-  g = swap(g, 'void main() {', `uniform sampler2D uExtra2;
+  const [v, f] = sh.background(D, def);
+  return [v, sh.swap(f, [sh.skyAt + '\n', ''], ['void main() {', `uniform sampler2D uExtra2;
 vec3 skyAt(vec3 d) {
   float el = asin(clamp(d.y, -1., 1.)), x = atan(d.x, d.z) / 6.2831853 + .5; vec3 a = textureLod(uSky, vec2(x, clamp((90. - degrees(el)) / 96., .004, .99) * .5), 0.).rgb, b = textureLod(uExtra2, vec2(x, clamp(.5 - el / 3.14159, .004, .996) * .5), 0.).rgb;
   float t = turned(d); if (d.y < 0.) t = mix(t, 1., smoothstep(-.02, -.2, d.y)); return mix(a * .82, b * .97, t);
 }
 void main() {
-  float haze = 0.;`);
-  g = swap(g, `if (p.y < terrain(p.xz) + 0.) break; k *= 1.16; }`, `if (p.y < terrain(p.xz) && p.z < edge(p.x)) break; k *= 1.16; if (d.y > 0. && p.y > 24.) k = 999.; } if (k <= REACH) { float a = k / 1.16; for (int i = 0; i < 6; i++) { float m = .5 * (a + k); vec3 p = uP + d * m; if (p.y < terrain(p.xz) && p.z < edge(p.x)) k = m; else a = m; } }`); g = swap(g, `if (d.y < .06)`, `if (d.y < .55)`); g = swap(g, 'c = tone(X);', 'c = tone(X); haze = smoothstep(80., 160., k) * max(turned(d), smoothstep(.12, .4, uFar)); c = mix(c, skyAt(normalize(vec3(d.x, max(d.y, .02), d.z))), haze);'); g = swap(g, 'gl_FragDepth = k > 0. &&', 'gl_FragDepth = k > 0. && haze < .5 &&');
-  g = swap(g, `d.y < -.004 ? REACH : 0.`, `d.y < -.004 && uP.z + d.z * REACH < edge(uP.x + d.x * REACH) ? REACH : 0.`);
-  return [v, g];
+  float haze = 0.;`],
+    [`if (p.y < terrain(p.xz) + 0.) break; k *= 1.16; }`, `if (p.y < terrain(p.xz) && p.z < edge(p.x)) break; k *= 1.16; if (d.y > 0. && p.y > 24.) k = 999.; } if (k <= REACH) { float a = k / 1.16; for (int i = 0; i < 6; i++) { float m = .5 * (a + k); vec3 p = uP + d * m; if (p.y < terrain(p.xz) && p.z < edge(p.x)) k = m; else a = m; } }`],
+    ['if (d.y < .06)', 'if (d.y < .55)'], ['c = tone(X);', 'c = tone(X); haze = smoothstep(80., 160., k) * max(turned(d), smoothstep(.12, .4, uFar)); c = mix(c, skyAt(normalize(vec3(d.x, max(d.y, .02), d.z))), haze);'], ['gl_FragDepth = k > 0. &&', 'gl_FragDepth = k > 0. && haze < .5 &&'],
+    ['d.y < -.004 ? REACH : 0.', `d.y < -.004 && uP.z + d.z * REACH < edge(uP.x + d.x * REACH) ? REACH : 0.`])];
 };
 
 // Houses, trees, fences, hills: every stroke belongs to a part (a wall, a roof, one shutter, one outline), and each part lets go in its own way.
