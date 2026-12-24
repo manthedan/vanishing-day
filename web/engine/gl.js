@@ -53,11 +53,13 @@ export async function textureInSteps(src, how = {}) {
   }
   bind(); finish(t, how); await caughtUp(); return t;
 }
-export function buffer(data, layout, instanced, usage = gl.STATIC_DRAW) {
+export function buffer(data, layout, instanced, usage = gl.STATIC_DRAW, stride = layout.reduce((x, y) => x + y) * data.BYTES_PER_ELEMENT) {
   const a = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(a); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, usage);
-  const stride = layout.reduce((x, y) => x + y) * 4; let off = 0;
-  layout.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride, off); if (instanced) gl.vertexAttribDivisor(i, 1); off += n * 4; });
-  gl.bindVertexArray(null); return { a, b, n: data.length * 4 / stride };
+  feed(b, layout, stride, instanced ? 1 : 0, 0, data.BYTES_PER_ELEMENT === 2 ? gl.UNSIGNED_SHORT : gl.FLOAT); gl.bindVertexArray(null); return { a, b, n: data.byteLength / stride };
+}
+// The numbers of buffer b go to the shader's inputs, from input first on, as many to each as layout says. each: 1 when all corners of a stroke get the same row, 0 when every corner has its own.
+export function feed(b, layout, stride, each = 1, first = 0, type = gl.FLOAT) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, b); let at = 0; layout.forEach((n, i) => { gl.enableVertexAttribArray(first + i); gl.vertexAttribPointer(first + i, n, type, false, stride, at); gl.vertexAttribDivisor(first + i, each); at += n * (type === gl.FLOAT ? 4 : 2); });
 }
 // Other numbers into a buffer that is there already; of a long list only the first so many.
 export const refill = ({ b }, data, count = data.length) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, count); };
