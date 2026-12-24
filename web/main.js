@@ -12,7 +12,7 @@ const ask = new URLSearchParams(location.search), only = ask.get('world')?.split
 let lost = true, waiting = 0, running = false, card = 0;                 // lost: there is no card to draw on, or not everything that all worlds share is on it yet. card: how many there have been
 const say = (m) => { $('note').textContent = m; $('note').hidden = false; $('loading').hidden = true; };
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; clearTimeout(waiting); waiting = setTimeout(() => say('The graphics card let go of the picture. Reload the page to hang it again.'), 6000); });
-canvas.addEventListener('webglcontextrestored', () => { clearTimeout(waiting); if (scene.root) open(); });
+canvas.addEventListener('webglcontextrestored', () => { clearTimeout(waiting); if (S.world) open(); });            // before the first picture has come there is nothing to hang yet: the page opens by itself then
 
 // ---------- hanging the pictures ----------
 // To hang, a picture needs what museum.js says of it and its flat.jpg. Its world comes when you come near.
@@ -21,7 +21,8 @@ for (const name of [...hall, ...Object.values(inside).flat().map((c) => c.world)
 for (const [name, list] of Object.entries(inside)) for (const { world, at, yaw } of list) {
   const p = W.get(name), c = W.get(world); c.parent = p; p.kids.push(c); c.at = at; c.pose = { x: at[0] - 3.2 * Math.sin(yaw), z: at[1] - 3.2 * Math.cos(yaw), y: 0, yaw };      // y: once p has come, and knows how high its ground is there
 }
-if (!gl.isContextLost()) prepare(); const hung = hall.map((n) => W.get(n)).filter(Boolean), coming = new Set(W.values()), buttons = new Map(); let lines = 0;
+try { if (!gl.isContextLost()) prepare(); } catch (e) { if (!gl.isContextLost()) throw e; }      // the card can go at any moment; then open() makes them again
+const hung = hall.map((n) => W.get(n)).filter(Boolean), coming = new Set(W.values()), buttons = new Map(); let lines = 0;
 // Fetch one picture. One that can't be had is left off the wall, and so is what stands inside it.
 async function come(w) {
   coming.delete(w); try { await fetchThumb(w); if (!lost) fill(w); return true; } catch (e) { console.warn('not hung:', w.name, e); if (only) say(`${w.name}: ${e.message}`); for (const v of [...w.kids, w]) { v.card = { is: 'failed', why: e }; coming.delete(v); W.delete(v.name); buttons.get(v)?.remove(); takeDown(v); } if (w.parent === root) root.without(w); else if (w.parent) w.parent.kids = w.parent.kids.filter((v) => v !== w); return false; }
