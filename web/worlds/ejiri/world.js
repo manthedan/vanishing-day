@@ -2,6 +2,7 @@
 import { clamp, mix, ease, random, breathe, textureInSteps } from '../../engine/gl.js';
 import { emptyArray, quality, calm } from '../../engine/world.js';
 import { background, programs, STONE, CLEAR } from './print.js';
+import { pictures } from '../../museum.js';
 const DYKE = .3, BANK = .8, V3 = { add: (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit: (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); } };
 const place = (D, px, py, z) => [(px - 800) / D.F * z, D.EYE + (D.HOR - py) / D.F * z, z];
 
@@ -35,13 +36,9 @@ const STREAM = 104, GAP = 1.75, SPAN = STREAM * GAP, VIEWS = 8, HUT = [1.62, 20.
 const BLOCK = [];                                                    // what stops the visitor: x, z, radius
 
 export default {
-  about: {
-    who: 'Katsushika Hokusai', title: 'Ejiri in Suruga Province', when: 'Edo, about 1830–32',
-    lines: ['Colour woodblock print, from the Thirty-six', 'Views of Mount Fuji. The sheet he printed', 'is small, about 25 by 37 cm.', '', 'Hold on to your hat, step over the frame', 'and follow the papers.'],
-    credit: 'Scan: The Metropolitan Museum of Art, New York. The other views of Fuji: The Cleveland Museum of Art. All public domain (CC0).',
-  },
+  ...pictures.ejiri,
   DYKE: DYKE.toFixed(2), BANK: BANK.toFixed(2),
-  frame: { H: 1055, HOR: 503, HW: 2.1, EYE: 3.45 }, terrain: 'return 0.;', light: [1, .975, .92], sound: { wind: 1, leaves: .4 }, sky: false,
+  terrain: 'return 0.;', light: [1, .975, .92], sound: { wind: 1, leaves: .4 }, sky: false,
   files: { atlas: 'plate.jpg', sprites: 'cards.webp', sky: null, ground: null, map: 'map.png', grain: 'grain.jpg', views: 'views.jpg', reeds: 'reeds.bin' },
   height, background, programs, show: () => 0,
   eye(x, z) { return mix(3.45 - height(x, z), 1.6, ease(0, 4.5, Math.hypot(Math.max(0, Math.abs(x) - 4.6), z - 6.9))); },        // his height at the frame, your own a few steps from it, on every side

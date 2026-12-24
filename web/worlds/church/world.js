@@ -1,6 +1,7 @@
 // Vincent van Gogh, The Church at Auvers. The whole church stands here, built on the painting's own leaning lines, with the village below it and the wheat above.
 import { clamp, mix, ease, random, breathe, textureInSteps } from '../../engine/gl.js';
 import { vec, packTint } from '../../engine/brush.js';
+import { pictures } from '../../museum.js';
 const X0 = -72, Z0 = -58, EXT = 172;                                   // the ground plan covers this square, in metres
 const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * .25; };
 // The same formula three times: here, in GLSL below, and in paintings/church/land.py.
@@ -34,12 +35,7 @@ const LETTERS = { V: [[0, 1, .5, 0], [.5, 0, 1, 1]], I: [[.5, 0, .5, 1]], N: [[0
 const pile = (n) => { let a = new Float32Array(n), at = 0; return { push(...v) { if (at + v.length > a.length) { const b = new Float32Array(a.length * 1.5 | 0); b.set(a); a = b; } for (let i = 0; i < v.length; i++) a[at++] = v[i]; }, done: () => a.slice(0, at) }; };
 
 export default {
-  about: {
-    who: 'Vincent van Gogh', title: 'The Church at Auvers', when: 'Auvers-sur-Oise, June 1890',
-    lines: ['Oil on canvas, 94 × 74 cm. Musée d’Orsay, Paris.', '', 'Take either path: both go round.', 'Behind the church a lane climbs to the wheat.'],
-    credit: 'Scan: Google Art Project / Musée d’Orsay. Colours corrected with the help of a photograph by Jean-Pierre Dalbéra (CC BY 2.0).',
-  },
-  frame: { H: 2065, HOR: 1530, HW: 1.42 },
+  ...pictures.church,
   files: { sprites: 'sprites.webp', walls: 'walls.bin', bricks: 'bricks.bin', church: 'church.png', flat: 'flat.jpg' },
   height, terrain, skyish: 0, strip: '.02, .35', sound: { wind: .7, leaves: .35 }, light: [1, .99, .95],
   tone: plan + `vec3 tone(vec3 X) {

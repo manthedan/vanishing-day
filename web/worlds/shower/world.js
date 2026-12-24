@@ -6,15 +6,11 @@ import * as T from './timber.js';
 import * as K from './ink.js';
 import * as Folk from './folk.js';
 import * as VG from './vango.js';
+import { pictures } from '../../museum.js';
 const smooth = (from, to, dt, rate) => from + (to - from) * (1 - Math.exp(-rate * dt));
 
 export default {
-  about: {
-    who: 'Utagawa Hiroshige', title: 'Sudden Shower over Shin-Ōhashi Bridge and Atake', when: 'Edo, ninth month of 1857',
-    lines: ['Colour woodblock print, here about four times', 'its real size. From One Hundred Famous Views of Edo.', '', 'Take the steps down to the river and cross the bridge.', 'Someone on the other side has been copying.'],
-    credit: 'Scans: Wikimedia Commons; Bridge in the Rain (after Hiroshige), 1887, Van Gogh Museum, Amsterdam (Vincent van Gogh Foundation).',
-  },
-  frame: { H: 2467, HOR: 640, HW: .645 },
+  ...pictures.shower,
   files: { sky: null, ground: null, sprites: 'sprites.webp', clean: 'clean.jpg', label: 'label.png', ink: 'ink.webp', grain: 'grain.webp', vg: 'vg.jpg', border: 'border.webp' },
   sky: false, height: P.height, walk: (x, z, S) => P.walk(x, z, S), sound: { wind: .25, rain: 1, water: .35 }, light: [.84, .90, .96],
   terrain: 'return -9.5;', solids: VG.solids, lay: K.inkV + VG.lay, solidTint: K.inkV + VG.solidTint, skyTint: K.inkV + VG.skyTint, rings: 7,

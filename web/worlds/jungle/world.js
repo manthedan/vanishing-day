@@ -4,6 +4,7 @@ import { emptyArray, hand, laySky, layStrokes } from '../../engine/world.js';
 import { packTint } from '../../engine/brush.js';
 import * as L from './leaves.js';
 import { plant, house, chunks, pathDist, PATH } from './grow.js';
+import { pictures } from '../../museum.js';
 
 const [X0, X1, Z0, Z1] = L.BOX, MW = 208, MH = 352;                    // a small plan of the ground: how far from the way through, how far from the pool
 const plan = `
@@ -15,12 +16,7 @@ export const LAIRS = [[4.9, 15.6, 1, 1.2, 12], [-7.2, 20.2, 0, -2.2, 20], [-3.6,
 const wallDist = (x, z) => Math.min(x - X0, X1 - x, z - Z0, Z1 - z);
 
 export default {
-  about: {
-    who: 'Henri Rousseau', title: 'Tiger in a Tropical Storm (Surprised!)', when: 'Paris, 1891',
-    lines: ['Oil on canvas, here a little over twice its', 'real size. National Gallery, London.', '', 'He never saw a jungle. Push the leaves aside', 'and find out where he did see it.'],
-    credit: 'Scan: National Gallery, London. Beyond the glass: Rousseau, Myself: Portrait-Landscape, 1890, National Gallery Prague.',
-  },
-  frame: { H: 1279, HOR: 630, HW: 1.8 },
+  ...pictures.jungle,
   files: { ground: null, sprites: 'sprites.webp', leaves: 'leaves.webp', paris: 'paris.webp' },
   terrain: L.TERRAIN, height: L.height, skyish: 0, lift: 0, reach: 90, sky: false,
   sound: { wind: .8, leaves: .9, rain: 1, water: 0 }, light: [.86, .92, .84],

@@ -7,10 +7,11 @@ import { Wash, washMain, washMirror, skyMirror, MOVE, GUARD, TURNED, DEPTH, MOVE
 import { pool, touches, mirrorTarget } from './water.js';
 import { town } from './town.js';
 import { makeMoving, stepMoving, EASEL } from './moving.js';
+import { pictures } from '../../museum.js';
 
 let W = null;                                                              // this world, once it is laid out
 const swap = (s, a, b) => { if (!s.includes(a)) console.warn('harbour: the engine changed, look at', a); return s.replace(a, b); };
-const ROCKS = [21, 22, 23, 24, 25, 26, 27, 28, 29], F = 1600 * 3.2 / 3.6, HOR = 467;
+const ROCKS = [21, 22, 23, 24, 25, 26, 27, 28, 29], F = 1600 * 3.2 / 3.6, { HOR } = pictures.harbour.frame;
 const fromFrame = (x, z) => Math.hypot(Math.max(Math.abs(x) - .5, 0), z - 2);
 
 // The bare ground between the strokes, and what grows or lies where.
@@ -46,12 +47,7 @@ async function screen(w) {
 }
 
 export default {
-  about: {
-    who: 'Berthe Morisot', title: 'The Harbor at Lorient', when: 'Lorient, summer 1869',
-    lines: ['Oil on canvas, 43.5 × 73 cm. National Gallery of Art,', 'Washington. The woman in white is her sister Edma.', '', 'Follow the parapet, cross the plank bridge,', 'then look back at where you came in. And look again.'],
-    credit: 'Scan: National Gallery of Art, Washington (Ailsa Mellon Bruce Collection), public domain.',
-  },
-  frame: { H: 937, HOR, HW: 1.8, EYE: 1 },
+  ...pictures.harbour,
   files: { ground: null }, skyish: 0, light: [1, .985, .95], sound: { wind: .35, water: .8 }, full: 26, cover: 1,
   height: (x, z) => (W ? floor(W, x, z) : 0),
   eye: (x, z) => { const t = ease(.5, 3.4, fromFrame(x, z)), y = W ? floor(W, x, z) : 0; return mix(1 - y, 1.6, t); },

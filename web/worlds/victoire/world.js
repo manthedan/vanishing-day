@@ -3,6 +3,7 @@ import { clamp, mix, ease, random, breathe, textureInSteps } from '../../engine/
 import { vec } from '../../engine/brush.js';
 import { land, E2 } from './land.js';
 import { grow } from './things.js';
+import { pictures } from '../../museum.js';
 const lie = land.toString().replace(/^[\s\S]*?=>/, '').replace(/\bz < 18\. \? \.16 : 1\./, 'z < 18. ? .16 : 1.'), g1 = (v) => (Number.isInteger(v) ? v + '.' : String(v));
 const EY2 = land(E2.x, E2.z) + 1.6, SKY2 = [.54, .59, .54], X0 = -130, Z0 = -70, EXT = 260;
 
@@ -23,12 +24,7 @@ vec3 landColour(vec2 xz) { vec2 m = mapAt(xz); return textureLod(uGround, vec2(m
 `;
 
 export default {
-  about: {
-    who: 'Paul Cézanne', title: 'Mont Sainte-Victoire', when: 'near Aix-en-Provence, about 1904',
-    lines: ['Oil on canvas. The Cleveland Museum of Art.', 'He painted this mountain more than sixty times.', '', 'Go down through the trees to the valley, or', 'follow the bank to the left and find his pine.'],
-    credit: 'Scans: The Cleveland Museum of Art; The Courtauld, London.',
-  },
-  frame: { H: 1274, HOR: 800, HW: 1.7, EYE: 2.4 },
+  ...pictures.victoire,
   files: { mount: 'mount.bin', view2: 'view2.bin', courtauld: 'courtauld.jpg' },
   height: land, strip: '.02, .35', terrain: `float x = p.x, z = p.y; return ${lie};`,
   reach: 380, rings: 8, cover: 1, skyish: 0, full: 44,

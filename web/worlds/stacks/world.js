@@ -2,6 +2,7 @@
 // Seasons: 0 late summer, 1 white frost at sunrise, 2 snow under a golden sky, 3 snow in violet haze, and round to 0 again.
 import { clamp, mix, ease, random, breathe, textureInSteps } from '../../engine/gl.js';
 import { emptyArray } from '../../engine/world.js';
+import { pictures } from '../../museum.js';
 const PI = Math.PI, TAU = 2 * PI, RH = 170, RT = 56, SKY_STROKES = 30000, EASEL = 1.15;            // EASEL: how far each standing canvas is from its painter's eye
 const BL = [-11.6, 4.6], PLACES = new Float32Array([BL[0], -.16, BL[1], 1.2, -13.6, 0, 7.4, -1.95, -13.25, 0, 9.0, -1.75]);                       // Blanche; the canvases leaning in the grass, and the way they face
 const CUTS = new Float32Array([.0039, .0029, .9766, .7478, .002, .7507, .498, .9919, .502, .7507, .998, .9912]), wrap = (a, m = TAU) => ((a % m) + m) % m, four = (f) => [0, 1, 2, 3].map(f);
@@ -271,12 +272,7 @@ function now(w, V) {
 }
 
 export default {
-  about: {
-    who: 'Claude Monet', title: 'Wheatstacks', when: 'Giverny, 1889–1891',
-    lines: ['He kept several canvases going at once and changed', 'to the next as the light changed. Here the light', 'changes as you walk. Go round the stacks to the right,', 'and stop at each easel.'],
-    credit: 'Hill-Stead Museum, Farmington (two); National Gallery of Scotland; Metropolitan Museum of Art; Getty Museum; National Gallery of Australia; Blanche from a painting in the Los Angeles County Museum of Art. Scans: Wikimedia Commons.',
-  },
-  frame: { H: 963, HOR: 549.647, HW: 2.10008, EYE: 2.2 },
+  ...pictures.stacks,
   files: { sky: 'sky.jpg', sprites: 'figures.webp', ground: 'skydir.png', bare: 'bare.webp', maps: 'maps.webp', p1: 'frost.jpg', p2: 'gold.jpg', p3: 'violet.jpg', c1: 'frost.bin', c2: 'gold.bin', c3: 'violet.bin' },
   fade: 'vec2 fadeOf(float kind) { return kind == 13. ? vec2(.10, .26) : kind == 8. || kind == 9. ? vec2(.24, .52) : vec2(.40, .74); }', sky: false, skyish: 0, sway: 'float swayOf(float kind, vec3 X) { return kind == 7. ? .25 : 0.; }', sound: { wind: .5, leaves: .15 }, light: [1, .97, .92], full: 18,
   eye(x, z) { let d = 9; const st = this.state_; if (st) for (const [a, b] of st) d = Math.min(d, Math.hypot(x - a, z - b)); return mix(1.72, 2.2, ease(3.4, 6.4, d)) + .08 * ease(6, 1.5, Math.hypot(x - 9.76, z - 20.06)); },

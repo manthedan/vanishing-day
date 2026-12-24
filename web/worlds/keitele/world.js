@@ -3,6 +3,7 @@
 import { clamp, mix, ease, random, inOrder, gl } from '../../engine/gl.js';
 import { packTint } from '../../engine/brush.js';
 import { emptyArray, layStrokes } from '../../engine/world.js';
+import { pictures } from '../../museum.js';
 const { abs, sin, cos, hypot, exp, PI, min, max, floor, atan2, sqrt } = Math, TAU = 2 * PI, f = (v) => (Number.isInteger(v) ? v + '.' : String(v));
 const STRETCH = 2.5, WIDE = .86;                                       // reflections are 2.5 times as long as the things (measured on the island); the mirror sees a little wider than the eye
 const NEAR = [-48, 0, 96, 4], FAR = [-280, -10, 560, 16];              // ground.png: two maps of the ribbons. x0, z0, size, metres spanned by the distance
@@ -205,12 +206,7 @@ async function paintSky(w) {
 }
 
 export default {
-  about: {
-    who: 'Akseli Gallen-Kallela', title: 'Lake Keitele', when: 'Finland, 1905',
-    lines: ['The grey ribbons on the water, the painter said,', 'are the wake of Väinämöinen, the old singer of', 'the Kalevala, who has just rowed past.', '', 'The water will hold you. Step over the frame', 'and follow the wake.'],
-    credit: 'Scan: The National Gallery, London.',
-  },
-  frame: { H: 1241, HOR: 128, HW: 1.05, EYE: 5.2 },
+  ...pictures.keitele,
   files: { lake: 'lake.json' },
   terrain: SHAPE + ISLETS + RISE, height, background,
   // The painter looked from a height; out on the lake you stay a little above it, ashore you stand on your feet.

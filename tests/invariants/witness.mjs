@@ -50,7 +50,7 @@ export const WITNESSES = [
   ['downloads', "what can't be had is not asked for over and over", [WORLD, ".catch((e) => { this.card = { is: 'failed', why: e }; console.error", '.catch((e) => { console.error']],
   ['files', 'every file a world names is there', ['worlds/jatte/world.js', "figures: 'figures.webp'", "figures: 'figure.webp'"]],
   ['files', 'the picture has the shape of its frame', ['worlds/sun/flat.jpg', (b, file) => file('worlds/shower/flat.jpg')]],
-  ['files', 'the frame in world.js is the one the picture was measured in', ['worlds/sun/world.js', 'HOR: 358', 'HOR: 361']],
+  ['files', 'the frame in museum.js is the one the picture was measured in', ['museum.js', 'HOR: 358', 'HOR: 361']],
   ['files', 'the library of strokes has the size it says', ['worlds/sun/scene.json', json((s) => { s.atlas.size[0]++; })]],
   ['files', 'every row of the canvas is eight numbers', ['worlds/sun/canvas.json', json((s) => { s[5][5] = 0; })]],
   ['files', 'the sky is twice half as high as it is wide', ['worlds/train/sky.png', png(20, 1)]],

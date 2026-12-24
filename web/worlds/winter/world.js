@@ -4,6 +4,7 @@ import { quality } from '../../engine/world.js';
 const rest = () => new Promise((ok) => setTimeout(ok));                 // let the visitor's next frame through
 import { programs } from './paint.js';
 import { grow } from './wood.js';
+import { pictures } from '../../museum.js';
 const N = 1024, X0 = -512, Z0 = -400, ZC = 6.4, PRINTS = 420;
 let H = null;                                                           // height and visibility, one pair a metre
 const height = (x, z) => { if (!H) return 0; const a = clamp(x - X0 - .5, 0, N - 1.01), b = clamp(z - Z0 - .5, 0, N - 1.01), i = a | 0, j = b | 0, u = a - i, v = b - j, o = (j * N + i) * 2; return mix(mix(H[o], H[o + 2], u), mix(H[o + 2 * N], H[o + 2 * N + 2], u), v); };
@@ -13,12 +14,7 @@ const smoothLine = (P, step) => { const out = [], at = (i) => P[clamp(i, 0, P.le
 const TRAIL = smoothLine(TRACK, .5);
 
 export default {
-  about: {
-    who: 'Harald Sohlberg', title: 'Winter Night in the Mountains', when: 'Rondane, Norway, 1914',
-    lines: ['Oil on canvas. Nasjonalmuseet, Oslo.', '', 'It is quiet in there, and cold. Follow the ski', 'tracks down to the ice. Your own steps stay', 'in the snow. Wait a while: the night has', 'more in it than one star.'],
-    credit: 'Scan: Nasjonalmuseet, Oslo, by way of the Google Art Project (public domain).',
-  },
-  frame: { H: 1409, HOR: 850, HW: 2.0, EYE: 3.2 },
+  ...pictures.winter,
   files: { ground: 'ground.webp', land: 'land.webp', height: 'height.png', stars: 'stars.png' },
   sky: false, height, light: [.42, .62, 1], sound: { wind: .34 },
   // The painter stood on a bank and saw over the trees' feet; you come down from it as you walk in.

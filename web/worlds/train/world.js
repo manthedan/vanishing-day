@@ -8,17 +8,14 @@ import { buildTrain, HOME, MID, LENGTH } from './train.js';
 import { Weather, veilShader, rainShader, MOST } from './weather.js';
 import { buildLand } from './build.js';
 import { Sunset } from './sunset.js';
+import { pictures } from '../../museum.js';
 const { TX, WATER, RAIL, VIEW, SUNWARD } = at, SUN = [Math.sin(SUNWARD), 0, Math.cos(SUNWARD)];
 let S0 = null, low = false, shake = 0;                                   // the visitor, whether they stand below the bridge, how much it trembles
 
 const sound = { wind: .55, rain: .8, water: .5, leaves: 0 };
 export default {
-  about: {
-    who: 'J. M. W. Turner', title: 'Rain, Steam and Speed', when: 'The Great Western Railway, 1844',
-    lines: ['Oil on canvas. The National Gallery, London.', 'Brunel’s bridge at Maidenhead, five years old.', '', 'Mind the train. Then take the stairs down', 'to the river, and wait for the weather.'],
-    credit: 'Scans: The National Gallery, London.',
-  },
-  frame: { H: 1195, HOR: 645, HW: 2.1, EYE: 2.4 }, skyish: 0, reach: 260, rings: 9, cover: 1, full: 20, lift: 0,
+  ...pictures.train,
+  skyish: 0, reach: 260, rings: 9, cover: 1, full: 20, lift: 0,
   files: { ground: null, sprites: 'sprites.webp', veils: 'veils.webp', engine: 'engine.webp', engineRows: 'engine.json', dusk: 'dusk.png', tem: 'temeraire.jpg', temRows: 'temeraire.png' },
   terrain: at.terrain, height: (x, z) => at.level(x, z, low), eye: (x, z) => at.eyeUp(x, z) + shake, sound, light: [1, .97, .88],
   sway: 'float swayOf(float kind, vec3 X) { return 0.; }', fade: 'vec2 fadeOf(float kind) { return kind == 7. ? vec2(.5, .9) : kind > 9.5 && kind < 13.5 ? vec2(.16, .42) : vec2(.24, .54); }',

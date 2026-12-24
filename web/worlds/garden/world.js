@@ -3,6 +3,7 @@
 import { clamp, mix, ease, random, textureInSteps } from '../../engine/gl.js';
 import { plant } from './planting.js';
 import { makeCat } from './cat.js';
+import { pictures } from '../../museum.js';
 
 const SPOT = { x: .1, z: 4.75, yaw: .262, eye: 2 };                       // where the first version lines up with the garden
 // The garden's plan (ground.png, three squares on top of each other). 1: how far inside the bed, how far inside the sand walk, shade. 2: which way the brush went. 3: colour
@@ -45,13 +46,8 @@ function keep(w, x, z, r = .3) {
 }
 
 export default {
+  ...pictures.garden,
   whole: true,          // painting.jpg has had things lifted out of it, so across the hall show flat.jpg
-  about: {
-    who: 'Vincent van Gogh', title: "Daubigny's Garden", when: 'Auvers-sur-Oise, July 1890',
-    lines: ['Oil on canvas, 56 × 101 cm. Private collection, on loan', 'to the Kunstmuseum Basel. The garden of a painter he admired.', '', 'Walk to the far end. Follow the cat home.', 'Then stand where he stood, and wait.'],
-    credit: 'Scans: Wikimedia Commons; the first version, Van Gogh Museum, Amsterdam (Vincent van Gogh Foundation).',
-  },
-  frame: { H: 886, HOR: 308, HW: 2.04, EYE: 2 },
   files: { sprites: 'sprites.webp', study: 'study.json', studyPic: 'study.jpg' },
   height, skyish: 0, reach: 130, light: [1, .99, .92], sound: { wind: .45, leaves: .7 },
   eye: (x, z) => mix(2, 1.62, ease(1, 5.5, near(x, z))),

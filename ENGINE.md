@@ -13,7 +13,7 @@ A web page with a museum hall. Every picture on the wall is a doorway: walk up, 
 
 ## Ground rules for builders
 
-- Your files: `paintings/<name>/` (scripts, scans, notes) and `web/worlds/<name>/` (what is served). **Don't edit** other worlds, `museum.js`, `index.html`, `main.js` or the gallery. In `web/engine/` and `tools/` fix only a true bug, with the smallest edit that works for everyone (other builders are using these files this minute), and add a line to `ENGINE_CHANGES.md`. If you want a new feature, build it in your own `world.js` through the hooks.
+- Your files: `paintings/<name>/` (scripts, scans, notes) and `web/worlds/<name>/` (what is served). **Don't edit** other worlds, `index.html`, `main.js` or the gallery; in `museum.js` only your own entry in `pictures`. In `web/engine/` and `tools/` fix only a true bug, with the smallest edit that works for everyone (other builders are using these files this minute), and add a line to `ENGINE_CHANGES.md`. If you want a new feature, build it in your own `world.js` through the hooks.
 - The machine is shared and busy. Prefix heavy jobs with `nice`. Run `free -g` first and hold off if less than 6 GB is available. One Python job at a time. Never kill processes you didn't start. Never `pkill` by a loose pattern.
 - Python: `$PY` = `python3` (opencv, numpy, scipy, pillow, skimage, numba).
 - Do the work yourself; start no subagents. Look at your pictures (Read the PNGs): judge by eye, like a painter, again and again. Most of the quality comes from the fifth to fifteenth look.
@@ -36,7 +36,7 @@ Seen depth: ground at row y is `EYE·F/(y−HOR)` metres away. Check sizes again
 1. `mkdir -p paintings/<name>/look`; read the scan at several zooms (`p.grid(box=…)` writes a labelled enlargement to `paintings/<name>/build/`). Decide horizon, EYE, hw, what each part is, how far away, and what surrounds the picture on all sides.
 2. Write `paintings/<name>/build.py` (see `paintings/demo/build.py`): crop, label with polygons, `show_labels()`, look, refine until object edges are right to ~3 px. **Labels decide quality**: a stroke never crosses a label border, and a sloppy border leaves a halo of tree on the sky. For soft or lacy borders refine by colour (Lab distance, GrabCut) inside a polygon.
 3. `find_strokes` → give each stroke a depth → `canvas(z)`. `behind(...)` for each thing that stands in front of something. `candidates` → `library`. `sky`. `Map(...).write` for a ground plan if the ground has shapes (paths, shadows, water). `export(scene=…)` with any numbers `world.js` needs.
-4. Write `web/worlds/<name>/world.js` (below).
+4. Give the picture its entry in `pictures` in `web/museum.js` (below), and write `web/worlds/<name>/world.js` (below that).
 5. Look: `export WORLD=<name> PORT=<yours>`; `tools/look.sh serve` once; `tools/look.sh open`; `tools/look.sh shot a "0,0,0,0" b "0,4,0,0" …`; `tools/look.sh sheet S a b c d`; Read the PNG in `paintings/<name>/look/`. After changing files, `open` again. `tools/look.sh close` when finished (and stop your server).
 6. Repeat 2–5 until it is beautiful from everywhere, then tour, surprise, performance, notes.
 
@@ -58,13 +58,25 @@ The slow steps are cached in `build/cache`, so a rerun with unchanged labels tak
 - `g = Map(x0, z0, size)`: a ground plan. `g.shape(polys)`, `g.line(points, half)` (signed distance and direction of a path), `g.distance(mask)`, `g.seen(p)`, `g.write(p, [r, g, b], [r, g, b])`.
 - `compare(p, "look/x.png")` from a shot of `"0,0,0,0"`.
 
+## museum.js
+
+What the hall must know of a picture before its world has come. The hall opens with this and `flat.jpg` alone; the world's own module and its other files follow when you come near.
+
+```js
+export const pictures = {
+  name: {
+    frame: { H, HOR, HW, EYE },          // must equal build.py's
+    about: { who, title, when, lines: ['up to 5 short lines for the wall label', '', 'last lines: an invitation'], credit: 'Scan: museum.' },
+  },
+```
+
 ## world.js
 
 ```js
 import { clamp, mix, ease, random } from '../../engine/gl.js';
+import { pictures } from '../../museum.js';
 export default {
-  about: { who, title, when, lines: ['up to 5 short lines for the wall label', '', 'last lines: an invitation'], credit: 'Scan: museum.' },
-  frame: { H, HOR, HW, EYE },            // must equal build.py's
+  ...pictures.name,                      // frame and about
   files: { ground: null, sprites: 'sprites.webp' },   // defaults: painting.jpg strokes.webp sky.png ground.png canvas.json scene.json. null = not used
   terrain: `return 0.;`,                 // GLSL body of float terrain(vec2 p), p = (x, z)
   height: (x, z) => 0,                   // the same in JS

@@ -1,10 +1,11 @@
 // Georges Seurat, A Sunday on La Grande Jatte. Everybody stands still, everything is dots, and across the river are the Bathers.
 import { clamp, mix, ease, random, breathe } from '../../engine/gl.js';
 import { quality, emptyArray, hand, layStrokes } from '../../engine/world.js';
-import { FRAME, D, D2, TWO, WATER, height, eye, keep, land, shore } from './plan.js';
+import { D, D2, TWO, WATER, height, eye, keep, land, shore } from './plan.js';
 import { sky, base, ground, ring } from './dots.js';
 import { people, leaves, fringe, FRINGE, built, motes } from './bodies.js';
 import { Bodies, build as construct, ballMesh } from './shapes.js';
+import { pictures } from '../../museum.js';
 
 const LOOSE = new Set(['child', 'sail', 'sail2', 'steamer']), LOW = /^(cane|monkey|pug|whitedog|things|bouquet|blueshade|oldshade|redshade|sunshade|edgeshade|fallenshade|skiff|punt|rowers|sail|sail2|steamer)$/, WITH = { blueshade: 'violet', bouquet: 'violet', oldshade: 'old', redshade: 'lady' };
 const c2 = Math.cos(TWO.yaw), s2 = Math.sin(TWO.yaw), into2 = (v) => [v[0] * c2 - v[2] * s2, v[1], v[0] * s2 + v[2] * c2], STILL = { from: [0, 0, 0, 0], to: [0, 0, 0, 1], how: [1, 0, 0] };
@@ -33,12 +34,8 @@ function crowns(s, V) {
 }
 
 export default {
-  about: {
-    who: 'Georges Seurat', title: 'A Sunday on La Grande Jatte', when: 'Paris, 1884–86',
-    lines: ['Two years, some sixty studies, millions of dots.', 'He put blue beside orange, and left it to your eye', 'to mix them into light.', '', 'Nobody will move. Cross the landing stage, though:', 'someone over there is calling.'],
-    credit: 'Scan: Art Institute of Chicago. The other bank: National Gallery, London.',
-  },
-  frame: FRAME, files: { paint: 'painting.webp', atlas: null, sky: null, ground: null, flat: 'flat.jpg', figures: 'figures.webp', relief: 'relief.bin', bathers: 'bathers.webp', strokes2: 'bathers.bin', map: 'map.png' }, sky: false,
+  ...pictures.jatte,
+  files: { paint: 'painting.webp', atlas: null, sky: null, ground: null, flat: 'flat.jpg', figures: 'figures.webp', relief: 'relief.bin', bathers: 'bathers.webp', strokes2: 'bathers.bin', map: 'map.png' }, sky: false,
   height, eye, walk: keep, sound: { wind: .5, water: .5, leaves: .3 }, light: [1.02, 1, .93],
   background: sky,
   programs: (D, def, sh) => ({ canvas: strokes(D, sh), second: strokes(D2, sh, true), base: base(D, def, sh), dots: ground(D, def, sh), ring: ring(D, def, sh), people: people(D, def, sh), leaves: leaves(D, def, sh), fringe: fringe(D, def, sh), built: built(D, def, sh), motes: motes(D, def, sh) }),

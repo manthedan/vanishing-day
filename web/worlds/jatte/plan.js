@@ -1,6 +1,7 @@
 // The lie of the land: a lawn at height 0, its bank down to the river on the left, and across the water the other bank, where the bathers are. The same formulas as paintings/jatte/land.py.
 import { clamp, dims } from '../../engine/gl.js';
-export const FRAME = { H: 1062, HOR: 212, HW: 1.38, EYE: 1.6 }, D = dims(FRAME), WATER = -1.25;
+import { pictures } from '../../museum.js';
+export const D = dims(pictures.jatte.frame), WATER = -1.25;
 export const TWO = { x: -20.5, y: .35, z: -8, yaw: -40 * Math.PI / 180, F: 2200, HOR: 381, H: 1062 };                 // where Seurat's Bathers at Asnières lines up: the eye, which way it looks, its lens
 export const D2 = dims({ H: TWO.H, HOR: TWO.HOR, HW: 1600 * 3.2 / (2 * TWO.F), EYE: 1.6 });
 export const DECK = { x0: -19.5, x1: -2.95, z0: -8.75, z1: -7.35, y: -.42 };                                          // the landing stage that leads across

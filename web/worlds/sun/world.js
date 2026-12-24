@@ -2,7 +2,8 @@
 import { clamp, mix, ease, random, unpack, inOrder, breathe } from '../../engine/gl.js';
 import { laySky } from '../../engine/world.js';
 import * as mine from './shaders.js';
-const [X0, Z0, SIZE] = mine.MAP, SEA = mine.SEA, ZC = 6.4, HW = 4.6, EYE = 3.2, TAU = 2 * Math.PI, bits = new Uint32Array(1), word = new Float32Array(bits.buffer);
+import { pictures } from '../../museum.js';
+const [X0, Z0, SIZE] = mine.MAP, SEA = mine.SEA, ZC = 6.4, HW = 4.6, { EYE } = pictures.sun.frame, TAU = 2 * Math.PI, bits = new Uint32Array(1), word = new Float32Array(bits.buffer);
 const pack = (r, g, b) => { bits[0] = clamp(r, 0, 255) | clamp(g, 0, 255) << 8 | clamp(b, 0, 255) << 16; return word[0]; };
 let relief = null, N = 832;                                              // the coast from above, shared by height() and walk()
 const sample = (a, x, z) => { if (!a) return 0; const u = clamp((x - X0) / SIZE * N - .5, 0, N - 1.001), v = clamp((z - Z0) / SIZE * N - .5, 0, N - 1.001), i = u | 0, j = v | 0, s = u - i, t = v - j, k = j * N + i; return (a[k] * (1 - s) + a[k + 1] * s) * (1 - t) + (a[k + N] * (1 - s) + a[k + N + 1] * s) * t; };
@@ -104,12 +105,7 @@ function pine(b, [x, y, z, h], i, near) {                                // stra
 }
 
 export default {
-  about: {
-    who: 'Edvard Munch', title: 'The Sun', when: 'Kragerø, 1910–11',
-    lines: ['Oil on canvas, 4.5 by 7.7 metres. From his window', 'Munch saw the sun rise out of the sea; he painted light', 'as marks you could count.', '', 'Go down over the green hollow to the water, and wait there.'],
-    credit: 'Scan: Munchmuseet, Oslo (Google Art Project).',
-  },
-  frame: { H: 862, HOR: 358, HW: 2.3, EYE },
+  ...pictures.sun,
   files: { ground: null, relief: 'ground.png', cover: 'cover.webp', plan: 'plan.png', way: 'walk.png' },
   height, eye, skyish: 0, rings: 8, full: 70, light: [1, .97, .95], sound: { wind: .5, water: .9 }, sky: false,
   background: (D, def, sh) => mine.background(D, sh, SUN, sh.NEAR, sh.FAR),

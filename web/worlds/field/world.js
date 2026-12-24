@@ -1,5 +1,6 @@
 // Vincent van Gogh, Wheatfield with Crows. A field of wheat under a black-blue sky, with three paths and a flock of crows.
 import { clamp, mix, ease, random } from '../../engine/gl.js';
+import { pictures } from '../../museum.js';
 const X0 = -64, Z0 = -44, EXT = 128;                                   // the ground map covers this square, in metres
 const map = `
 vec2 mapAt(vec2 xz) { return (xz - vec2(${X0}., ${Z0}.)) / ${EXT}.; }   // ground.png, top half: signed distance to a path, path direction. Bottom half: grass on the path, bushes, grass
@@ -7,13 +8,8 @@ vec2 mapAt(vec2 xz) { return (xz - vec2(${X0}., ${Z0}.)) / ${EXT}.; }   // groun
 const height = (x, z) => { const r = Math.hypot(x, z); return 3 * ease(26, 96, r) + .55 * clamp((r - 14) / 30, 0, 1) * Math.sin(x * .09 + 1.3) * Math.sin(z * .07 + .4); };
 
 export default {
+  ...pictures.field,
   whole: true,          // painting.jpg has had things lifted out of it, so across the hall show flat.jpg
-  about: {
-    who: 'Vincent van Gogh', title: 'Wheatfield with Crows', when: 'Auvers-sur-Oise, July 1890',
-    lines: ['Oil on double-square canvas, here nearly five', 'times its real size. Van Gogh Museum, Amsterdam.', '', 'Please touch the art. Step over the frame', 'and follow the green path.'],
-    credit: 'Scan: Van Gogh Museum, Amsterdam (Vincent van Gogh Foundation).',
-  },
-  frame: { H: 759, HOR: 318, HW: 2.4 },
   files: { sprites: 'sprites.webp' },
   height, lift: .5, sound: { wind: 1 }, light: [1, .98, .94],
   terrain: `float r = length(p); return 3. * smoothstep(0., 1., (r - 26.) / 70.) + .55 * clamp((r - 14.) / 30., 0., 1.) * sin(p.x * .09 + 1.3) * sin(p.y * .07 + .4);`,

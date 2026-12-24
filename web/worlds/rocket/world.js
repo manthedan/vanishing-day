@@ -3,6 +3,7 @@ import { clamp, mix, ease, random, dims, inward, turnIn, breathe, textureInSteps
 import { laySky, layStrokes } from '../../engine/world.js';
 import { SHORE, QUAY, STAGE, HEAD, RAMP, DECK, FIRES, TOWER, KIOSK, OLD, onDeck, onRamp, height, eye, terrain, inland } from './plan.js';
 import { night, map, deck, blueSky, veils, dabs } from './paint.js';
+import { pictures } from '../../museum.js';
 
 const D = dims({ H: 2135, HOR: 1519, HW: 1.42, EYE: 3.5 }), at = (x, y, z) => [(x - 800) / D.F * z, D.EYE + (D.HOR - y) / D.F * z, z];   // picture -> world
 const UP = 3.6, SLOTS = 4, noUniform = map.replace('uniform sampler2D uGround; ', '');                                              // a rocket climbs for UP seconds
@@ -24,12 +25,7 @@ const spot = `${across}float spot(vec3 X, float h, float yk) {
   return max(1. - smoothstep(.35, .8, uBlue), l.z > 70. ? smoothstep(1.6, 6., away + (h - .5) * 2.) : smoothstep(.14, .44, away / length(l) + (h - .5) * .1)); }`;
 
 export default {
-  about: {
-    who: 'James McNeill Whistler', title: 'Nocturne in Black and Gold: The Falling Rocket', when: 'London, 1875',
-    lines: ['Fireworks over the Thames at Cremorne Gardens.', 'A critic called it a pot of paint flung in the', 'public’s face. Whistler sued, and won a farthing.', '', 'Walk past the crowd, to the end of the landing stage.'],
-    credit: 'Detroit Institute of Arts; Tate, London. Scans: Wikimedia Commons.',
-  },
-  frame: { H: 2135, HOR: 1519, HW: 1.42, EYE: 3.5 },
+  ...pictures.rocket,
   files: { whole: 'whole.jpg', dabs: 'dabs.webp', paint2: 'bridge.jpg', canvas2: 'bridge.json' },
   height, eye, terrain, skyish: 0, lift: 0, reach: 112, sound: { wind: .35, water: .7 }, light: [.40, .43, .36],
   sky: { groups: ['sky_dark', 'sky_mid', 'sky_light'], layers: [[6000, 2.9], [16000, 2.1]], size: 1, keep: [900, 0], pull: .8, jitter: .22 },
