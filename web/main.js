@@ -40,7 +40,10 @@ function distance(w) { if (w === S.world) return -2; if (w.parent === S.world ||
 function stock() {
   const goals = S.tour?.goals ?? [], order = [...W.values()].filter((w) => !w.failed).map((w) => [distance(w) - (goals.includes(w) ? 30 : 0), w]).sort((a, b) => a[0] - b[0]);
   // Never hang what would be given back at once: standing still in the middle of the hall, more pictures are near than may stay.
-  if (!busy) { const next = order.slice(0, KEEP).find(([d, w], i) => !w.ready && w.thumb && (d < 14 || i < 2)); if (next) { const w = next[1]; w.load(w === S.world ? hanging : undefined).catch(() => {}); busy = w.build().catch(() => {}).finally(() => { busy = null; tock = 0; }); } }
+  const next = order.slice(0, KEEP).find(([d, w], i) => !w.ready && !w.building && w.thumb && (d < 14 || i < 2))?.[1];
+  if (next && !busy) { next.load(next === S.world ? hanging : undefined).catch(() => {}); busy = next.build().catch(() => {}).finally(() => { busy = null; tock = 0; }); }
+  // While one is being hung the line may be idle: the files of the next can come already. But the first world has everything to itself.
+  else if (next && !coming.size && !lines && order.some(([, w]) => w.ready) && order.every(([, w]) => !w.brought || w.here)) next.bring().catch(() => {});
   order.filter(([, w]) => w.ready).slice(KEEP).forEach(([, w]) => w.free());
 }
 
