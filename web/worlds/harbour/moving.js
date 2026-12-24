@@ -125,12 +125,12 @@ export function stepMoving(w, dt, me, calm) {
     const R = [[k * S, sb * d * S, -d * cb * S, x], [0, cb * S, sb * S, y], [d * S, -sb * k * S, k * cb * S, z]]; const id = ID.gulls + i * 3; mat(M, id, R.flat());
     for (const v of [-1, 1]) { const q = wing * v, C = Math.cos(q), D = Math.sin(q); mat(M, id + (v < 0 ? 1 : 2), R.flatMap(([a, b2, e, f]) => [a, b2 * C - e * D * -1 * -1, b2 * D + e * C, f])); }   // turned about the body's own length
   }
-  // Berthe is not there when you come in. Go a good way off and look back: she is.
-  const E = EASEL; if (me && Math.hypot(me.x, me.z) > 13) s.come = true; mat(M, ID.berthe, s.come ? SAME : AWAY);
-  if (s.come) {
-    let look = false; if (me) { const d = [E.c[0] - me.x, E.c[2] - me.z], l = Math.hypot(...d), f = [-me.right[2], me.right[0]]; look = l < 46 && (d[0] * f[0] + d[1] * f[1]) / Math.max(l, .01) > .80; }
-    s.off = look ? 0 : (s.off ?? 9) + dt; if (look && !s.look && s.was > 1.1) { s.strokes = Math.min((s.strokes ?? 0) + 1, s.easelMax); s.grow = 0; } if (!look) s.was = s.off; else if (s.was) s.was = 0; s.look = look; s.grow = Math.min(1, (s.grow ?? 1) + dt / 1.5);
-    const n = s.strokes ?? 0, q = s.easelAt?.(n) ?? [0, 0], work = s.grow < 1 ? 1 : .35 + .35 * Math.sin(t * .45), aim = [E.c[0] + (q[0] - .5) * E.w, E.c[1] + (.5 - q[1]) * E.h]; s.hand ??= [0, 0]; s.hand[0] += (clamp((aim[0] - .10) * .85, -.42, .26) - s.hand[0]) * Math.min(1, dt * 2.4); s.hand[1] += (clamp((aim[1] - .75) * 1.0, -.14, .2) * work - s.hand[1]) * Math.min(1, dt * 2.4);
-    const el = [.215, .60, .03], a = about(el, [0, 1, 0], s.hand[0] * 1.1), m = about(el, [1, 0, 0], -s.hand[1] * 1.15 - .02 * Math.sin(t * 2.1) * work), mul = (A, B) => [0, 1, 2].flatMap((i) => [0, 1, 2, 3].map((j) => A[i * 4] * B[j] + A[i * 4 + 1] * B[4 + j] + A[i * 4 + 2] * B[8 + j] + (j === 3 ? A[i * 4 + 3] : 0))); mat(M, ID.arm, mul(a, m));
+  // Berthe is not there when you come in (null). Go a good way off and look back: she is. away: for how many seconds you haven't looked, and after a while she has put on one more of her strokes when you do. grow: how much of it is there. hand: where hers is.
+  const E = EASEL; let look = false; if (me) { const d = [E.c[0] - me.x, E.c[2] - me.z], l = Math.hypot(...d), f = [-me.right[2], me.right[0]]; look = l < 46 && (d[0] * f[0] + d[1] * f[1]) / Math.max(l, .01) > .80; }
+  if (!s.painter && me && Math.hypot(me.x, me.z) > 13) s.painter = { away: look ? 0 : 9, strokes: 0, grow: 1, hand: [0, 0] }; const p = s.painter; mat(M, ID.berthe, p ? SAME : AWAY);
+  if (p) {
+    if (!look) p.away += dt; else { if (p.away > 1.1) { p.strokes = Math.min(p.strokes + 1, s.easelMax); p.grow = 0; } p.away = 0; } p.grow = Math.min(1, p.grow + dt / 1.5);
+    const q = s.easelAt?.(p.strokes) ?? [0, 0], work = p.grow < 1 ? 1 : .35 + .35 * Math.sin(t * .45), aim = [E.c[0] + (q[0] - .5) * E.w, E.c[1] + (.5 - q[1]) * E.h], h = p.hand; h[0] += (clamp((aim[0] - .10) * .85, -.42, .26) - h[0]) * Math.min(1, dt * 2.4); h[1] += (clamp((aim[1] - .75) * 1.0, -.14, .2) * work - h[1]) * Math.min(1, dt * 2.4);
+    const el = [.215, .60, .03], a = about(el, [0, 1, 0], h[0] * 1.1), m = about(el, [1, 0, 0], -h[1] * 1.15 - .02 * Math.sin(t * 2.1) * work), mul = (A, B) => [0, 1, 2].flatMap((i) => [0, 1, 2, 3].map((j) => A[i * 4] * B[j] + A[i * 4 + 1] * B[4 + j] + A[i * 4 + 2] * B[8 + j] + (j === 3 ? A[i * 4 + 3] : 0))); mat(M, ID.arm, mul(a, m));
   } else mat(M, ID.arm, AWAY);
 }

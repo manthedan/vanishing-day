@@ -61,7 +61,7 @@ export default {
     const { w: W, h, d } = await w.pixels('sky'), at = w.scene.atlas.strokes, r = random(12), a = w.mySky, half = h / 2;
     for (let i = 0; i < a.length; i += 9) { if (!(i % 9216)) await breathe(); const el = Math.asin(a[i + 1]), az = Math.atan2(a[i], a[i + 2]), q = ((clamp(((90 - el * 57.2958) / 96 * half) | 0, 0, half - 1)) * W + Math.min(W - 1, ((az / 6.28319 + .5) * W) | 0)) * 4, t = at[a[i + 6]], k = 1 + (r() - .5) * .13; a[i + 8] = packTint(...[0, 1, 2].map((c) => clamp(d[q + c] * k / Math.max(t[4 + c], 12), .39, 1.9))); }
   },
-  reset(w) { const s = w.state; Object.assign(s, { wake: [[0, -9], [0, -9], [0, -9]], cat: { at: -1, up: 1, face: 0, dx: 0, mode: 'sit', t: 0 }, shake: [0, 0, 1, 0], flash: 0, flashAt: 11, flashT: -1, r: random(4), hush: 0 }); },
+  reset(w) { const s = w.state; Object.assign(s, { wake: [[0, -9], [0, -9], [0, -9]], cat: { at: -1, up: 1, face: 0, dx: 0, mode: 'sit', t: 0 }, shake: [0, 0, 1, 0], storm: { is: 'calm', until: 11 }, r: random(4), hush: 0 }); },
 
   programs: (D, def, sh) => ({ leaves: L.ribbons(D, def, sh), tiger: L.tiger(D, def, sh), rain: L.rain(D, def, sh), water: L.water(D, def, sh), glass: L.glass(D, def, sh), bolt: L.bolt(D, def, sh), veil: L.veil, storm: sh.skyStrokes(D, def) }),
   async build(w) {
@@ -69,7 +69,7 @@ export default {
     const { leaves, paris } = w.scene; w.tex.push([UNIT.uExtra, await pic('leaves')], [UNIT.uExtra2, table(leaves, [...leaves.cells, ...leaves.cells.map(([x, y, cw, ch]) => [x + cw, y, -cw, ch])])], [UNIT.uExtra3, await pic('paris')], [UNIT.uExtra4, table(paris, Object.values(paris.cells))], [UNIT.uGround, texture(w.plan, { mips: false })]);
     if (w.thumb) w.tex.unshift([UNIT.uImg, texture(w.thumb)]);          // from across the hall: the painting as it is, tiger and all
     w.beds.forEach((c, i) => { w.B['bed' + i] = buffer(c.d, [4, 4, 4, 4, 4], true); }); w.B.iron = buffer(w.iron.d, [4, 4, 4, 4, 4], true); w.B.city = buffer(w.city.d, [4, 4, 4, 4, 4], true); w.B.storm = buffer(w.mySky, [4, 4, 1], true);
-    w.B.paint = w.B.canvas; w.B.canvas = { ...buffer(new Float32Array(8), [4, 4], true), n: 0 }; w.B.bolt = buffer(new Float32Array(48 * 8), [4, 4], true, WebGL2RenderingContext.DYNAMIC_DRAW); w.state.boltNew = true;
+    w.B.paint = w.B.canvas; w.B.canvas = { ...buffer(new Float32Array(8), [4, 4], true), n: 0 }; w.B.bolt = buffer(new Float32Array(48 * 8), [4, 4], true, WebGL2RenderingContext.DYNAMIC_DRAW);
   },
 
   step(w, dt, me, calm) {
@@ -78,22 +78,26 @@ export default {
       s.wake[0] = [me.x, me.z]; for (const [i, k] of [[1, 2.2], [2, .9]]) { const q = s.wake[i], f = 1 - Math.exp(-dt * k); if (Math.hypot(q[0] - me.x, q[1] - me.z) > 6) s.wake[i] = [me.x, me.z]; else { q[0] += (me.x - q[0]) * f; q[1] += (me.z - q[1]) * f; } }
       s.hush = ease(14, 4.5, 0) + ease(0, 1, clamp((11 - wallDist(me.x, me.z)) / 7, 0, 1));
     } else s.hush = 0;
-    // the storm: one slow, soft flush of light now and then, never for those who asked for less movement
-    if (calm >= 1 && me) { if (s.flashT < 0 && w.time > s.flashAt) { s.flashT = 0; s.boltNew = true; s.boltAt = Math.atan2(me.right[2], me.right[0]); } if (s.flashT >= 0) { s.flashT += dt; const t = s.flashT; s.flash = t < .45 ? ease(0, .45, t) : Math.exp(-(t - .45) * 2.1); if (t > 3.2) { s.flashT = -1; s.flash = 0; s.flashAt = w.time + 9 + s.r() * 11; } } } else s.flash = 0;
+    // the storm: one slow, soft flush of light now and then, never for those who asked for less movement. It is calm (until when), or there is a flash (t: for how long, az: where you were looking when it came)
+    const seen = calm >= 1 && me; if (seen && s.storm.is === 'calm' && w.time > s.storm.until) s.storm = { is: 'flash', t: 0, az: Math.atan2(me.right[2], me.right[0]) };
+    if (s.storm.is === 'flash' && ((s.storm.t += dt) > 3.2 || !seen)) s.storm = { is: 'calm', until: w.time + 9 + s.r() * 11 };      // who leaves during a flash has seen it out
     // the tiger
     s.shake[3] = Math.max(0, s.shake[3] - dt * .55); if (!me) return; const p = this.catAt(w), d = Math.hypot(p.x - me.x, p.z - me.z), ahead = (q) => (q[0] - me.x) * -me.right[2] + (q[1] - me.z) * me.right[0]; c.t += dt;
-    if (c.mode === 'sit') { c.up = Math.min(1, c.up + dt * .45); if (d < (c.at < 0 ? 2.5 : 3.7) && c.up > .4) { c.mode = 'leap'; c.t = 0; c.side = c.at < 0 ? -1 : LAIRS[c.at][2] ? -1 : 1; s.shake = [p.x, p.z, 2.6, 1]; } else if ((d > 21 || (d > 12 && ahead([p.x, p.z]) < -4)) && c.t > 5) { c.mode = 'gone'; c.t = 1; } }
+    if (c.mode === 'sit') c.up = Math.min(1, c.up + dt * .45);
+    if (c.mode !== 'leap' && d < (c.at < 0 ? 2.5 : 3.7) && c.up > .4) { c.mode = 'leap'; c.t = 0; c.side = c.at < 0 ? -1 : LAIRS[c.at][2] ? -1 : 1; s.shake = [p.x, p.z, 2.6, 1]; }
+    else if (c.mode === 'sit') { if ((d > 21 || (d > 12 && ahead([p.x, p.z]) < -4)) && c.t > 5) { c.mode = 'gone'; c.t = 1; } }
     else if (c.mode === 'leap') { c.up = 1 - ease(0, .5, c.t); c.dx = c.side * 1.5 * ease(0, .5, c.t); if (c.t > .5) { c.mode = 'gone'; c.t = 0; } }
     // he turns up where you will come by next: every place has a spot on the way from which he shows
     else if (c.t > 2.6) { const list = LAIRS.map((q, i) => [i, Math.hypot(q[0] - me.x, q[1] - me.z), 0, Math.hypot(q[3] - me.x, q[4] - me.z) + (ahead(q) < 2 ? 4 : 0)]).filter(([i, e, , v]) => i !== c.at && e > 7.5 && e < 19 && v < 11).sort((a, b) => a[3] - b[3]); if (list.length) { c.at = list[0][0]; c.up = 0; c.dx = 0; c.mode = 'sit'; } c.t = 0; }
   },
+  glow({ state: { storm: { is, t } } }) { return is === 'calm' ? 0 : t < .45 ? ease(0, .45, t) : Math.exp(-(t - .45) * 2.1); },
   catAt(w) { const { cat: c, homeAt: h } = w.state; if (c.at < 0) return { ...h, x: h.x, flip: 0, home: true }; const [x, z, flip] = LAIRS[c.at]; return { x, z, y: L.height(x, z) + .30, w: h.w, h: h.h, flip }; },
 
   draw(w, V, gl) {
-    const { P, B, state: s, D } = w, strip = (b, n = 4, k = b.n) => { gl.bindVertexArray(b.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, n, k); }, open = V.t > .25, inside = V.mode === 1, [px, , pz] = V.pos;
+    const { P, B, state: s, D } = w, strip = (b, n = 4, k = b.n) => { gl.bindVertexArray(b.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, n, k); }, open = V.t > .25, inside = V.mode === 1, [px, , pz] = V.pos, glow = this.glow(w);
     const cx = V.foc[0], cy = V.foc[1], ax = 1 / Math.hypot(1, cx), ay = 1 / Math.hypot(1, cy), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     const sees = (m, r) => { const v = [m[0] - V.pos[0], m[1] - V.pos[1], m[2] - V.pos[2]], z = dot(v, V.f); return z > -r && Math.abs(dot(v, V.r)) * cx * ax - z * ax < r && Math.abs(dot(v, V.u)) * cy * ay - z * ay < r; };
-    const calmK = 1 - .75 * s.hush, common = (u, mirror) => { gl.uniform4fv(u['uWake[0]'], [...s.wake[0], 0, inside ? 1 : 0, ...s.wake[1], 0, inside ? .75 : 0, ...s.wake[2], 0, inside ? .5 : 0]); gl.uniform4fv(u.uTig, s.shake); const g = Math.sin(w.time * .37) * .5 + Math.sin(w.time * .23 + 2) * .5; gl.uniform2f(u.uGale, (.55 + .35 * g) * calmK, (.75 + .25 * g) * calmK); gl.uniform1f(u.uMirror, mirror ? 1 : 0); gl.uniform1f(u.uShown, 1); gl.uniform3f(u.uHaze, ...[.43, .47, .42].map((v) => v * (1 + s.flash * .3))); };
+    const calmK = 1 - .75 * s.hush, common = (u, mirror) => { gl.uniform4fv(u['uWake[0]'], [...s.wake[0], 0, inside ? 1 : 0, ...s.wake[1], 0, inside ? .75 : 0, ...s.wake[2], 0, inside ? .5 : 0]); gl.uniform4fv(u.uTig, s.shake); const g = Math.sin(w.time * .37) * .5 + Math.sin(w.time * .23 + 2) * .5; gl.uniform2f(u.uGale, (.55 + .35 * g) * calmK, (.75 + .25 * g) * calmK); gl.uniform1f(u.uMirror, mirror ? 1 : 0); gl.uniform1f(u.uShown, 1); gl.uniform3f(u.uHaze, ...[.43, .47, .42].map((v) => v * (1 + glow * .3))); };
     const pack = (u, sheet) => { gl.uniform1i(u.uExtra, sheet ? UNIT.uExtra3 : UNIT.uExtra); gl.uniform1i(u.uExtra2, sheet ? UNIT.uExtra4 : UNIT.uExtra2); };
     const beds = (mirror) => {
       const u = w.use(P.leaves, V); common(u, mirror); pack(u, 0); const list = []; w.beds.forEach((c, i) => {
@@ -116,8 +120,8 @@ export default {
     { const u = w.use(P.canvas, V); const k = inside ? 1 - ease(12, 18, pz) : 1; gl.uniform1f(u.uShow, k); if (k > .01) layStrokes(u, B.paint); }
     if (V.t > .3) { w.use(P.storm, V); laySky(B.storm); }
     if (!open) return;
-    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); const flash = inside ? s.flash : 0;
-    if (flash > .01) { if (s.boltNew) this.strike(w, gl); const u = w.use(P.bolt, V); gl.uniform1f(u.uFlash, flash); strip(B.bolt); }
+    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); const flash = inside ? glow : 0;
+    if (flash > .01) { if (B.bolt.of !== s.storm) this.strike(w, gl); const u = w.use(P.bolt, V); gl.uniform1f(u.uFlash, flash); strip(B.bolt); }
     if (nearPool) { const u = w.use(P.water, V); gl.uniform1f(u.uFlash, flash); gl.bindVertexArray(emptyArray()); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
     if (indoors) { const u = w.use(P.glass, V); gl.uniform1f(u.uShown, 1); gl.uniform1f(u.uFlash, flash); gl.bindVertexArray(emptyArray()); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 4); }
     { const u = w.use(P.rain, V); gl.uniform1f(u.uWet, ease(.3, .9, V.t) * (1 - s.hush * (inside ? 1 : 0))); gl.uniform1f(u.uFlash, flash); gl.bindVertexArray(emptyArray()); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, hand ? 900 : 2100); }
@@ -126,9 +130,9 @@ export default {
   },
   // A thin zigzag, as he drew it: a few long straight strokes with small spurs
   strike(w, gl) {
-    const s = w.state, r = s.r, d = new Float32Array(48 * 8), dir = (az, el) => [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)]; let n = 0, az = -(s.boltAt ?? 0) + (r() - .5) * .9, el = 1.05; const seg = (a, b, k, m) => { if (n < 48) d.set([...dir(...a), k, ...dir(...b), m], n++ * 8); };
+    const s = w.state, r = s.r, d = new Float32Array(48 * 8), dir = (az, el) => [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)]; let n = 0, az = -s.storm.az + (r() - .5) * .9, el = 1.05; const seg = (a, b, k, m) => { if (n < 48) d.set([...dir(...a), k, ...dir(...b), m], n++ * 8); };
     for (let i = 0; i < 9; i++) { const q = [az + (r() - .42) * .16, el - .05 - r() * .09], k = .0022 * (1 - i / 11); seg([az, el], q, k, k * .9); if (r() < .55) { const e = [q[0] + (r() - .5) * .3, q[1] - .03 - r() * .06]; seg(q, e, k * .6, k * .4); seg(e, [e[0] + (r() - .5) * .16, e[1] - .05], k * .4, k * .1); } [az, el] = q; }
-    gl.bindBuffer(gl.ARRAY_BUFFER, w.B.bolt.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d); s.boltNew = false;
+    gl.bindBuffer(gl.ARRAY_BUFFER, w.B.bolt.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d); w.B.bolt.of = s.storm;
   },
 
   // Trunks, water and glass stop you; leaves never do.

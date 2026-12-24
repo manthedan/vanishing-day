@@ -2,12 +2,12 @@
 
 `tests/bugs/` holds what has gone wrong before. This holds what must be true of the museum in general: about worlds coming and going, walking, guided walks, drawing pictures inside pictures, files, and the buttons. Everything runs the real code in `web/`; nothing of it is copied here.
 
-    node tests/invariants/run.mjs                    everything, about three minutes
+    node tests/invariants/run.mjs                    everything, about four minutes
     node tests/invariants/run.mjs life wiring        these families
     node tests/invariants/run.mjs wiring --world sun one world (families that run in the page)
     node tests/invariants/run.mjs life --replay '…'  one case, as printed by a failure
     EVERY=1 node tests/invariants/run.mjs            every case there is, about forty minutes
-    node tests/invariants/witness.mjs                does every law notice when it is broken? about ten minutes
+    node tests/invariants/witness.mjs                does every law notice when it is broken? about a quarter of an hour
 
 A failure is made as small as it goes, and printed with the command that repeats it. The same seed gives the same cases.
 
@@ -22,8 +22,11 @@ A failure is made as small as it goes, and printed with the command that repeats
 | `desk` | Whatever is pressed, in any order: you go where you asked; every guided walk ends, doesn't jump, and leaves you standing; with every key up nothing moves; off is silent and on is as loud as the place you are in. | Every two things after one another from five beginnings; stories of up to 17 events. The keyboard behaves like a Mac's: with Cmd down, no key is said to come up; with Option down, it comes up under another name. |
 | `downloads` | Whichever files are missing, cut off or nine seconds late: the others hang, nothing is asked for over and over, a world that lacks a file isn't shown, and who can't be shown anything is told so. | Every file alone in three ways; up to seven at once. |
 | `files` | What Python wrote is what the page reads: files, sizes, frames, strokes, packed numbers (both ways a browser can unpack them), colours, order. | Every world and every packed file. |
+| `sound` | The button says what you hear, and the last click counts, however long the browser takes to let the page be heard, and whether it does or not. | Every order of up to seven clicks and answers, the answers in either order; a computer that can't play anything. |
 
-The worlds in the first, third and fourth are toys (`toys.mjs`) with the habits of the real ones on the card, and next to nothing in them.
+| `card` | A world is on the card, on its way there, given up on its way, not there, or impossible to hang; it ends up as it was last asked to be, everybody who asked gets the answer, and only what is ready has anything on the card. | One world, hung, given back, broken and wanted again, the card gone and back: at every step of being hung, and in between, before the page itself gets a turn. |
+
+The worlds in all but `places` and `files` are toys (`toys.mjs`) with the habits of the real ones on the card, and next to nothing in them.
 
 ## In the page: `page/`
 
@@ -38,6 +41,7 @@ The same shape as the families in `tests/bugs/`, run by its `run.mjs --from test
 | `loss` | The card goes at any call while a world is being hung, or while you stand in it: it hangs again by itself and looks as before. |
 | `halfway` | A world given back at any moment of its build leaves nothing on the card. |
 | `pick`, `idle` | With the museum running by itself: a picture chosen from the list is where you are a moment later; standing still, everything comes to rest. |
+| `stories` | What happens in a world by itself never contradicts itself, however you come, go and turn back: the cat in the garden sits with nobody at its side, doesn't waver when you stand half near, and gets home; lightning in the jungle comes up softly, only while you are there, and each time with a bolt of its own, and no tiger lets you come close; the painter in Lorient adds a stroke when you have looked away for a while, never while you look; the sheets at Ejiri come down on every visit, and once; the rower on Keitele and the painter are put back whole. |
 
 ## What is assumed
 

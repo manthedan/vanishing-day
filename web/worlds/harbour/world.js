@@ -141,7 +141,7 @@ void main() {
 
   async setup(w) {
     const s = w.state; W = w; s.solid = []; s.plan = await makePlan(w.scene); s.wash = new Wash(((q) => () => (q = (q * 16807) % 2147483647) / 2147483647)(7)); s.behind = w.scene.behind; delete w.scene.behind; await screen(w); await makeMoving(w, s.wash);
-    const solid = s.solid; solid.push({ x: 1.72, z: 3.72, r: .52 }, { x: -.1, z: .3, r: .74, when: (q) => q.come });
+    const solid = s.solid; solid.push({ x: 1.72, z: 3.72, r: .52 }, { x: -.1, z: .3, r: .74, when: (q) => q.painter });
     // her canvas: a few hundred broad touches first, then the finer ones, Edma last of all
     const C = w.canvasData, rnd = ((q) => () => (q = (q * 16807) % 2147483647) / 2147483647)(31), list = [], order = (k) => (k === 1 ? 0 : k === 19 || k === 20 ? 1 : k === 11 || k === 9 || k === 17 || k === 15 ? 1.6 : k === 10 ? 2 : k === 3 ? 1.2 : k === 4 ? 2.4 : k === 6 ? 2.8 : k >= 21 ? 3.4 : k === 8 ? 5 : k === 7 ? 4.6 : 3);
     for (let i = 0; i < C.length / 8; i++) { if (!(i & 2047)) await breathe(); const o = i * 8, k = C[o + 6], p = k === 1 ? .008 : k === 3 ? .012 : k === 7 || k === 8 ? .075 : k >= 21 ? .075 : k === 10 || k === 11 ? .05 : k === 4 || k === 6 ? .022 : .05; if (rnd() > p) continue; const g = (k === 1 || k === 3 ? .62 : k === 7 || k === 8 ? .56 : k >= 21 ? .42 : .55) / Math.sqrt(p); const her = k === 7 || k === 8; list.push([her ? 4.6 + (k === 7 && C[o + 1] < 405 ? .3 + .3 * rnd() : .9 * (1 - Math.min(1, C[o + 3] * C[o + 4] / 900)) + .12 * rnd()) : order(k) + rnd() * .9, C[o], C[o + 1], -C[o + 2] * -1, C[o + 3] * g * (k >= 21 ? 1.2 : 1), C[o + 4] * g * (k >= 21 ? .5 : 1), her ? 1 : 0]); }
@@ -173,9 +173,9 @@ void main() {
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); w.use(P.pool, V); tri(); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); w.use(P.washMain, V); inst(B.wash);
     if (live) { const u = w.use(P.touches, V), C = 34; gl.bindVertexArray(emptyArray()); gl.uniform1i(u.uN, 2 * C + 2); gl.uniform1f(u.uCov, 7.5); for (let l = 0, R = 8; l < 7; l++, R *= 2) { gl.uniform1i(u.uLevel, l); gl.uniform1f(u.uCell, R / C); gl.uniform1f(u.uR0, R / 2); gl.uniform1f(u.uR1, R); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, (2 * C + 2) ** 2); } }
     { const u = w.use(P.movers, V); gl.uniform1f(u.uFull, 26); inst(B.movers); }
-    if (V.mode === 1 && s.come && Math.hypot(V.pos[0], V.pos[2]) < 60) { const u = w.use(P.easel, V), g = s.grow ?? 1, n = s.strokes ?? 0; gl.uniform2f(u.uCount, s.easel0 + n - (g < 1 ? 1 : 0), g < 1 ? ease(0, 1, g) : 0); inst(B.easel, Math.min(B.easel.n, s.easel0 + n + 1)); }
+    if (V.mode === 1 && s.painter && Math.hypot(V.pos[0], V.pos[2]) < 60) { const u = w.use(P.easel, V), { grow: g, strokes: n } = s.painter; gl.uniform2f(u.uCount, s.easel0 + n - (g < 1 ? 1 : 0), g < 1 ? ease(0, 1, g) : 0); inst(B.easel, Math.min(B.easel.n, s.easel0 + n + 1)); }
   },
-  reset(w) { const s = w.state; s.come = s.look = false; s.strokes = 0; s.grow = 1; s.off = 9; s.was = 0; },
+  reset(w) { w.state.painter = null; },
   step(w, dt, me, calm) { stepMoving(w, dt, me, calm); },
 
   // in past Edma, round the frame, along the parapet, onto the bridge; there a look back; over to the town and its quay

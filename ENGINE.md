@@ -99,11 +99,73 @@ export default {
 
 **Sprites** (from `lift`): fill `w.spriteData = new Float32Array(n * 12)` in `setup`, one row each: x, y, z, wing (0), width, height, roll, 1 = turns to face the viewer / 0 = flat to the canvas, u0, v0, u1, v1 (from `w.scene.sprites[i].uv`), and call `w.updateSprites()` in `step` when they move. Bottom of the sprite at `y − height/2`.
 
-**`programs`/`draw`**: your own passes. `V` = camera; `const u = w.use(w.P.name, V)` sets the common uniforms; `sh.common(D, terrain)` has all the helpers and `proj`, `projCard`, `flatten`; `sh.atlasFrag(D)` draws a library stroke. In a vertex shader, honour looking in from outside: `uMode == 0` → `float fl = flatten(X.z); C = E + (X − E) * fl`, scale offsets by `fl`, and drop what is nearer than the canvas plane or `cut(X)`. Whatever else looks different inside must not change with `uMode`, or it jumps in the very moment you step over the frame: use `over()`, which is 0 in the hall and has come to 1 well before the frame, as in `mix(outside, inside, over())`. Extra textures: `build(w, { texture, addTexture, unpack, UNIT })` with `UNIT.uExtra…uExtra4`; extra files go in `files` and arrive as blobs in `w.files`.
+**`programs`/`draw`**: your own passes. `V` = camera; `const u = w.use(w.P.name, V)` sets the common uniforms; `sh.common(D, terrain)` has all the helpers and `proj`, `projCard`, `flatten`; `sh.atlasFrag(D)` draws a library stroke. In a vertex shader, honour looking in from outside: `uMode == 0` → `float fl = flatten(X.z); C = E + (X − E) * fl`, scale offsets by `fl`, and drop what is nearer than the canvas plane or `cut(X)`. Whatever else looks different inside must not change with `uMode`, or it jumps in the very moment you step over the frame: use `over()`, which is 0 in the hall and has come to 1 well before the frame, as in `mix(outside, inside, over())`. Extra textures: `build(w, { texture, addTexture, unpack, gone, UNIT })` with `UNIT.uExtra…uExtra4`; extra files go in `files` and arrive as blobs in `w.files`. After every `await` in your `build`, ask `gone()`: true when the world was given up meanwhile. Then delete what only you know of, and stop.
 
 **Tour**: seconds, x, z, yaw, pitch. yaw 0 = into the picture, positive = right, may run past ±π so turns go the short way. z up to ZC is outside. Start about `z = −4.1` (in *hung* metres × K), pause ~2 s at z = 0 where it matches the painting, cross, walk slowly (≤ 1.6 m/s), turn gently (≤ 40°/s), look back at the frame once, end on the best view.
 
 **In the page**: `await portal.pose(x, z, yaw, pitch, { away: true, time: 20, steps: 0 })`. `z ≤ ZC` counts as outside looking in; `away: true` puts you behind or beside the frame inside the world. `time` sets the world's clock, `steps` runs that many seconds with you inside. `portal.worlds.get(name)`, `portal.quality`.
+
+## One thing at a time
+
+Things that happen by themselves are kept as one value that says what is going on and carries what belongs to it, never as flags side by side that could contradict each other: `s.storm = { is: 'flash', t, az }`, not `flashing`, `flashT` and `flashAz`. What follows from it is worked out (`glow(w)`), not kept. A single yes or no, a counter or a clock stays what it is. `reset()` puts the whole value back. In `tests/invariants/page/stories.js` there is a place for what must hold about it; try it just on either side of every distance and every number of seconds.
+
+How much of a world is on the graphics card (`w.card` in world.js; `w.ready`, `w.building` and `w.failed` are read from it):
+
+```mermaid
+stateDiagram-v2
+    [*] --> off
+    off --> hanging: build()
+    off --> failed: its files can't be had
+    hanging --> ready: all of it is there
+    hanging --> failed: it can't be built
+    hanging --> off: the card went
+    hanging --> dropped: free(), stop()
+    dropped --> off: it has stopped, and given everything back
+    dropped --> hanging: build(), which waits for that
+    ready --> off: free(), stop()
+    failed --> hanging: build()
+```
+
+The sound (`is` in sound.js; what is asked is whether the browser lets the page be heard):
+
+```mermaid
+stateDiagram-v2
+    [*] --> off
+    off --> asked: click
+    asked --> on: yes
+    asked --> off: click, or no
+    on --> off: click
+```
+
+The cat in the garden (`does` in cat.js). On its way home, or not, goes with all three:
+
+```mermaid
+stateDiagram-v2
+    [*] --> going
+    going --> sitting: it is there, or stuck for 4 s
+    sitting --> going: it has sat long enough, or shows you the way home
+    going --> fleeing: you are nearer than 1.45 m
+    sitting --> fleeing: you are nearer than 1.45 m
+    fleeing --> going: you are further than 3.4 m
+    fleeing --> sitting: it has reached its own door
+```
+
+The storm in the jungle (`storm`), and the painter in the harbour (`painter`, null until she comes):
+
+```mermaid
+stateDiagram-v2
+    [*] --> calm
+    calm --> flash: its time has come, and you are inside
+    flash --> calm: after 3.2 s, or you leave
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> null
+    null --> there: you are more than 13 m from where you came in
+    there --> there: you look again after more than 1.1 s (one stroke more)
+    there --> null: reset()
+```
 
 ## Before you say it is done
 

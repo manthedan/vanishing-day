@@ -51,7 +51,7 @@ export default {
   },
 
   async setup(w) {
-    BLOCK.length = 0; const { D, scene, files } = w, s = w.state; this.S = scene; scene.glyph = scene.cards.find((c) => c.kind === 'glyph').uv.map((v) => v.toFixed(5)); Object.assign(s, { T: 0, wind: .06, blow: 0, run: 0, land: -1, posed: false, hat: 14 });
+    BLOCK.length = 0; const { D, scene, files } = w, s = w.state; this.S = scene; scene.glyph = scene.cards.find((c) => c.kind === 'glyph').uv.map((v) => v.toFixed(5)); Object.assign(s, { T: 0, wind: .06, blow: 0, run: 0, land: null, posed: false, hat: 14 });
     const m = await w.pixels('map'); plan = new Uint8Array(1024 * 1024); for (let i = 0; i < plan.length; i++) { if (!(i & 65535)) await breathe(); plan[i] = m.d[i * 4]; }
     // reeds.bin: how many, how many shapes; the shapes; then every reed as eight half floats
     const raw = await files.reeds.arrayBuffer(), [n, lib] = new Float32Array(raw, 0, 4), half = new Uint16Array(raw, 16 + lib * 16), f16 = (h) => { const e = (h >> 10) & 31, f = h & 1023, g = h >> 15 ? -1 : 1; return e ? g * 2 ** (e - 15) * (1 + f / 1024) : g * 2 ** -14 * f / 1024; };
@@ -109,36 +109,36 @@ export default {
     s.sheets = new Float32Array((STREAM + s.first.length + VIEWS) * 12); s.shapeUV = new Float32Array(of('shape').slice(0, 18).flatMap((c) => c.uv)); s.wind4 = new Float32Array(4); s.hatAt = new Float32Array([0, 0, 0, 0]); s.hatQ = new Float32Array([0, 0, 0, 1]);
   },
 
-  async build(w, { gl, UNIT, texture, buffer, unpack, addTexture }) {
-    const s = w.state, turn = w.turn, put = async (u, k, o) => { const i = await unpack(w.files[k]); if (w.turn !== turn) return i.close?.(); const t = await textureInSteps(i, o); i.close?.(); if (w.turn !== turn) gl.deleteTexture(t); else addTexture(UNIT[u], t); return t; };
-    await put('uGround', 'map'); const grain = await put('uExtra', 'grain', { wrapX: gl.REPEAT }); await put('uExtra4', 'views'); if (w.turn !== turn) return;
+  async build(w, { gl, UNIT, texture, buffer, unpack, addTexture, gone }) {
+    const s = w.state, put = async (u, k, o) => { const i = await unpack(w.files[k]); if (gone()) return i.close?.(); const t = await textureInSteps(i, o); i.close?.(); if (gone()) gl.deleteTexture(t); else addTexture(UNIT[u], t); return t; };
+    await put('uGround', 'map'); const grain = await put('uExtra', 'grain', { wrapX: gl.REPEAT }); await put('uExtra4', 'views'); if (gone()) return;
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, grain); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT); addTexture(UNIT.uTab, texture(s.shapes, { data: [s.shapes.length / 4, 1] })); await breathe();
     const cut = w.tex.find(([u]) => u === UNIT.uSprites); if (cut) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cut[1]); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LOD, 3); }
     Object.assign(w.B, { reeds: buffer(s.reeds, [4, 4], true), cards: buffer(s.cards, [4, 4, 4, 4], true), ribbons: buffer(s.ribbons, [4, 4, 4]), built: buffer(s.built, [4, 4, 4, 4]), sheets: buffer(s.sheets, [4, 4, 4], true, gl.DYNAMIC_DRAW) });
   },
   uniforms(u, w, V, gl) { gl.uniform4fv(u.uWind ?? null, w.state.wind4); },
 
-  reset(w) { Object.assign(w.state, { T: 0, wind: .06, blow: 0, run: 0, land: -1, posed: false, hat: 14 }); },
+  reset(w) { Object.assign(w.state, { T: 0, wind: .06, blow: 0, run: 0, land: null, posed: false, hat: 14 }); },
   step(w, dt, me) {
     const s = w.state; if (dt === 0) { s.posed = true; return; }
     if (me) {
       if (s.posed) { s.T = w.time; s.blow = s.T * 4; s.run = Math.max(s.T * 3.4, along(me.x, me.z) + 70); s.wind = .7; if (Math.hypot(me.x - STONE[0], me.z - STONE[1]) < 16) s.land = s.T - 60; } s.T += dt;
       const T = s.T, rise = ease(.2, 1.4, T), first = 1 - ease(5, 9, T), swell = .5 + .5 * Math.sin(T * .37 + 1.2 * Math.sin(T * .13)), want = calm * rise * Math.max(first, .34 + .66 * swell * swell); s.wind += (want - s.wind) * (1 - Math.exp(-dt * 1.8));
-      if (s.land < 0 && T > 2 && Math.hypot(me.x - STONE[0], me.z - STONE[1]) < 15) s.land = T;
+      if (s.land === null && T > 2 && Math.hypot(me.x - STONE[0], me.z - STONE[1]) < 15) s.land = T;
       const goal = along(me.x, me.z) + 13; s.hat += clamp((goal - s.hat) * (1 - Math.exp(-dt * .5)), -9 * dt, 9 * dt); s.run += dt * (1 + 3 * s.wind + 9 * rise * (1 - ease(2.4, 7, T)) + (T > 7 && s.run < goal + 60 ? 5 : 0));   // the first gust tears the whole sheaf away
-    } else { s.T = Math.max(0, Math.min(s.T, .35) - dt); s.wind += (.06 - s.wind) * (1 - Math.exp(-dt * 2)); if (!s.T) { s.run = 0; s.land = -1; s.hat = 14; } }
+    } else { s.land = null; s.T = Math.max(0, Math.min(s.T, .35) - dt); s.wind += (.06 - s.wind) * (1 - Math.exp(-dt * 2)); if (!s.T) { s.run = 0; s.hat = 14; } }
     s.posed = false; s.blow += dt * s.wind * 5.5 + dt * .15;
   },
   // Where every sheet is now. Runs once a frame, only when something is in the air.
   lay_(w, eye, still) {
     const s = w.state, T = still ? w.time : s.T, run = still ? Math.max(T * 3.4, along(eye[0], eye[2]) + 70) * ease(0, 1, T) : s.run, blow = still ? T * 4 : s.blow, on = ease(.02, .35, T), out = s.sheets, sv = along(eye[0], eye[2]), w0 = sv - 52; let n = 0;
-    const near = Math.hypot(eye[0] - STONE[0], eye[2] - STONE[1]), land = still ? (near < 16 ? T - 60 : -1) : s.land, set = (p, q, hw, bend, twist, view, show) => { if (show < .03) return; out.set([p[0], p[1], p[2], hw, q[0], q[1], q[2], q[3], bend, twist, view, show], n * 12); n++; };
+    const near = Math.hypot(eye[0] - STONE[0], eye[2] - STONE[1]), land = still ? (near < 16 ? T - 60 : null) : s.land, set = (p, q, hw, bend, twist, view, show) => { if (show < .03) return; out.set([p[0], p[1], p[2], hw, q[0], q[1], q[2], q[3], bend, twist, view, show], n * 12); n++; };
     const fly = (k, at, off, keep, view = -1, more = 1) => { const wide = mix(.12, 2.1, ease(0, 26, at)) * k.r, p = road(at), u = run * .11, a = k.a + u * 1.3, b = k.b + u * 1.9, gone = 1 - ease(SPAN - 50, SPAN - 8, at - w0); const at3 = [p[0] + wide * Math.sin(a) + off[0] * keep, p[1] + wide * .8 * Math.sin(b) + .25 * Math.sin(u * 5 + k.a) * ease(4, 10, at) + off[1] * keep, p[2] + wide * .7 * Math.cos(a * .8) + off[2] * keep], to = V3.add(at3, eye, -1), d = Math.hypot(...to); if (d < 3.4) at3.forEach((v, i) => { at3[i] = eye[i] + to[i] / Math.max(d, .1) * (2.5 + d * .265); });
       set(at3, spin(k.ax, k.ph + k.rate * blow * .9), .25 * k.size * mix(.4, 1, ease(0, 2, at)) * mix(1, 1.45, ease(10, 30, at)) * (.3 + .7 * gone), k.bend + .3 * Math.sin(blow * .8 + k.a), k.twist, view, on * gone * more); };
     if (T > 0) {
       s.first.forEach((f, i) => { const at = f.s0 + run; if (at < w0 + SPAN) fly(s.kin[STREAM + i], at, f.off, Math.exp(-run / 9)); });
       for (let i = 0; i < STREAM; i++) { const k = s.kin[i], ph = i * GAP + k.jit, at = w0 + ((((run - ph - w0) % SPAN) + SPAN) % SPAN); if (at > 0 && at < run) fly(k, at, [0, 0, 0], 0); }
-      if (land !== -1) for (const h of s.homes) {
+      if (land !== null) for (const h of s.homes) {
         const t = clamp((T - land - .3 - h.order * 1.15) / 4.2, 0, 1); if (t <= 0) continue; const e = 1 - (1 - t) ** 1.7, from = [STONE[0] - 2.6 + h.sway * .35, 7.2, STONE[1] - 2.2 + h.sway * .3], sw = (1 - e) * Math.sin(t * 13 + h.sway), rest = ease(.55, .97, t), flap = Math.sin(blow * 1.5 + h.sway) * s.wind;
         set([mix(from[0], h.at[0], e) + sw * 1.1, mix(from[1], h.at[1], e) + Math.abs(sw) * .35, mix(from[2], h.at[2], e) + (1 - e) * Math.cos(t * 9 + h.sway) * .9], blend(spin(V3.unit([.4, .3, .8]), h.sway + t * 9), h.q, rest), h.hw * mix(.55, 1, ease(0, .3, t)), mix(.7, .10 + .035 * flap, rest), mix(.4, .06, rest), h.view, on * ease(0, .06, t));
       }

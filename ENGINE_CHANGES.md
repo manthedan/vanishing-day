@@ -32,3 +32,67 @@
 - A new card gets nothing until the work for the last one has ended (`open()` in main.js), and nothing is drawn or walked in that isn't ready (`show()`).
 - Only what may stay is hung (`stock()`): standing still between many pictures no longer builds and frees for ever.
 - visitor.js: a guided walk starts from standing, and ends before a picture that can't be had. Walking goes in steps of a centimetre at most (times the size of the world), so `walk()` in your world is called several times a frame, about four at a walk. What it does must depend on where the visitor is and wants to go, not on how often it is asked: a pull of so much per call (harbour had one) becomes several times as strong. And whoever you put back to a wall stands on its very edge, where rounding may say "inside": give a rule like "never hold somebody who is already in there" a centimetre of slack (murnau let everybody into its houses for want of it). `node tests/invariants/run.mjs push --world <name>` finds both.
+
+## One state at a time
+- world.js: how much of a world is on the card is one thing now, `w.card`: off, hanging, dropped, ready or failed. `w.ready`, `w.building` and `w.failed` still say so, but can only be read. `w.turn` is gone: your `build(w, { …, gone })` asks `gone()` after every `await` instead. `build()` on a world that is ready does nothing.
+- sound.js: `is` instead of `on`. garden, jungle, harbour: `does`, `storm` and `painter` instead of 15 flags. How they go from one to the next is in ENGINE.md, "One thing at a time". What was there before, with the places where two flags could contradict each other (`!`):
+
+A world: `ready`, `building` (`{ turn, done }`), `turn`, `failed`, written in three files. Only code could get to the two marked places, by calling `free()` or `build()` at the wrong moment; no visitor could.
+
+```mermaid
+stateDiagram-v2
+    [*] --> nothing
+    nothing --> building: build()
+    building --> ready_and_building: all of it is there
+    ready_and_building --> ready: a moment later
+    ready_and_building --> leaked!: free() in that moment
+    ready --> leaked!: build()
+    ready --> nothing: free(), stop()
+    building --> nothing: free(), stop(), or the card went
+    building --> failed: it can't be built, and it was main.js that asked
+```
+
+The sound: `on`, turned over by every answer of the browser, however many were still to come.
+
+```mermaid
+stateDiagram-v2
+    [*] --> off
+    off --> on: click, and then the answer
+    on --> off: click, and then the answer
+    on --> on_and_unavailable!: click, and the answer is no
+```
+
+The cat: `mode`, `wait`, `want`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> walking
+    walking --> sitting: it is there
+    sitting --> walking: it has sat long enough
+    walking --> fleeing: nearer than 1.45 m
+    sitting --> fleeing: nearer than 1.45 m
+    fleeing --> walking: further than 3.4 m
+    fleeing --> fleeing_and_sitting!: chased to its door
+```
+
+The storm: `flashT`, `flashAt`, `flash`, `boltNew`, `boltAt`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> calm
+    calm --> flash: its time has come
+    flash --> calm: after 3.2 s
+    flash --> no_light_but_flashT_runs!: you leave
+    no_light_but_flashT_runs! --> flash: you are back, and the light is there at once
+```
+
+The painter: `come`, `look`, `was`, `off`, `strokes`, `grow`, `hand`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> not_there
+    not_there --> there: you are more than 13 m away
+    there --> there: you look again after more than 1.1 s
+    there --> not_there_but_for_her_hand!: reset()
+    not_there_but_for_her_hand! --> there: you are more than 13 m away
+```

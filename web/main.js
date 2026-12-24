@@ -30,11 +30,11 @@ root.hang(hung); S.world = root;
 // Worlds load as you come near them, and the ones you left longest ago give their memory back.
 let busy = null; const KEEP = hand ? 3 : 5;
 function distance(w) { if (w === S.world) return -2; if (w.parent === S.world || w === S.world.parent) { if (w === S.world.parent) return -1; const [x, , z] = inward(w.pose, [S.x, 0, S.z]); return Math.hypot(x, z - 3.2); } const [a, b] = toHall(w, 0, w.D.ZC), [c, d] = toHall(S.world, S.x, S.z); return 20 + Math.hypot(a - c, b - d); }
-async function hang(w, tick) { await w.load(tick); return w.ready || w.build(); }
+async function hang(w, tick) { await w.load(tick); return w.build(); }
 function stock() {
   const goals = S.tour?.goals ?? [], order = [...W.values()].filter((w) => !w.failed).map((w) => [distance(w) - (goals.includes(w) ? 30 : 0), w]).sort((a, b) => a[0] - b[0]);
   // Never hang what would be given back at once: standing still in the middle of the hall, more pictures are near than may stay.
-  if (!busy) { const next = order.slice(0, KEEP).find(([d, w], i) => !w.ready && (d < 14 || i < 2)); if (next) busy = hang(next[1], next[1] === S.world ? hanging : undefined).catch(() => { next[1].failed = true; }).finally(() => { busy = null; }); }
+  if (!busy) { const next = order.slice(0, KEEP).find(([d, w], i) => !w.ready && (d < 14 || i < 2)); if (next) busy = hang(next[1], next[1] === S.world ? hanging : undefined).catch(() => {}).finally(() => { busy = null; }); }
   order.filter(([, w]) => w.ready).slice(KEEP).forEach(([, w]) => w.free());
 }
 
@@ -113,7 +113,7 @@ await open();
 window.portal = {
   S, scene, quality, worlds: W, place, walk, tourOf, step: (dt) => move(dt, { x: 0, z: 0, turn: 0 }), render: () => render(S),
   // Wait until a world (and everything around it) can be drawn.
-  async need(...names) { for (const n of names) { const w = W.get(n); if (!w) throw new Error('no world ' + n); await w.load(); if (!w.ready) await w.build(); } return true; },
+  async need(...names) { for (const n of names) { const w = W.get(n); if (!w) throw new Error('no world ' + n); await w.load(); await w.build(); } return true; },
   // Stop the clock and let whatever is being hung finish; keep just these worlds on the graphics card.
   async still() { S.frozen = true; stopTour(); while (busy) await busy; }, async only(...names) { for (const w of W.values()) if (!names.includes(w.name)) w.free(); return this.need(...names); },
   // Stand at (x, z) in a world's own metres, facing yaw (0 = into the picture, positive = to the right), and draw one still frame.
