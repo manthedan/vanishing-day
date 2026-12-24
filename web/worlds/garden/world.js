@@ -57,7 +57,7 @@ export default {
   void lay(vec2 xz, float d, vec3 h, vec3 k, vec3 e, inout Lay s) {
     vec2 m = mapAt(xz); float n1 = vnoise(xz * .9 + 3.), n2 = vnoise(xz * .23 + 8.), gy = s.y; vec3 A = vec3(0.), col = mix(vec3(.40, .47, .15), vec3(.66, .66, .24), n2); float ang = 1.2 * vnoise(xz * .03) + .2;
     bool here = onMap(m); if (here) { A = sheet(m, 0.); vec3 B = sheet(m, 1.); col = sheet(m, 2.); ang = .5 * atan(B.g * 2. - 1., B.r * 2. - 1.); }
-    float bed = here ? A.r * 8. - 4. : -4., sand = here ? A.g * 8. - 4. : -4., shade = here ? A.b : .2, ck = turned(e.x), lum = dot(col, vec3(.3, .59, .11));
+    float bed = here ? A.r * 8. - 4. : -4., sand = here ? A.g * 8. - 4. : -4., shade = here ? A.b : .2, ck = turned(e.x);
     s.ax = normalize(vec3(cos(ang), 0., sin(ang)) + vec3(k.y - .5, 0., e.z - .5) * .32); s.y = gy + .012 + .02 * k.y; s.heff = 2.; s.thin = .74; s.L *= 1.2;
     if (bed + (e.y - .5) * .16 > .02) {                                 // the bed: turned earth, lilac where it catches the sky
       s.grp = h.z < .72 ? G_soil : G_blue; s.L *= .8; s.y = gy + .02 + .06 * k.y * smoothstep(0., .4, bed); vec3 c = mix(vec3(.47, .42, .62), vec3(.27, .27, .30), smoothstep(.25, .9, bed) * .8 + .2 * n1); if (ck > .5) c = coolOf(c); dye(s, c, k, e, .7); return;

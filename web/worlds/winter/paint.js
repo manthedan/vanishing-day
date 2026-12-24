@@ -138,7 +138,7 @@ void main() {
   vec2 q = ${corner}; bool his = a1.y < .5; vec3 dir = a0.xyz; float z = his ? ${FAR_SKY} : ${FAR_SKY}; vec3 X = E + dir * z; float s = uMode == 0 ? flatten(max(X.z, .1)) : 1.;
   vec3 east = his ? vec3(1, 0, 0) : normalize(vec3(dir.z, 0., -dir.x)), north = his ? vec3(0, 1, 0) : cross(dir, east), Cc = skyBase() + (X - E) * s; if (north.y < 0.) north = -north;
   float tw = sin(uTime * (.9 + a1.z) + a1.z * 40.) * sin(uTime * .37 + a1.z * 17.) * uCalm * smoothstep(.3, 1., uT), big = step(a1.x, .5) * step(a1.y, .5); vG = his ? 1. + tw * mix(.18, .10, big) : a1.w * smoothstep(a1.z * .6, a1.z * .6 + .4, uAur) * (1. + .3 * tw);
-  float size = a0.w * (1. + big * .05 * tw); gl_Position = proj(toView(Cc + (east * q.x + north * q.y) * size / F * z * s)); if (!his) { vec4 r = gl_Position; }
+  float size = a0.w * (1. + big * .05 * tw); gl_Position = proj(toView(Cc + (east * q.x + north * q.y) * size / F * z * s));
   vUV = vec2((a1.x + .5 + q.x * .5 * .98) / 8., .5 - q.y * .5); if (toView(Cc).z < .1 || vG < .01 || (uMode == 0 && dir.z < .1)) gl_Position = vec4(2, 2, 2, 1);
 }`, sh.common(D) + 'uniform sampler2D uExtra3; in vec2 vUV; in float vG; out vec4 o; void main() { o = vec4(texture(uExtra3, vUV).rgb * vG, 1.); }'];
 
@@ -171,12 +171,12 @@ out vec2 vUV, vQ; out vec4 vK; out vec3 vAir; out float vG, vDark;            //
 void main() {
   gl_Position = vec4(2, 2, 2, 1); vUV = vQ = vec2(0); vK = vec4(0); vAir = vec3(0); vG = vDark = 0.; vec2 q = ${corner}; vec3 A = a0.xyz, B = a1.xyz, X = mix(A, B, a3.z > 1.5 ? 0. : q.x * .5 + .5), W; float r = mix(a0.w, a1.w, q.x * .5 + .5);
   if (cut(A) || (uMode == 0 && A.z < ZC + .05)) return; vec3 to = X - uP; float d = length(to), pix = d * 2. / (uFoc.y * uRes.y), keep = clamp(uFull / d, .12, 1.); vG = smoothstep(0., .12, keep * 1.12 - a3.y); if (vG < .02) return;
-  vec3 fromE = X - E; bool his = a3.z < .5 || (a3.z > 1.5 && a3.z < 2.5), heap = a3.z > 4.5, dab = a3.z > 1.5 && a3.z < 3.5 || heap; float mv = his ? smoothstep(.10, .38, moved(X)) : 1.; if (a3.z > 1.5 && a3.z < 2.5 && a2.x > .5) vG *= 1. - smoothstep(.06, .30, moved(X)); if (a3.z > 3.5 && a3.z < 4.5) { vG *= smoothstep(.10, .30, moved(X)); if (vG < .02) return; } float half_, up = 0.;
+  vec3 fromE = X - E; bool his = a3.z < .5 || (a3.z > 1.5 && a3.z < 2.5), heap = a3.z > 4.5, dab = a3.z > 1.5 && a3.z < 3.5 || heap; float mv = his ? smoothstep(.10, .38, moved(X)) : 1.; if (a3.z > 1.5 && a3.z < 2.5 && a2.x > .5) vG *= 1. - smoothstep(.06, .30, moved(X)); if (a3.z > 3.5 && a3.z < 4.5) { vG *= smoothstep(.10, .30, moved(X)); if (vG < .02) return; } float half_;
   if (!dab) {
     vec3 ax = normalize(B - A), sd = cross(ax, to); float sl = length(sd); sd = sl > 1e-3 * d ? sd / sl : uR;
     if (his) { vec3 s0 = normalize(cross(ax, fromE)); float sc = length(s0.xy - fromE.xy / fromE.z * s0.z) * F / fromE.z; bool own_ = a3.z < .5; if (own_) { vG *= 1. - a2.z * smoothstep(.05, .25, moved(X)); if (vG < .02) return; } half_ = mix(r * 1.22 + .8, own_ ? mix(a2.x, a2.y, q.x * .5 + .5) : r * 1.22, mv) / sc; vUV = onCanvas(X + s0 * q.y * half_ + ax * q.x * half_ * .45); r = half_; }
     else { half_ = r; vec2 u = mix(a2.xy, a2.zw, q.x * .5 + .5), t = normalize(a2.zw - a2.xy + 1e-4); vUV = (u + vec2(-t.y, t.x) * q.y * a3.x) / IMG; }
-    float wide = max(half_, .55 * pix); vG *= mix(1., half_ / wide, .55); W = X + sd * q.y * wide + ax * q.x * half_ * .45; up = sd.y; vK = vec4(a3.z, a3.w, mv * smoothstep(.45, .85, abs(sd.y)) * sign(sd.y), length(B - A) / max(half_, .001) * .5);
+    float wide = max(half_, .55 * pix); vG *= mix(1., half_ / wide, .55); W = X + sd * q.y * wide + ax * q.x * half_ * .45; vK = vec4(a3.z, a3.w, mv * smoothstep(.45, .85, abs(sd.y)) * sign(sd.y), length(B - A) / max(half_, .001) * .5);
   } else {
     vec3 f = to / d, rt = normalize(cross(vec3(0, 1, 0), f)), u2 = cross(f, rt); float c = 1., s = 0.;
     if (his) { vec3 f0 = normalize(fromE), r0 = normalize(cross(vec3(0, 1, 0), f0)), u0 = cross(f0, r0); half_ = r * 1.22 / F * length(fromE); vUV = onCanvas(X + (r0 * q.x + u0 * q.y) * half_); }

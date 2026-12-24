@@ -54,7 +54,7 @@ ${bump}void main() {
 uniform float uShell; in vec3 vX, vN; in vec2 vT; out vec4 o; const vec3 SUN = ${SUNDIR};
 void main() {
   float dist = distance(vX, uP), px = dist / (uFoc.x * uRes.x * .5), bl, s = sizeAt(max(7.4 * px, .012), bl); vec3 V = (uP - vX) / dist, N = normalize(vN), g = normalize(cross(dFdx(vX), dFdy(vX))); float face = min(abs(dot(g, V)), abs(dot(N, V)) * 1.2 + .03), lit, k, fill = mix(1.18, .96, uShell) * smoothstep(mix(.04, .16, uShell), mix(.34, .52, uShell), face); if (dot(g, N) < 0.) g = -g; lit = .5 + .5 * dot(normalize(N + g * .8), SUN); lit = lit * mix(.62, 1.12, vT.x) + .04 * uShell - .20 * (1. - uShell);
-  vec3 m, r, c = vec3(0); float a = 0.; if (face < .04) discard; float a2 = at2(); vec3 low = vX; float open = 0.;
+  vec3 m, r, c = vec3(0); float a = 0.; if (face < .04) discard; float a2 = at2();
   k = ball(vX, s * 2., fill * smoothstep(0., .5, bl), 31, m, r); if (k > 0.) { float h = step(.5, aloneLeaf(m, r.y, a2)); if (h > 0.) { c = leaf(m, r, lit, 1.4); a = clamp(k / px, 0., 1.); } }
   k = ball(vX, s, fill * (1. - smoothstep(.5, 1., bl)), 32, m, r); if (k > 0.) { float h = step(.5, aloneLeaf(m, r.y, a2)); if (h > 0.) { vec3 q = leaf(m, r, lit, .8); float b = clamp(k / px, 0., 1.); c = a > 0. ? mix(c, q, b) : q; a = max(a, b); } }
   if (a < .1) { if (uShell > .5 || face < .40) discard; vec3 h = hash3(ivec3(floor(vX / s))); if (aloneLeaf(vX, .5, a2) < .5) discard; c = mix(textureLod(uPaint, vec2(1430., 180.) / IMG, 6.).rgb * .92, textureLod(uExtra2, vec2(1440., 320.) / IMG2, 6.).rgb * .92, a2); a = 1.; }

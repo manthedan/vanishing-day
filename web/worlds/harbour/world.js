@@ -86,7 +86,7 @@ void main() {
   void lay(vec2 xz, float d, vec3 h, vec3 k, vec3 e, inout Lay s) {
     vec4 m = mapAt(xz); s.grp = G_earth; if (m.r < .10) { s.g = 0.; return; } vec2 w = onWall(xz); if (w.y > -.4 && w.y < THICK + .05 && w.x > -46. && w.x < .4) { s.g = 0.; return; }
     if (xz.x < -28. && xz.x > -31. && xz.y > 23. && xz.y < 25.2) { s.g = 0.; return; }
-    float t = kindOf(xz, m, h.z), n1 = vnoise(xz * .9 + 3.), n2 = vnoise(xz * .23 + 8.); vec3 c = soil(xz, m, h.z) * (.95 + .10 * k.y); s.y = landH(m) + .012 + .02 * k.y; s.heff = 1.9; s.thin = .8;
+    float t = kindOf(xz, m, h.z), n2 = vnoise(xz * .23 + 8.); vec3 c = soil(xz, m, h.z) * (.95 + .10 * k.y); s.y = landH(m) + .012 + .02 * k.y; s.heff = 1.9; s.thin = .8;
     vec2 g = vec2(mapAt(xz + vec2(1., 0.)).r - mapAt(xz - vec2(1., 0.)).r, mapAt(xz + vec2(0., 1.)).r - mapAt(xz - vec2(0., 1.)).r); vec2 shoreDir = length(g) > .3 ? normalize(vec2(-g.y, g.x)) : vec2(1., 0.);
     if (m.b < .3 && m.r < .62) { s.grp = h.z < .6 ? G_ochre : G_stone; s.ax = vec3(shoreDir.x, 0., shoreDir.y); s.L *= .9; s.thin = .7; dye(s, mix(vec3(.84, .75, .57), vec3(.70, .60, .44), k.y * .8), k, e, .85); return; }    // coping stones
     if (t == 3.) { s.grp = h.z < .55 ? G_earth : xz.x < -20. ? G_ochre : G_grass; s.ax = normalize(vec3(shoreDir.x, 0., shoreDir.y) + vec3(k.y - .5, 0., e.z - .5) * .4); s.L *= 1.15; dye(s, c, k, e, .8); return; }
@@ -111,7 +111,7 @@ void main() {
     const movers = all.slice(0, cut) + swap(all.slice(cut).replaceAll('a1.', 'A1.').replaceAll('a2.', 'A2.'),
       ['vec3 X = a0.xyz;', 'int mv = int(a3.w * .5 + .01); vec3 X = place(mv, a0.xyz); vec4 A1 = vec4(swing(mv, a1.xyz), a1.w), A2 = vec4(swing(mv, a2.xyz), a2.w); if (X.y < -900.) return; if (mv > 1 && dot(A2.xyz, A2.xyz) > .25 && dot(A2.xyz, uP - X) < 0.) return;'],
       ['if (a3.w < .5) g *= guard(X, L, seed);', 'if (mod(a3.w, 2.) < .5) g *= mv == 1 || mv == 2 ? guard3(X, L, seed, .40, .56) : guard2(X, L, seed, .15, .5);'],
-      ['vTint = solidTint(', 'if (mv == 2) { float s = max(0., dot(normalize(A2.xyz), vec3(-.451, .621, -.641))); vSeed = seed; } vTint = (mv == 2 ? .80 + .30 * max(0., dot(normalize(A2.xyz), vec3(-.451, .621, -.641))) : 1.) * solidTint(']);
+      ['vTint = solidTint(', 'if (mv == 2) vSeed = seed; vTint = (mv == 2 ? .80 + .30 * max(0., dot(normalize(A2.xyz), vec3(-.451, .621, -.641))) : 1.) * solidTint(']);
     return {
       canvas: [canvas, fs], ground: [gv, swap(gf, ['o = vec4(t.rgb', 't.rgb = mix(t.rgb, textureLod(uAtlas, vUV, 4.).rgb, .8); o = vec4(t.rgb'])], movers: [movers, sf], washMain: washMain(D, sh), washMirror: washMirror(D, sh), skyMirror: skyMirror(D, sh), pool: pool(D, sh), touches: touches(D, sh, R),
       // the picture on her easel: this one, stroke by stroke

@@ -57,7 +57,7 @@ out vec2 vUV; out vec4 vTint, vRim;
 float drop(float t, float v) { return v * (t - 1.4 * (1. - exp(-t / 1.4))); }
 void main() {
   ${out}
-  vec3 X = a0.xyz; float seed = a0.w, s2 = fract(seed * 57.31), s3 = fract(seed * 191.7), size = 1., al = 1., roll = a2.w, heat = 1.; int kind = int(a2.z + .5);
+  vec3 X = a0.xyz; float seed = a0.w, s2 = fract(seed * 57.31), s3 = fract(seed * 191.7), size = 1., al = 1., roll = a2.w; int kind = int(a2.z + .5);
   if (kind == 0) { size = .93 + .07 * sin(uTime * (.6 + s2) + seed * 40.); if (a3.y > .5) { X.y += .06 * sin(uTime * (1. + s3) + seed * 30.); al = (.8 + .2 * sin(uTime * (.7 + s3) + seed * 90.)) * (1. - smoothstep(.1, .6, uBlue)); } }
   else if (kind == 5) { al = turned(seed); }
   else if (kind == 1) {                                                // it hangs where he put it until somebody steps in; then it finishes its fall

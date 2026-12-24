@@ -1,6 +1,6 @@
 // Claude Monet, Wheatstacks. One field, two stacks, four of his canvases: the light and the year turn as you walk round them.
 // Seasons: 0 late summer, 1 white frost at sunrise, 2 snow under a golden sky, 3 snow in violet haze, and round to 0 again.
-import { gl, clamp, mix, lerp, ease, random, breathe, inward, outward, cards, triangles } from '../../engine/gl.js';
+import { clamp, mix, lerp, ease, random, breathe, inward, outward, cards, triangles } from '../../engine/gl.js';
 import { vec } from '../../engine/brush.js';
 import { pictures } from '../../museum.js';
 import { cell, comesAndGoes, corner, cutEdge, depthOf, fromHall, full, inputs, pushed, ring, swap, through, toAtlas, unlaid } from '../../engine/shaders.js';
@@ -95,7 +95,7 @@ void main() {
     else { X = uP + d * kh; az = atan(X.x - uMid.x, X.z - uMid.y); i = season(X, moment(vec2(az * 2., 17.), seed), seed, w); h = belts(az).x; if (X.y < h) { c = dabs(i, 0, az, X.y, h, ${RH}.); far = depthOf(200.); } else { X = uP + d * 230.; i = season(X, moment(d.xz * 1.6 + 5., seed), seed, w); c = skyAt(i, d); } }
   }
   if (allowed(X, vec3(0), 0., .5, 0) < .5) far = 1.;
-  if (uMode == 0) { ${through} ${fromHall} { vec3 Y = uP + d * (E.y / max(uP.y, .1)) * kg; if (kg < 90. && uT > .6) { vec2 p = inPicture(0, X, local(0, X.xz)); if (p.y > IMG.y - 14. && p.x > 0. && p.x < 1600.) c = textureLod(uPaint, vec2(p.x, IMG.y - 14. - abs(p.y - IMG.y + 14.)) / IMG, 0.).rgb; } } if (uT < .99) far = 1.; }
+  if (uMode == 0) { ${through} ${fromHall} if (kg < 90. && uT > .6) { vec2 p = inPicture(0, X, local(0, X.xz)); if (p.y > IMG.y - 14. && p.x > 0. && p.x < 1600.) c = textureLod(uPaint, vec2(p.x, IMG.y - 14. - abs(p.y - IMG.y + 14.)) / IMG, 0.).rgb; } if (uT < .99) far = 1.; }
   gl_FragDepth = far; o = vec4(c, 1.);
 }`;
 // The dark heart of each stack, so nothing shows through between the straws.
@@ -182,7 +182,7 @@ ${inputs(2)} layout(location = 2) in float a2; uniform sampler2D uSky, uGround; 
 void main() {
   ${unlaid}
   vec3 dir = a0.xyz; float seed = a0.w, w, tau = moment(dir.xz * 1.6 + 5., seed); vec3 far = uP + dir * 230.; int i = season(far, tau, seed, w); if (w < .06) return; float g = 1.;
-  if (uMode > 0) g = allowed(far, vec3(0), 0., seed, 2); else { vec2 l = far.xz; if (dir.z < .1) return; vec3 at = E + dir * 230.; vec2 q = vec2(800. + at.x / at.z * F, HOR - (at.y - E.y) / at.z * F), e = min(q, vec2(IMG.x - q.x, 1e4)); g = 1. - clamp((min(e.x, e.y) - (30. + 340. * seed) * fray(0)) / 14., 0., 1.); }
+  if (uMode > 0) g = allowed(far, vec3(0), 0., seed, 2); else { if (dir.z < .1) return; vec3 at = E + dir * 230.; vec2 q = vec2(800. + at.x / at.z * F, HOR - (at.y - E.y) / at.z * F), e = min(q, vec2(IMG.x - q.x, 1e4)); g = 1. - clamp((min(e.x, e.y) - (30. + 340. * seed) * fray(0)) / 14., 0., 1.); }
   if (g < .01) return; float el = degrees(asin(clamp(dir.y, -1., 1.))), az = fract(atan(dir.x, dir.z) / 6.2831853 + .5), row = clamp((90. - el) / 96., 0., .999);
   vec3 want = texelFetch(uSky, ivec2(int(az * 1023.9), i * 256 + int(row * 256.)), 0).rgb; int was; float dip = wet(i, tau, was); want = mix(want, texelFetch(uSky, ivec2(int(az * 1023.9), was * 256 + int(row * 256.)), 0).rgb, .42 * dip); float th = texelFetch(uGround, ivec2(int(az * 511.9), i * 128 + int(row * 128.)), 0).r * PI; vec3 j = hash3(ivec3(gl_InstanceID, 2, 8)); want *= 1. + (j - .5) * vec3(.05, .035, .055) + .05 * smoothstep(.16, .02, abs(uSeason - floor(uSeason) - tau * .86 - .12));
   float ph = fract(uTime * mix(.022, .045, fract(seed * 7.7)) * uCalm + a1.w), fade = ${comesAndGoes}; th += (a1.z - .5) * .5;                         // repainted, slowly, without end
@@ -220,7 +220,7 @@ void main() {
   vec4 T = uSB[uWhich]; vec2 e = min(vPx, vec2(1600., T.w) - vPx); float edge = min(e.x, e.y), n = vnoise(vPx * vec2(.012, .05) + 3.) * .75 + .25 * vnoise(vPx * vec2(.05, .2)); vec3 c; bool back = dot(uP - vX, vec3(T.y, 0., T.x)) > 0.;
   float o1 = over(); for (int i = 0; i < 4; i++) { if (i == uWhich || uGate[i] <= 0.) continue; vec2 l = local(i, vX.xz); if (l.y < 1.) continue; vec3 Ei = vec3(uSA[i].x, uSA[i].z, uSA[i].y); vec2 q = inPicture(i, vX, l); if (q.x < 0. || q.x > 1600.) continue; o1 = min(o1, max(smoothstep(.06, .24, distance(uP, Ei) / distance(vX, Ei)), 1. - uGate[i])); } if (o1 < n + .02) discard;
   if (edge > 0. && !back) { if (uOpen * 1.1 > n) discard; c = texture(uPic, vPx / vec2(1600., T.w)).rgb; }
-  else { float s = vnoise(vPx * vec2(.02, .3)) * .6 + .4 * vnoise(vPx * vec2(.3, .02)); c = mix(vec3(.60, .50, .38), vec3(.78, .69, .54), s); if (back) { float bar = min(min(e.x, e.y), abs(vPx.x - 800.) - 0.); c *= edge < 70. || abs(vPx.x - 800.) < 40. ? vec3(.74, .60, .46) + .25 * s : vec3(.92); if (uOpen * 1.1 > n && edge > 0.) discard; } }
+  else { float s = vnoise(vPx * vec2(.02, .3)) * .6 + .4 * vnoise(vPx * vec2(.3, .02)); c = mix(vec3(.60, .50, .38), vec3(.78, .69, .54), s); if (back) { c *= edge < 70. || abs(vPx.x - 800.) < 40. ? vec3(.74, .60, .46) + .25 * s : vec3(.92); if (uOpen * 1.1 > n && edge > 0.) discard; } }
   o = vec4(c, 1.);
 }`];
 

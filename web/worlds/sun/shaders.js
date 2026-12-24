@@ -89,7 +89,7 @@ void main() {
 
 // ---------- marks on the land and the water, laid round the visitor ----------
 const ground = `
-uniform sampler2D uTab, uExtra2, uExtra3; uniform int uN, uLevel; uniform float uCell, uR0, uR1, uCov; ${toAtlas}
+uniform sampler2D uTab, uExtra2, uExtra3; uniform int uN, uLevel; uniform float uCell, uR0, uR1; ${toAtlas}
 float seenByHim(vec3 X, float seed, bool his) {                                  // his own strokes stand alone until you walk away from his spot
   vec3 v = X - E; vec2 q = onCanvas(X); if (v.z > ZC && q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { float side = over() * (1. - clamp((min(q.x, 1. - q.x) * IMG.x - 30. - 120. * seed) / 14., 0., 1.)); return max(his || uMode == 0 ? smoothstep(.05, .22, moved(X) + (seed - .5) * .10) : smoothstep(.004, .03, moved(X)), side); }
   if (uMode == 0 && v.z > ZC) return smoothstep(.1, 1.3, uP.z / K); return 1.;
@@ -103,10 +103,10 @@ void main() {
   vec4 T = landAt(xz); bool sea = T.x < SEA + .02; vec3 n = sea ? vec3(0., 1., 0.) : normalAt(T), X = vec3(xz.x, max(T.x, SEA), xz.y), v = X - uP; float dist = length(v); v /= dist; float nv = -dot(n, v); if (nv < mix(-.12, .015, smoothstep(6., 24., dist))) return; bool rim = false;
   float c0 = max(uCell, .035) * (.8 + .5 * dist / max(d, .6)), r = acos(clamp(dot(v, uSun), -1., 1.)), b = beat(r) * uCalm, slope = 1. - n.y;
   vec3 ring = cross(n, uSun - v * dot(v, uSun)), ray_ = cross(n, cross(uSun, v)); ring = length(ring) > .02 ? normalize(ring) : normalize(cross(n, uSun)); ray_ = length(ray_) > .02 ? normalize(ray_) : normalize(uSun - n * dot(n, uSun));
-  vec3 cover = textureLod(uExtra2, mapAt(xz), 0.).rgb, plan = textureLod(uExtra3, mapAt(xz), 0.).rgb, want = cover, ax = ring; ivec2 grp; float L, W, bias = .0; vec2 qq = onCanvas(X); bool his = plan.b > .5;
+  vec3 cover = textureLod(uExtra2, mapAt(xz), 0.).rgb, plan = textureLod(uExtra3, mapAt(xz), 0.).rgb, want = cover, ax = ring; ivec2 grp; float L, W, bias = .0; bool his = plan.b > .5;
   float zone = vnoise(xz * .16 + 11.), zone2 = vnoise(xz * .45 + 3.), lit = T.w; vec3 jit = vec3(1.) + (k - .5) * vec3(.10, .08, .10);
   if (sea) {                                                           // water: level lines, bluer towards the feet, gold on the sun's road; scumbles of turquoise at the sides
-    float az = atan(to.x, to.y) - atan(uSun.x, uSun.z), road = exp(-az * az / .010), hump = sin(dot(xz, vec2(.31, 1.7)) - uTime * .8 * uCalm) * .5 + .5; vec3 across = normalize(vec3(uFw.z, 0., -uFw.x) + vec3(1., 0., 0.) * .8 * sign(uFw.z)); ax = normalize(cross(vec3(0., 1., 0.), vec3(uSun.x, 0., uSun.z)) + vec3(0., 0., (k.x - .5) * .10));
+    float az = atan(to.x, to.y) - atan(uSun.x, uSun.z), road = exp(-az * az / .010), hump = sin(dot(xz, vec2(.31, 1.7)) - uTime * .8 * uCalm) * .5 + .5; ax = normalize(cross(vec3(0., 1., 0.), vec3(uSun.x, 0., uSun.z)) + vec3(0., 0., (k.x - .5) * .10));
     float shore = 1. - smoothstep(.0, 1.6, SEA - T.x);
     if (h.z < .30) { grp = G_wash_sea; L = c0 * 6.; W = c0 * 1.5; want = mix(mix(vec3(.60, .74, .76), vec3(.80, .83, .82), zone), vec3(.93, .88, .80), road); bias = -.02; g *= step(k.y, .75); }
     else { L = c0 * mix(3.5, 8., k.y); W = c0 * mix(.35, .75, k.z); g *= step(e.y, mix(.36, .20, smoothstep(20., 110., d)) + .26 * hump * hump + .3 * shore); bias = .03; X.y += .02 + .03 * hump;
@@ -168,7 +168,7 @@ void main() {
   ${unlaid} int type = int(a0.w); bool open_ = fract(a0.w) > .1; float seed = a1.w, g = 1., L = a1.x, W = a1.y, b = 0., ph = fract(uTime * mix(.02, .045, fract(seed * 7.7)) * uCalm + seed * 3.1), fade = ${comesAndGoes};
   uint pk = floatBitsToUint(a2); vec3 want = ${unpacked}, d, ax; bool polar = type == 1 || type == 2 || type == 5, water = type == 7; float n = turned(seed);
   if (polar) {
-    vec3 S = uSun, right = normalize(cross(vec3(0., 1., 0.), S)), up = cross(S, right); float r = a0.x, breathe = 0.;
+    vec3 S = uSun, right = normalize(cross(vec3(0., 1., 0.), S)), up = cross(S, right); float r = a0.x;
     if (type != 5) { b = beat(r) * uCalm; r += (ph - .5) * (.02 + .02 * r) + b * .02; g *= fade; L *= (type == 2 ? 1. + .28 * sin(uTime * .55 * uCalm - r * 5.) : 1.) * (1. + .3 * b); W *= 1. + .35 * b; g *= mix(1., type == 2 ? .35 : .8, n * step(seed * .7 + .15, .6)); }
     else { float on = smoothstep(.30, .62, uNight - seed * .25); g *= on; }
     vec3 side = right * cos(a0.y) + up * sin(a0.y), rho = -sin(r) * S + cos(r) * side; d = cos(r) * S + sin(r) * side; vec3 tau = cross(d, rho); ax = rho * cos(a0.z) + tau * sin(a0.z);

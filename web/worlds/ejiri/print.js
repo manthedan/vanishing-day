@@ -48,7 +48,7 @@ vec3 heaven(vec3 d, vec3 P, float px) {
   c *= 1. + band * .5 * (.17 * (vnoise(vec2(am * 3.1, row * .23)) - .5) + .13 * (vnoise(vec2(am * 7.3 + 9., row * .55)) - .5) + .06 * (vnoise(vec2(am * 19., row * 1.1)) - .5)) * step(-row, 1400.);
   { vec2 q = d.xz / (1. + max(d.y, 0.)) - vec2(.07, .10); float r = length(q * vec2(1., .42)) + .035 * vnoise(q * 5.) + .012 * vnoise(q * 17.), f = r * 46., wt = vnoise(vec2(floor(f) * 3.7, atan(q.x, q.y) * 1.3)); f = abs(fract(f) - .5) * 2.; c *= 1. - (.02 + .07 * wt) * smoothstep(.80 - .35 * wt, 1., f) * smoothstep(.55, .85, d.y / length(d)); }   // straight up, the grain of the cherry wood
   c *= 1. + g.r * .13 + g.b * .05;
-  float e = px * F, side = 1.;                                        // low hills to the left and behind, a strip of the bay with sails to the right
+  float e = px * F;                                        // low hills to the left and behind, a strip of the bay with sails to the right
   float far = 50. * bump((az + 1.62) / .42) + 30. * bump((az + 1.12) / .20) + 40. * bump((az + 2.35) / .34) + 5. * vnoise(vec2(az * 26., 1.)) + 2. * vnoise(vec2(az * 90., 2.)) - 9., yy = HOR - row;
   c = mix(c, mix(vec3(.62, .74, .70), vec3(.36, .53, .58), smoothstep(.1, 1., yy / max(far, 1.))) * (1. + g.b * .35), smoothstep(-e, e, far - yy) * smoothstep(-2., 6., yy) * .9);
   float near = 31. * bump((az - 1.12) / .13) + 21. * bump((az - 1.33) / .16) + 3. * vnoise(vec2(az * 60., 5.)) + 1.5 * vnoise(vec2(az * 170., 6.)) - 5.;
@@ -69,7 +69,7 @@ void main() {
   if (d.y > -.0045) c = heaven(d, P, px);
   else {
     float flat_ = length(d.xz), slope = -d.y, k = (P.y - ${def.DYKE}) / slope, end = P.y / slope, sd; vec2 dh = d.xz / max(flat_, 1e-4);
-    float r = k, H = max(P.y - ${def.DYKE}, .2), awake = 0.; vec3 X = P + d * k; vec2 C = X.xz - STONE;
+    float r = k, H = max(P.y - ${def.DYKE}, .2); vec3 X = P + d * k;
     vec2 gx, gy; float along, across;
     #define FOOT(k) along = min(k * k * px / P.y, 12.); across = k * px; gx = dh * along / 192.; gy = vec2(dh.y, -dh.x) * across / 192.;
     FOOT(k) vec3 m = textureGrad(uGround, fold(X.xz), gx, gy).rgb; sd = m.r * 8. - 4.;
@@ -93,7 +93,7 @@ void main() {
     float tv = face > 0. ? mix(1., .30, smoothstep(.2, 3.8, sd)) : mix(.0, .30, smoothstep(.4, 3.8, sd)); tone = mix(tone, clamp(mix(tone, tv, .62), 0., 1.), view);
     land *= mix(1., mix(soft, 1., smoothstep(-.25, .35, face)), view); land = clamp(land + g.b * 2.6 * land * (1. - land), 0., 1.); tone = clamp(tone + g.b * .55 * tone + g.g * .16, 0., 1.1);
     c = PAPER * (1. + .05 * (1. - land)) + land * (LIGHT - PAPER) + land * tone * (DARK - LIGHT);
-    float dist = distance(X, P), per = sqrt(pow(face * (r * r + H * H) / H, 2.) + pow(length(grad - dh * face) * r, 2.) + 1e-6), wide = LINE * mix(2.7, 1.5, smoothstep(12., 60., k)) * (.75 + .5 * vnoise(X.xz * 1.7)), a = sd / per; wide = max(wide, 1.15 * px);
+    float per = sqrt(pow(face * (r * r + H * H) / H, 2.) + pow(length(grad - dh * face) * r, 2.) + 1e-6), wide = LINE * mix(2.7, 1.5, smoothstep(12., 60., k)) * (.75 + .5 * vnoise(X.xz * 1.7)), a = sd / per; wide = max(wide, 1.15 * px);
     float edge = smoothstep(-.6 * px, .6 * px, sd / per) * (1. - smoothstep(wide - .6 * px, wide + .6 * px, a)) * smoothstep(.10, .32, face * (r * r + H * H) / H / per) * step(sd, 3.5);
     if (sd < 0.) c = PAPER * 1.045; c = mix(c, INK, edge * .93 * (1. - smoothstep(70., 130., k)));
     c *= 1. + g.r * .12 + g.g * .05;

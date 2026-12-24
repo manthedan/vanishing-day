@@ -53,7 +53,7 @@ export const inkV = ink.replaceAll(', -.7).', ').');                      // for
 export const background = (D, w, sh) => [sh.common(D, w.terrain) + full, sh.common(D, w.terrain) + sh.rays + ink + `
 out vec4 o; ${depthOf()}
 // Drops on the water: thin rings that widen and go.
-float rings(vec2 p, float d, float ppm) {
+float rings(vec2 p) {
   float a = 0.; for (int l = 0; l < 2; l++) { float cell = l == 0 ? .8 : 1.7; vec2 g = p / cell + float(l) * 7.3; ivec2 i = ivec2(floor(g)); vec3 h = hash3(ivec3(i, l + 60)); float t = uTime * (.55 + .4 * h.z) + h.z * 9.; ivec2 j = i + ivec2(int(floor(t)) * 17, int(floor(t)) * 5); h = hash3(ivec3(j, l + 70)); t = fract(t);
     float R = cell * .36 * (.35 + .65 * h.z), r = R * sqrt(t); vec2 v = fract(g) * cell - vec2(R) - h.xy * (cell - 2. * R); float e = length(v), dr = max(length(vec2(dFdx(e), dFdy(e))), 1e-4);
     float k = pen(abs(e - r) / dr, .75 * uRes.y / 900.) * smoothstep(1., .55, t); k = max(k, pen(abs(e - r * .55) / dr, .6 * uRes.y / 900.) * smoothstep(.8, .3, t) * step(.4, h.x)); a = max(a, k * step(h.y, .42) * smoothstep(3., 8., R / dr) * smoothstep(.22, .4, vnoise(v * 5. / R + h.xy * 40.))); }
@@ -65,11 +65,11 @@ void main() {
     ${through} if (uT < .03) { o = vec4(texture(uExtra, q, -.7).rgb, 1.); gl_FragDepth = 1.; return; }
     if (uT < .999) { float zc = min(ZC * 1.5, ZC * (1. + .5 * uT / max(1. - uT, 1e-3))), z = zc * ZC * uT / (ZC - zc * (1. - uT)); vec3 C2_ = uP + d * (zc - uP.z) / d.z; O = Q; dir = E + (C2_ - E) * z / zc - Q; }
   }
-  float k = dir.y < -1e-5 ? (WATER - O.y) / dir.y : -1.; vec3 X = O + dir * k, c; float dist = distance(X, uP); gl_FragDepth = 1.; vec2 res = uRes;
+  float k = dir.y < -1e-5 ? (WATER - O.y) / dir.y : -1.; vec3 X = O + dir * k, c; float dist = distance(X, uP); gl_FragDepth = 1.;
   if (k > 0. && dist < 1500.) {
     float mv = moved(X), r = river(X.xz).y, w = waterAt(X.xz);
     vec3 own = waterRow(paler(HOR + 12.5 * F / w)); float g = grain(X.xz, dist, 1); own *= 1. + g * .3; own = mix(own, ramp(2, .62), max(smoothstep(54., 60., abs(r)), smoothstep(355., 366., abs(river(X.xz).x)))); c = his(onCanvas(X), mv, X.z, own, ${WATER}, vec2(.10, .34), g * 3. + .5);
-    vec2 to = X.xz - uP.xz; float rr = rings(X.xz, dist, 0.) * smoothstep(.0, .05, max(mv, uMode == 0 ? 0. : .02)) * smoothstep(60., 32., dist); c = mix(c, c * .60 + vec3(.0, .03, .07), rr * .7);
+    float rr = rings(X.xz) * smoothstep(.0, .05, max(mv, uMode == 0 ? 0. : .02)) * smoothstep(60., 32., dist); c = mix(c, c * .60 + vec3(.0, .03, .07), rr * .7);
     if (uTurn > 0. && uMode > 0) { vec2 sp = X.xz * vec2(1.5, 5.) / exp2(floor(log2(1. + dist * .05))); float s = dab(sp), v = van(r, s * .8 + .2); if (v > 0.) { vec3 b = vanWater(X.xz) * (.84 + .28 * s) * hairs(sp); if (fract(s * 17.) > .8 && r < 20.) b = mix(b, vec3(.43, .51, .56), .7); b = mix(b, ramp(5, .6), max(smoothstep(54., 60., abs(r)), smoothstep(355., 366., abs(river(X.xz).x)))); c = mix(c, vans(X, b, ${WATER}, vec2(.10, .34), s), v); } }
     vec3 C = uMode == 0 ? E + (X - E) * flatten(X.z) : X; gl_FragDepth = depthOf(dot(C - uP, uFw));
   } else {
@@ -103,7 +103,7 @@ const vec3 VCOL[16] = vec3[16](vec3(.79, .70, .46), vec3(.62, .43, .16), vec3(.3
 uniform sampler2D uGround;
 float lobes(float q) { return abs(sin(q * .21 + 2. * vnoise(vec2(q * .05, 3.)))) * 1.3 + vnoise(vec2(q * 1.1, 9.)) * .5 + vnoise(vec2(q * 3.3, 5.)) * .22; }
 void main() {
-  if (cut(vX) || (uMode == 0 && vX.z < ZC)) discard; int m = int(vM.x + .5); if (m == 10 && vnoise(vA.xy * vec2(30., 6.) + vM.y * 40.) > uRaft * 1.2 - .1) discard; float d = distance(vX, uP), S = uRes.y / 900., lw = penSize(d), al = 1.;
+  if (cut(vX) || (uMode == 0 && vX.z < ZC)) discard; int m = int(vM.x + .5); if (m == 10 && vnoise(vA.xy * vec2(30., 6.) + vM.y * 40.) > uRaft * 1.2 - .1) discard; float d = distance(vX, uP), lw = penSize(d), al = 1.;
   vec2 fw = max(fwidth(vA.xy), vec2(1e-6)), px = min(vA.xy, vA.zw - vA.xy) / fw; float seed = vM.y; vec3 c = COL[m]; vec2 uv = vA.xy; int lab = 0; vec2 fade = vec2(.18, .42); float haze0 = 45., haze1 = 150., gr = 1., line = 0.;
   float wob = .62 + .75 * vnoise(vec2(uv.y * 2.3 + seed * 40., seed * 91. + step(vA.x, vA.z * .5) * 7.)), room = smoothstep(1.6, 4.5, min(vA.z / fw.x, vA.w / fw.y) / max(lw, .1) * .5);
   if (m == 0) {                                                        // the deck: planks laid across, a double seam along
@@ -114,7 +114,7 @@ void main() {
   } else if (m == 1 || m == 12) { lab = ${RAIL}; if (m == 1) c *= vN.y > .7 ? 1.06 : abs(vN.y) > .7 ? .72 : 1.; }
   else if (m == 2 || m == 14) { lab = ${TIMBER}; fade = vec2(.05, .16); c *= vN.y > .7 ? 1.18 : vN.y < -.7 ? .82 : 1. + .07 * (vnoise(vec2(seed * 50., 1.)) * 2. - 1.); float k = uv.x / vA.z * 3. + seed * 9., i = floor(k), gx = abs(fract(k) - .5 - .25 * (vnoise(vec2(uv.y * .35, i + seed * 30.)) - .5)) / max(fwidth(k), 1e-5); line = pen(gx, lw * .55) * smoothstep(.56, .64, vnoise(vec2(uv.y * .9, i * 7. + seed * 60.))) * smoothstep(10., 26., vA.z / fw.x); haze0 = 60.; haze1 = 170.; }
   else if (m == 4) {                                                   // grass on the banks
-    vec2 rv = uv; bool farSide = river(vX.xz).y > 0.; float g = vnoise(vX.xz * .22), steep = smoothstep(.97, .86, vN.y), low = smoothstep(-2., -8.5, vX.y); c = mix(vec3(.50, .57, .42), vec3(.33, .45, .41), low * .8); c = mix(c, vec3(.60, .63, .46), smoothstep(.62, .60, vN.y * .5 + g * .3) * .35 * (1. - low));
+    float g = vnoise(vX.xz * .22), low = smoothstep(-2., -8.5, vX.y); c = mix(vec3(.50, .57, .42), vec3(.33, .45, .41), low * .8); c = mix(c, vec3(.60, .63, .46), smoothstep(.62, .60, vN.y * .5 + g * .3) * .35 * (1. - low));
     float pd = pathAt(vX.xz) + (vnoise(vX.xz * 1.9) - .5) * .5, pw = 1.05, e = (pw - pd) / max(fwidth(pd), 1e-4); vec3 earth = vec3(.80, .745, .58) * mix(1., .93, vnoise(vX.xz * .7)); c = mix(c, earth, clamp(e + .5, 0., 1.) * smoothstep(-.9, -2.6, vX.y)); line = pen(abs(e), lw * .9 * wob) * step(.35, vnoise(vX.xz * 1.1 + 7.)) * smoothstep(-.9, -2.6, vX.y);
     px = vec2(1e3); haze0 = 35.; haze1 = 95.;
   } else if (m == 15) {                                                // the far shore, cut out of one sheet
