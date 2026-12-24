@@ -65,10 +65,11 @@ export async function numbers(url) {
   const parts = []; for (let i = 0; i < t.length; i += 65536) { const s = atob(t.slice(i, i + 65536)), d = new Uint8Array(s.length); for (let j = 0; j < s.length; j++) d[j] = s.charCodeAt(j); parts.push(d); await breathe(3); } return new Blob(parts);
 }
 // Pictures stay packed (as blobs) and are unpacked, off the main thread, only when the graphics card needs them.
-// most: the longest side wanted; bigger pictures are halved until they fit.
+// most: the longest side wanted; bigger pictures are halved until they fit. Never larger than the card takes: it would refuse the picture without a word, and leave its place black.
 export async function unpack(blob, most = 0) {
+  most = Math.min(most || Infinity, gl.getParameter(gl.MAX_TEXTURE_SIZE) || Infinity);
   const how = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
-  try { const i = await createImageBitmap(blob, how); let k = 1; while (most && Math.max(i.width, i.height) * k > most) k /= 2; if (k === 1) return i; const s = await createImageBitmap(i, { ...how, resizeWidth: Math.round(i.width * k), resizeHeight: Math.round(i.height * k), resizeQuality: 'high' }); i.close(); return s; }
+  try { const i = await createImageBitmap(blob, how); let k = 1; while (Math.max(i.width, i.height) * k > most) k /= 2; if (k === 1) return i; const s = await createImageBitmap(i, { ...how, resizeWidth: Math.round(i.width * k), resizeHeight: Math.round(i.height * k), resizeQuality: 'high' }); i.close(); return s; }
   catch { const u = URL.createObjectURL(blob); try { return await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('picture')); i.src = u; }); } finally { URL.revokeObjectURL(u); } }
 }
 // Sky strokes all lie at the same depth, so the one painted later covers the one before. This puts rows of numbers (n to a row) in the order of key(row number, where it starts).
