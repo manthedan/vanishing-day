@@ -1,7 +1,6 @@
 // Whistler's own ways of painting, as shader programs: things you can see through (people, smoke), and dabs of thick gold (sparks, lamps, their reflections).
 import { deckTest, KIOSK } from './plan.js';
 import { inputs, pushed } from '../../engine/shaders.js';
-const M0 = 'vec2(-64., -44.)';
 // Shared by everything: how the fires and the rockets light the place, and the blue that comes when your eyes get used to the dark.
 export const night = `
 uniform float uBlue; uniform vec4 uGlow[6];                             // uBlue 0 = black and gold, 1 = blue and gold. uGlow: place, strength
@@ -9,7 +8,7 @@ float warmth(vec3 X, float seed) { float w = 0.; for (int i = 0; i < 6; i++) { v
   return (w + 1.3 / (1. + dot(k, k) / 34.)) * (.72 + .56 * seed) * (1. - uBlue); }
 float turned(float seed) { return smoothstep(seed * .7, seed * .7 + .3, uBlue); }   // the blue arrives stroke by stroke
 `;
-export const map = `uniform sampler2D uGround; vec3 mapAt(vec2 p) { vec2 q = (p - ${M0}) / 128.; vec3 m = textureLod(uGround, clamp(q, .002, .998), 0.).rgb; m.g *= smoothstep(.0, .03, min(min(q.x, 1. - q.x), min(q.y, 1. - q.y))); return m; }
+export const mapAt = `vec3 mapAt(vec2 p) { vec2 q = (p - vec2(-64., -44.)) / 128.; vec3 m = textureLod(uGround, clamp(q, .002, .998), 0.).rgb; m.g *= smoothstep(.0, .03, min(min(q.x, 1. - q.x), min(q.y, 1. - q.y))); return m; }
 float inland(vec2 p) { return mapAt(p).r * 16. - 8.; }`;
 export const blueSky = `vec3 blueAt(float u) {                       // the evening behind the bridge, from the river up to the zenith, as the second painting has it
   vec3 c = mix(vec3(.355, .545, .575), vec3(.375, .568, .597), smoothstep(-.02, .1, u)); c = mix(c, vec3(.33, .514, .498), smoothstep(.12, .33, u)); c = mix(c, vec3(.262, .443, .44), smoothstep(.33, .53, u)); return mix(c, vec3(.20, .36, .37), smoothstep(.53, .95, u)); }
@@ -17,7 +16,6 @@ export const blueSky = `vec3 blueAt(float u) {                       // the even
 export const deck = `bool onDeck(vec2 p) { return ${deckTest}; }`;
 
 const out = `gl_Position = vec4(2, 2, 2, 1); vUV = vec2(0); vTint = vec4(0); vRim = vec4(0);`;
-const mix4 = `precision highp float; uniform sampler2D uExtra; in vec2 vUV; in vec4 vTint, vRim; out vec4 o;`;
 // ---------- people and smoke: glazes, laid from the back to the front ----------
 export const veils = (D, sh, terrain) => [sh.common(D, terrain) + night + `
 ${inputs(4)}
@@ -50,7 +48,7 @@ void main() {
 }`];
 
 // ---------- gold: every spark and lamp, once in the air and once in the river ----------
-export const dabs = (D, sh, terrain) => [sh.common(D, terrain) + map + deck + night + `
+export const dabs = (D, sh, terrain) => [sh.common(D, terrain) + 'uniform sampler2D uGround; ' + mapAt + deck + night + `
 ${inputs(4)}
 // place, seed | picture rect | width, height, kind, roll | kind 2: rocket, place in its chain x, y, z; kind 4: where it hangs in the chain (0 top .. 1)
 // kinds: 0 lamp, 1 one of the painted sparks, 2 rocket, 3 falling close round you, 4 the last rocket behind the bridge, 5 lamp only seen in the blue
@@ -94,5 +92,5 @@ void main() {
   float fl = uMode == 0 ? flatten(P.z) : 1.; gl_Position = projCard(E + (P - E) * fl, off * fl, bias * fl);
   vUV = mix(a1.xy, a1.zw, vec2(q.x, uMirror > .5 ? q.y : 1. - q.y)); vTint = vec4(kind == 1 || uMirror > .5 ? vec3(1.) : vec3(kind == 4 ? 1.25 : 1.06), al * (kind == 3 ? smoothstep(.8, 1.7, v.z) : smoothstep(.25, .6, v.z)));
 }`, `#version 300 es
-${mix4}
+precision highp float; uniform sampler2D uExtra; in vec2 vUV; in vec4 vTint, vRim; out vec4 o;
 void main() { vec4 t = texture(uExtra, vUV); o = vec4(t.rgb * vTint.rgb, t.a * vTint.a); if (o.a < .01) discard; }`];
