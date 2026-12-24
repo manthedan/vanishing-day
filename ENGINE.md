@@ -34,20 +34,24 @@ Seen depth: ground at row y is `EYE·F/(y−HOR)` metres away. Check sizes again
 ## Step by step
 
 1. `mkdir -p paintings/<name>/look`; read the scan at several zooms (`p.grid(box=…)` writes a labelled enlargement to `paintings/<name>/build/`). Decide horizon, EYE, hw, what each part is, how far away, and what surrounds the picture on all sides.
-2. Write `paintings/<name>/build.py` (see `paintings/demo/build.py`): crop, label with polygons, `show_labels()`, look, refine until object edges are right to ~3 px. **Labels decide quality**: a stroke never crosses a label border, and a sloppy border leaves a halo of tree on the sky. For soft or lacy borders refine by colour (Lab distance, GrabCut) inside a polygon.
+2. Write `paintings/<name>/build.py` (`paintings/keitele/build.py` is a good one to copy from): crop, label with polygons, `show_labels()`, look, refine until object edges are right to ~3 px. **Labels decide quality**: a stroke never crosses a label border, and a sloppy border leaves a halo of tree on the sky. For soft or lacy borders refine by colour (Lab distance, GrabCut) inside a polygon.
 3. `find_strokes` → give each stroke a depth → `canvas(z)`. `behind(...)` for each thing that stands in front of something. `candidates` → `library`. `sky`. `Map(...).write` for a ground plan if the ground has shapes (paths, shadows, water). `export(scene=…)` with any numbers `world.js` needs.
 4. Give the picture its entry in `pictures` in `web/museum.js` (below), and write `web/worlds/<name>/world.js` (below that).
-5. Look: `export WORLD=<name> PORT=<yours>`; `tools/look.sh serve` once; `tools/look.sh open`; `tools/look.sh shot a "0,0,0,0" b "0,4,0,0" …`; `tools/look.sh sheet S a b c d`; Read the PNG in `paintings/<name>/look/`. After changing files, `open` again. `tools/look.sh close` when finished (and stop your server).
+5. Look: `export WORLD=<name> PORT=<yours>`; `tools/look.sh serve` once; `tools/look.sh open`; `tools/look.sh shot a "0,0,0,0" b "0,4,0,0" …`; `tools/look.sh sheet S a b c d`; Read the PNG in `paintings/<name>/look/`. After changing files, `open` again. `tools/look.sh tour 0 4 12 …` takes stills of the guided walk at those seconds. `tools/look.sh close` when finished (and stop your server).
 6. Repeat 2–5 until it is beautiful from everywhere, then tour, surprise, performance, notes.
 
 The slow steps are cached in `build/cache`, so a rerun with unchanged labels takes seconds.
 
 ## paint.py
 
-`from paint import *` gives numpy as `np`, `cv2`, `ROOT`, `smooth`, `lab_of`, and:
+A builder starts with `import sys; sys.path.insert(0, sys.path[0]+"/../../tools")` and `from paint import *`. That gives numpy as `np`, `cv2`, `Image`, `ROOT`, `smooth`, and:
+
+- For pictures: `soften(im, sigma)`; `scaled(im, to)` and, for labels, `scaled_hard(im, to)`, `to` being `(width, height)` or how many times as large; `lab_of(bgr)`, `grey(bgr)`; `save_jpg(file, im, quality)`, `save_webp(file, im, quality)`.
+- For masks: `dilate`, `erode`, `closed`, `opened`, each `(mask, n)` with `n` the pixels across, or `(high, wide)`, and `oval=True` for a round brush; `big_parts(mask, least)`, `biggest_part(mask)`.
+- `carry(values, known)` gives every spot the value of the nearest known one: a cut-out's own colour carried past its edge, a sky carried outwards. `lean(grey, sigma)` is the way the paint runs. `heading(az, el)` is a direction in the world.
 
 - `p = Painting(name, scan, crop, hor, hw, eye, longest=4096, adjust=None)`. `p.small` (1600 wide, BGR), `p.big` (≤4096), `p.full`, `p.cls` (labels, 1600 wide), `p.F`, `p.ZC`, `p.H`.
-- Labels: `p.poly(kind, polygon, …)`, `p.show_labels()`, or write to `p.cls` directly. Kinds: 1 is sky (depth ~200, never sways). 2 crop and 5 bushes sway by default. 3 path, 4 grass, 6 and up your own.
+- Labels: `p.poly(kind, polygon, …)`, `p.show_labels()`, or write to `p.cls` directly; `p.cls[p.spot(x, y)]` reads them at any places. Kinds: 1 is sky (depth ~200, never sways). 2 crop and 5 bushes sway by default. 3 path, 4 grass, 6 and up your own.
 - `p.heal(mask)` paints something out using nearby paint. `p.lift(mask)` first cuts it out as a sprite (a bird, a boat, a person). Lift, then heal: then the thing can move, turn to face you, or stand at its own depth with nothing behind it missing.
 - `p.find_strokes(size=1, layers=…, angle=…)`: array of `[x, y, angle, length, width, kind, layer]`. `size` .5 for fine work, 1.5 for broad.
 - Depth helpers: `p.ground_z(x, y, far, level)`, `p.march(x, y, surface)` for hills and crops, `p.at(x, y, z)` → world point, `p.px(X, Y, Z)` → picture point. For round things give the depth of the front surface; for walls the depth of the plane.
@@ -61,7 +65,7 @@ The slow steps are cached in `build/cache`, so a rerun with unchanged labels tak
 
 ## museum.js
 
-What the hall must know of a picture before its world has come. The hall opens with this and `flat.jpg` alone; the world's own module and its other files follow when you come near. Until then a world knows only its `frame` and `about` (`w.def`); `await w.learn()` brings the rest, and `w.build()` does so by itself, fetches the files, runs `setup()` and `solids()` and puts everything on the card, all at the same time. The first name in `hall` is the picture visitors start in front of: the lines at the top of `index.html` ask for its files before there is any code, so change them with it.
+What the hall must know of a picture before its world has come. The hall opens with this and `flat.jpg` alone; the world's own module and its other files follow when you come near. Until then a world knows only its `frame` and `about` (`w.def`); `await w.learn()` adds what `world.js` says, and `w.build()` does so by itself, fetches the files, runs `setup()` and `solids()` and puts everything on the card, all at the same time. The first name in `hall` is the picture visitors start in front of: the lines at the top of `index.html` ask for its files before there is any code, so change them with it.
 
 ```js
 export const pictures = {
@@ -75,9 +79,7 @@ export const pictures = {
 
 ```js
 import { clamp, mix, ease, random } from '../../engine/gl.js';
-import { pictures } from '../../museum.js';
-export default {
-  ...pictures.name,                      // frame and about
+export default {                         // frame and about are in museum.js
   files: { ground: null, sprites: 'sprites.webp' },   // defaults: painting.jpg strokes.webp sky.webp ground.webp canvas.bin scene.json. null = not used
   terrain: `return 0.;`,                 // GLSL body of float terrain(vec2 p), p = (x, z)
   height: (x, z) => 0,                   // the same in JS
@@ -93,7 +95,7 @@ export default {
   strip: '.1, 1.3',                      // optional: how far past the painter's spot (hung metres) ground strokes come right up to the edge of the canvas. Sooner ('.02, .35') when bare ground shows there as a band
   setup(w) {}, step(w, dt, me, calm) {}, reset(w) {},   // w.state is yours; me = { x, y, z, right } or null when nobody is inside
   enter() {}, free(w) {},                // optional: the moment a visitor steps over the frame; when the world's memory is given back
-  programs: (D, def, sh, R) => ({ name: [vertex, fragment] }), build(w, tools) {}, draw(w, V, gl) {}, late(w, V, gl) {}, uniforms(u, w, V, gl) {},
+  programs: (D, def, sh, R) => ({ name: [vertex, fragment] }), build(w, tools) {}, draw(w, V) {}, late(w, V) {}, uniforms: (w, V) => ({ uMine: 1 }),
   sound: { wind: 1, leaves: 0, rain: 0, water: 0 }, light: [1, 1, 1],   // light: colour of daylight on frames standing in this world
   tour: [[seconds, x, z, yaw, pitch], …],
 };
@@ -106,13 +108,14 @@ export default {
 **`solids(b, w)`**, a `Brush`: every stroke is picked from the groups you name, closest to the colour you ask for (0–255 rgb), then tinted towards it (`pull`). Take colours from the painting: `const px = await w.pixels('paint')` in `setup` (async), or numbers in `scene.json`.
 - `b.face(o, u, v, { L, dir: (s, t) => [along u, along v], colour: (s, t, p) => rgb, groups, inside: (s, t) => bool, flip })`: a flat four-sided face. Strokes with a normal are only drawn as seen from both sides, so build both sides if it is a thin wall.
 - `b.drum([x, 0, z], y0, y1, r0, r1, …)`: cone or cylinder. `b.blob(centre, [rx, ry, rz], …)`: foliage. `b.band(r, y0, y1, …)`: hills, woods or a town all the way round. `b.stroke(p, dir, L, { n, W, groups, rgb, sway })`: anything else.
-- **Strokes that hang at one distance flicker** unless their order is fixed: their depths differ by less than the depth buffer can tell, so the one on top changes with every small turn of the head. Giving them all the same depth is **not** enough: cards round differently, and on a Mac equal depths come out unequal in every frame, which is far worse. So sky strokes are never compared with each other: they are drawn without leaving their depth (`depthMask(false)`), at `gl_Position.w * FARTHEST`, and the order of the rows decides, last on top. The engine does this for the sky strokes of the canvas and for `skyData`. If you draw them yourself, use `laySky(buffer, …)` for sky alone and `layStrokes(u, buffer)` for a program made from `canvasStrokes()` (both from world.js), and order the rows with `inOrder(rows, key)` from gl.js. Order of drawing: background, sprites, ground, solids, `def.draw`, library sky, canvas, `def.late(w, V, gl)` (for marks painted over his canvas).
+- **Strokes that hang at one distance flicker** unless their order is fixed: their depths differ by less than the depth buffer can tell, so the one on top changes with every small turn of the head. Giving them all the same depth is **not** enough: cards round differently, and on a Mac equal depths come out unequal in every frame, which is far worse. So sky strokes are never compared with each other: they are drawn without leaving their depth (`depthMask(false)`), at `gl_Position.w * FARTHEST`, and the order of the rows decides, last on top. The engine does this for the sky strokes of the canvas and for `skyData`. If you draw them yourself, use `laySky(buffer, …)` for sky alone and `layStrokes(P, buffer)` for a program made from `canvasStrokes()` (both from world.js), and order the rows with `inOrder(rows, key)` from gl.js. Order of drawing: background, sprites, ground, solids, `def.draw`, library sky, canvas, `def.late(w, V)` (for marks painted over his canvas).
 - A number used to pick something at random in a fragment shader (`hash3(int(v * big))`) must arrive `flat`, or it picks something else from one frame to the next.
 - Strokes the painter could see from E are held back until you walk away, automatically (`hidden`), so solids never spoil the view from the frame. That test uses the canvas strokes' depths, so put solids at the same depth as the paint they continue.
 
 **Sprites** (from `lift`): fill `w.spriteData = new Float32Array(n * 12)` in `setup`, one row each: x, y, z, wing (0), width, height, roll, 1 = turns to face the viewer / 0 = flat to the canvas, u0, v0, u1, v1 (from `w.scene.sprites[i].uv`), and call `w.updateSprites()` in `step` when they move. Bottom of the sprite at `y − height/2`.
 
-**`programs`/`draw`**: your own passes. `V` = camera; `const u = w.use(w.P.name, V)` sets the common uniforms; `sh.common(D, terrain)` has all the helpers and `proj`, `projCard`, `flatten`; `sh.atlasFrag(D)` draws a library stroke. In a vertex shader, honour looking in from outside: `uMode == 0` → `float fl = flatten(X.z); C = E + (X − E) * fl`, scale offsets by `fl`, and drop what is nearer than the canvas plane or `cut(X)`. Whatever else looks different inside must not change with `uMode`, or it jumps in the very moment you step over the frame: use `over()`, which is 0 in the hall and has come to 1 well before the frame, as in `mix(outside, inside, over())`. Extra textures: `build(w, { texture, addTexture, unpack, gone, UNIT })` with `UNIT.uExtra…uExtra4`; extra files go in `files` and arrive as blobs in `w.files`. After every `await` in your `build`, ask `gone()`: true when the world was given up meanwhile. Then delete what only you know of, and stop.
+**`programs`/`draw`**: your own passes. `V` = camera; `const P = w.use(w.P.name, V, { uMore: 1 })` takes the program and sets the common uniforms, those of your `uniforms(w, V)` and the ones you give with it; `P.tell({ uMore: 2 })` changes some between two drawings. A whole number or a broken one, a list of 2, 3, 4 or many: `tell` knows from the program what each one is, and passes over names it hasn't got. Then draw, with what gl.js and world.js have for it: `cards(buffer)` (strokes and sprites, one card per row), `triangles(buffer)` (a mesh; `triangles()` alone fills the screen), `rings(P)` and `ring(P, level, R, M)` (squares round the visitor), `glaze()` … `solid()` round anything see-through, `mirror(slot, w, h)` for a picture to draw into. `sh.common(D, terrain)` has all the helpers and `proj`, `projCard`, `flatten`; `sh.atlasFrag(D)` draws a library stroke. Pieces of shader that several worlds share have a name in shaders.js (`toAtlas`, `tintOf`, `through`, `fromLibrary`, `skyAt` …); `swap(text, [old, own], …)` puts your own line in the place of one of the engine's and complains when that line has changed.
+In a vertex shader, honour looking in from outside: `uMode == 0` → `float fl = flatten(X.z); C = E + (X − E) * fl`, scale offsets by `fl`, and drop what is nearer than the canvas plane or `cut(X)`. Whatever else looks different inside must not change with `uMode`, or it jumps in the very moment you step over the frame: use `over()`, which is 0 in the hall and has come to 1 well before the frame, as in `mix(outside, inside, over())`. Extra files go in `files` and arrive as blobs in `w.files`. `build(w, { hang, texture, buffer, addTexture, unpack, UNIT })` puts them on the card: `await hang('uExtra', 'map', { most: 2048 })` hangs the picture `files.map` in the slot `uExtra` (there are `uExtra` to `uExtra4`; `first: true` when it is what shows of the world from across the hall), with the options of `texture()`: `mips`, `near`, `wrapX`, `wrapY`. `texture(list, { data: [w, h] })` makes one of numbers; give it to `addTexture(UNIT.uExtra2, t)`. What you hang and what you keep in `w.B` is given back with the world, also when the world is given up while your `build` is at work.
 
 **Tour**: seconds, x, z, yaw, pitch. yaw 0 = into the picture, positive = right, may run past ±π so turns go the short way. z up to ZC is outside. Start about `z = −4.1` (in *hung* metres × K), pause ~2 s at z = 0 where it matches the painting, cross, walk slowly (≤ 1.6 m/s), turn gently (≤ 40°/s), look back at the frame once, end on the best view.
 

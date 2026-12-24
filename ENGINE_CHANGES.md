@@ -109,3 +109,15 @@ stateDiagram-v2
     there --> not_there_but_for_her_hand!: reset()
     not_there_but_for_her_hand! --> there: you are more than 13 m away
 ```
+
+## Said once
+What seventeen worlds each wrote out for themselves is in the engine now, once. The card gets the same shaders, numbers and pictures in the same order as before; the text of a shader is still whole when it reaches the card, only put together from pieces.
+- `w.use(w.P.name, V, { … })` gives back the program with `tell({ … })`, which knows from the program whether a name is a whole number, a broken one or a list. Your `uniforms(w, V)` hands back such an object instead of setting the numbers itself. `gl` is no longer handed to `draw`, `late` and `uniforms`; import it from gl.js if you need it.
+- gl.js: `cards(buffer)`, `triangles(buffer)`, `glaze()` … `solid()`, `mirror(slot, w, h)`, `refill(buffer, data)`, `feed()` for a buffer with two kinds of rows; `lerp`, `turned`, `seenAt(D, x, y, z)` (a spot on the canvas at depth z, as a place in the world), `seenIn(p, V)` (the camera as a world further in sees it).
+- world.js: `eyes(V)`, `rings(P)`, `ring(P, level, R, M)`. `build(w, { hang })`: `await hang('uExtra', 'map', { most: 2048 })` unpacks, measures, puts on the card a part at a time, and by itself goes no further when the world has been given back in the meantime; `gone()` is no longer handed to `build`, `hang()` asks it for you.
+- brush.js: `vec.aim(az, el)`, `members(atlas, groups)`, `overhead(atlas, …)` (the straight-up end of a sky), `tinted()`; `closest()` has a last number for chance.
+- shaders.js has the pieces that several worlds' shaders share, each under a name: `inputs(n)`, `corner`, `pushed`, `cell`, `elsewhere`, `ring`, `ownColour`, `dye`, `bristles`, `fromLibrary`, `cutEdge`, `skyAt`, `depthOf()`. `swap(text, [old, own], …)` takes one of the engine's shaders and changes lines of it, and says so when a line isn't there any more.
+- A world no longer spreads `...pictures.name` into itself; the engine takes `frame` and `about` from museum.js. Defaults are not written out in a world: what is there differs from what the engine would do.
+- Gone, because nothing used them: `program`, `picture`, `pixels` (gl.js; `compile`, `hang()` and `pixelsInSteps` do that now), `sizeOf`, `drawMesh`, `emptyArray`; lines in shaders whose result nothing read.
+- paint.py has names for what every builder spelled out in OpenCV: `soften`, `scaled`, `dilate`, `carry` and so on (ENGINE.md). The builders write the same files as before, byte for byte.
+- `tools/look.sh tour` replaces the painters' own scripts that took stills of a guided walk.
