@@ -20,7 +20,7 @@ Paul Cézanne, two pictures of the same mountain, one country to walk in.
 - **Constructive stroke:** ground, foliage, walls, mountain and sky are all laid in small groups of parallel strokes; neighbours share a direction and shift their colour in steps, warm to the light, cool away from it. The dark blue contours are drawn two or three times, not quite on top of each other.
 
 ## How it is made
-`build.py` (needs `labels.py`, `c_labels.py`, `land.py`) writes everything in `web/worlds/victoire/` except `world.js`, `things.js`, `land.js`. `grids.py` and `grids2.py` only print the scans with a grid, for placing things. `land.py` and `land.js` hold the same height function: change both.
+`build.py` (needs `labels.py`, `land.py`) writes everything in `web/worlds/victoire/` except `world.js`, `things.js`, `land.js`. `land.py` and `land.js` hold the same height function: change both.
 - `mount.bin`: mountain strokes with a place and a colour for each of the two pictures. `view2.bin`: Courtauld strokes with depth; kind + 100 marks far strokes that carry an edge of the pine in their paint, shown only on the spot itself.
 - `world.js` has its own programs for mountain, contour lines and second view, and changes the canvas, sky and ground programs by `swap()`, which throws if the engine's text has changed. **If this world stops loading after an engine change, look there first.**
 
