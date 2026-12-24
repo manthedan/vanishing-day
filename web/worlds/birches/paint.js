@@ -145,7 +145,7 @@ void main() {
   vec3 X = vec3(xz.x, y, xz.y); if (cut(X)) return; g *= guard(X, e.z); if (g < .01) return;
   ivec2 cell = ivec2(grp.x + int(fract(k.z * 7.31 + e.z) * float(grp.y)), 0); vec4 r = texelFetch(uTab, cell, 0), c = texelFetch(uTab, cell + ivec2(0, 1), 0); float asp = r.w / r.z * c.a, Ln = len, Wd = len * asp * thin; bool orn = grp.x >= G_rect.x;
   if (orn) { float a = sqrt(max(asp, .05)), lie = mix(.95, .55, smoothstep(2., 7., d)); Ln = len / a; Wd = len * lie * a; }                                    // an ornament keeps its own shape
-  tilt += uKind == 0 ? 0. : gust(xz) * .22; vec2 ax = vec2(cos(tilt), sin(tilt)), q = ${corner}, off = ax * q.x * Ln * .5 + vec2(-ax.y, ax.x) * q.y * Wd * .5;
+  float sw = uKind == 0 ? 0. : gust(xz) * .22; tilt += sw; vec2 ax = vec2(cos(tilt), sin(tilt)), q = ${corner}, off = ax * q.x * Ln * .5 + vec2(-ax.y, ax.x) * q.y * Wd * .5;
   float ${pushed}; if (toView(C).z < .12) return; gl_Position = projCard(C, off * fl, (uKind == 0 ? .02 + .05 * e.x : .1 * e.x) * fl);
   bool flip = !orn && k.z < .5; vUV = r.xy + (vec2(q.x, flip ? q.y : -q.y) * .5 + .5) * r.zw; vQ = q; vG = g; vSeed = e.y; vTint = tint; vX = X; vH = vec3(k.x, e.x, h.z * 3.1 - floor(h.z * 3.1));
 }`, touchFrag(D, sh)];
