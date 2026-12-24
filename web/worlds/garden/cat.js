@@ -1,7 +1,7 @@
 // The black cat that crosses his lawn. About 280 strokes hung on a few bones: it walks, trots off when you come too near, sits down, looks round, and goes home before you do.
-import { clamp, mix, ease, random } from '../../engine/gl.js';
+import { clamp, mix, lerp, turned, random } from '../../engine/gl.js';
 import { packTint } from '../../engine/brush.js';
-const TAU = Math.PI * 2, turn = (a) => Math.atan2(Math.sin(a), Math.cos(a)), lerp = (p, q, t) => p.map((v, i) => mix(v, q[i], t));
+const TAU = Math.PI * 2;
 const HOME = [-.78, 4.92, Math.PI / 2], WAIT = [-.95, 4.98], SPOTS = [[2.9, 5.6], [2.75, 7.6], [1.6, 11.6], [-.3, 12.6], [-2.3, 11.2], [-1.9, 8.6], [-2.9, 14.6], [-.6, 16.6], [-2.6, 18.8], [-6.2, 17.6], [-1.6, 23], [-5.4, 29.6], [.6, 32.5], [-1.5, 36.6], [6.6, 35.6], [-8, 35.4], [3.6, 1.8], [-3.4, 1.6], [2.2, -5.6], [-2.4, -5.2], [6.4, -4.2]];
 
 // What it does, one thing at a time: going to its goal, sitting (wait: seconds yet), or fleeing to its goal. guided, whether that goal is home, goes with any of them.
@@ -9,14 +9,14 @@ const GOING = { is: 'going' }, FLEEING = { is: 'fleeing' }, sitting = (wait) => 
 
 export function makeCat(atlas, keep) {
   const rnd = random(77), R = atlas.ranges, from = (n) => R[n][0] + (rnd() * R[n][1] | 0), S = [];
-  const add = (bone, t, a, r, L, W, rgb, grp = rnd() < .6 ? 'yew' : 'bush_dark', along = 1) => { const i = from(R[grp] ? grp : 'bush_dark'), c = atlas.strokes[i]; S.push({ bone, t, a, r, L, W, along, i, rank: rnd(), tint: packTint(...rgb.map((v, k) => v / Math.max(c[4 + k], 12))) }); };
+  const add = (bone, t, a, r, L, W, rgb, grp = rnd() < .6 ? 'yew' : 'bush_dark') => { const i = from(grp), c = atlas.strokes[i]; S.push({ bone, t, a, r, L, W, i, rank: rnd(), tint: packTint(...rgb.map((v, k) => v / Math.max(c[4 + k], 12))) }); };
   const fur = (a) => { const up = Math.sin(a), k = rnd(); return up > .55 && k < .4 ? [74, 86, 108] : k < .22 ? [46, 48, 58] : [17, 19, 25]; };
   const coat = (bone, n, r, L, W) => { for (let i = 0; i < n; i++) { const a = rnd() * TAU; add(bone, (i + rnd()) / n, a, r * (.55 + .45 * rnd()), L, W, fur(a)); } };
   coat('body', 104, 1, .09, .04); coat('neck', 22, 1, .07, .034); coat('head', 34, 1, .042, .026);
   for (const s of ['tail0', 'tail1', 'tail2', 'tail3']) coat(s, 8, 1, .085, .028); for (const s of ['fl', 'fr', 'bl', 'br']) { coat(s + '0', s[0] === 'b' ? 12 : 7, 1, s[0] === 'b' ? .085 : .075, s[0] === 'b' ? .042 : .03); coat(s + '1', 7, 1, .075, .026); }
   for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) add('ear' + s, .2 + .3 * i, 0, 0, .042 - .008 * i, .032 - .009 * i, [20, 22, 28]); add('ear' + s, .4, 0, 0, .03, .011, [98, 84, 88]); add('eye' + s, .5, 0, 0, .017, .013, [196, 206, 96], 'lawn_light'); }
-  const shade = 9; for (let i = 0; i < shade; i++) add('shadow', rnd(), rnd() * TAU, rnd(), .24, .07, [44, 62, 46], 'lawn_dark');
-  const data = new Float32Array(S.length * 16), c = { data, at: [...HOME], v: 0, step: 0, sit: 0, does: GOING, goal: null, look: 0, wag: 0, stuck: 0, guided: false };
+  for (let i = 0; i < 9; i++) add('shadow', rnd(), rnd() * TAU, rnd(), .24, .07, [44, 62, 46], 'lawn_dark');
+  const data = new Float32Array(S.length * 16), c = { data };
 
   // ---------- where the bones are ----------
   function pose() {
@@ -44,12 +44,12 @@ export function makeCat(atlas, keep) {
     const home = open && Math.hypot(me.x - .1, me.z - 4.75) > 2.2; if (home && !c.guided && c.does !== FLEEING) { c.guided = true; c.goal = WAIT; c.does = GOING; } if (!open) c.guided = false;
     const { wait } = c.does, sits = wait > 0; if (sits) { const left = d < 2 ? Math.min(wait - dt, 1.4) : wait - dt; if (left > 0) c.does = sitting(left); else { c.does = GOING; next(me); } }
     else {
-      const gx = c.goal[0] - x, gz = c.goal[1] - z, gd = Math.hypot(gx, gz); let bend = turn(Math.atan2(gx, gz) - h); const fast = c.does === FLEEING ? 1.75 : c.guided && gd > 7 ? 1.25 : .52, sp = fast * (c.sit > .25 ? 0 : 1) * (Math.abs(bend) > 1.2 ? .45 : 1); c.v += (sp - c.v) * (1 - Math.exp(-dt * 5)); h += clamp(bend, -dt * 3, dt * 3) * (c.sit > .4 ? 0 : 1);
+      const gx = c.goal[0] - x, gz = c.goal[1] - z, gd = Math.hypot(gx, gz); const bend = turned(Math.atan2(gx, gz) - h); const fast = c.does === FLEEING ? 1.75 : c.guided && gd > 7 ? 1.25 : .52, sp = fast * (c.sit > .25 ? 0 : 1) * (Math.abs(bend) > 1.2 ? .45 : 1); c.v += (sp - c.v) * (1 - Math.exp(-dt * 5)); h += clamp(bend, -dt * 3, dt * 3) * (c.sit > .4 ? 0 : 1);
       const [nx, nz] = keep(x + Math.sin(h) * c.v * dt, z + Math.cos(h) * c.v * dt, .1), went = Math.hypot(nx - x, nz - z); if (went < c.v * dt * .55 && c.sit < .2) { c.stuck += dt; h += dt * 2.4 * (c.stuck % 3 < 1.5 ? 1 : -1); } else c.stuck = Math.max(0, c.stuck - dt * .5); x = nx; z = nz; c.step += went * TAU / mix(.27, .5, clamp(c.v / 1.6, 0, 1));
       if (gd < .3 || c.stuck > 4) { c.stuck = 0; if (c.does === FLEEING) next(me); else c.does = sitting(c.guided ? 9 : 4 + 6 * rnd()); }
     }
-    if (sits) c.v *= Math.exp(-dt * 7); c.sit += clamp(sits - c.sit, -dt * 2.2, dt * 1.7); if (c.sit > .5) { const to = Math.atan2(-dx, -dz), off = turn(to - h); if (Math.abs(off) > 1.2) h += clamp(off, -dt * .5, dt * .5); }
-    const to = d < 9 ? clamp(turn(Math.atan2(-dx, -dz) - h), -1.15, 1.15) * (c.sit > .4 || Math.sin(c.seen * .6) > .6 ? 1 : 0) : 0; c.look += (to - c.look) * (1 - Math.exp(-dt * 4)); c.at = [x, z, h];
+    if (sits) c.v *= Math.exp(-dt * 7); c.sit += clamp(sits - c.sit, -dt * 2.2, dt * 1.7); if (c.sit > .5) { const to = Math.atan2(-dx, -dz), off = turned(to - h); if (Math.abs(off) > 1.2) h += clamp(off, -dt * .5, dt * .5); }
+    const to = d < 9 ? clamp(turned(Math.atan2(-dx, -dz) - h), -1.15, 1.15) * (c.sit > .4 || Math.sin(c.seen * .6) > .6 ? 1 : 0) : 0; c.look += (to - c.look) * (1 - Math.exp(-dt * 4)); c.at = [x, z, h];
   };
   const next = (me) => { if (c.guided && Math.hypot(c.at[0] - WAIT[0], c.at[1] - WAIT[1]) > .6) { c.goal = WAIT; return; } if (c.guided) { c.does = sitting(8); return; } const list = SPOTS.filter((q) => { const m = Math.hypot(q[0] - me.x, q[1] - me.z), l = Math.hypot(q[0] - c.at[0], q[1] - c.at[1]); return m > 2.6 && m < 9 && l > 1.5 && l < 12; }); c.goal = list.length ? list[rnd() * list.length | 0] : SPOTS[rnd() * SPOTS.length | 0]; };
   c.home();

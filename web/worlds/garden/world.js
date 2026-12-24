@@ -1,10 +1,10 @@
 // Vincent van Gogh, Daubigny's Garden. A walled garden in Auvers: a round bed, lime trees, a long pink house, a black cat.
 // Stand where he stood long enough, or come back there from the far end, and his first version of the picture lays itself over the garden.
-import { clamp, mix, ease, random, textureInSteps, strokes } from '../../engine/gl.js';
-import { plant } from './planting.js';
+import { clamp, mix, ease, strokes, refill, cards } from '../../engine/gl.js';
+import { plant, place } from './planting.js';
 import { makeCat } from './cat.js';
 import { pictures } from '../../museum.js';
-import { corner, inputs } from '../../engine/shaders.js';
+import { corner, inputs, swap } from '../../engine/shaders.js';
 
 const SPOT = { x: .1, z: 4.75, yaw: .262, eye: 2 };                       // where the first version lines up with the garden
 // The garden's plan (ground.webp, three squares on top of each other). 1: how far inside the bed, how far inside the sand walk, shade. 2: which way the brush went. 3: colour
@@ -25,15 +25,6 @@ const near = (x, z) => Math.hypot(Math.max(Math.abs(x) - 2.6, 0), z - 4);
 const height = (x, z) => 3.2 * ease(50, 112, Math.hypot(x - 1, z - 15));
 
 // ---------- where a visitor (or a cat) can go ----------
-function edges(poly) { return poly.map((a, i) => [a, poly[(i + 1) % poly.length]]); }
-function place(poly, x, z) {                                              // inside?, and the nearest point on the edge
-  let inside = false, best = 1e9, q = [x, z];
-  for (const [[ax, az], [bx, bz]] of edges(poly)) {
-    if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) inside = !inside;
-    const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1), px = ax + dx * t, pz = az + dz * t, d = Math.hypot(x - px, z - pz); if (d < best) { best = d; q = [px, pz]; }
-  }
-  return [inside, best, q];
-}
 function keep(w, x, z, r = .3) {
   const P = w.scene.plan, posts = w.state.posts;
   for (let i = 0; i < 4; i++) {
@@ -91,14 +82,14 @@ export default {
   sky: { size: .7, pull: .72, jitter: .22, layers: [[7000, 1.5], [24000, 1]] }, full: 20,
 
   programs(D, def, sh) {
-    const [vs, fs] = sh.canvasStrokes(D, def), swap = (s, a, b) => { if (!s.includes(a)) console.warn('garden: the engine changed, look at', a); return s.replace(a, b); }, vec = (...v) => `vec${v.length}(${v.map((x) => x.toFixed(4)).join(', ')})`;
+    const [vs, fs] = sh.canvasStrokes(D, def), vec = (...v) => `vec${v.length}(${v.map((x) => x.toFixed(4)).join(', ')})`;
     const c = Math.cos(SPOT.yaw), s = Math.sin(SPOT.yaw);
     return {
       // leaves right before your eyes shrink away, so that you can walk through a crown
-      solids: sh.solidStrokes(D, def).map((t, i) => (i ? t : swap(t, 'float L = a1.w * grow, W = a2.w * grow,', (def.under ? `if (a0.w > 0. && gl_InstanceID < ${def.under}) { g *= 1. - smoothstep(1.5, 2.1, distance(E, X) / max(d, .05)); if (g < .01) return; }   // what lay behind his trees and people: only for eyes near his own (the cat has rank 0)\n  ` : '') + 'if (dot(a2.xyz, a2.xyz) < .25) { if (a1.w < .62 && a1.w > .19) grow *= mix(a1.w < .44 ? .36 : .5, 1., smoothstep(.5, 3.2, d)); g *= smoothstep(.35, .75, d - max(a1.w - .4, 0.) * .8); if (g < .01) return; } float L = a1.w * grow, W = a2.w * grow,'))),
+      solids: sh.solidStrokes(D, def).map((t, i) => (i ? t : swap(t, ['float L = a1.w * grow, W = a2.w * grow,', (def.under ? `if (a0.w > 0. && gl_InstanceID < ${def.under}) { g *= 1. - smoothstep(1.5, 2.1, distance(E, X) / max(d, .05)); if (g < .01) return; }   // what lay behind his trees and people: only for eyes near his own (the cat has rank 0)\n  ` : '') + 'if (dot(a2.xyz, a2.xyz) < .25) { if (a1.w < .62 && a1.w > .19) grow *= mix(a1.w < .44 ? .36 : .5, 1., smoothstep(.5, 3.2, d)); g *= smoothstep(.35, .75, d - max(a1.w - .4, 0.) * .8); if (g < .01) return; } float L = a1.w * grow, W = a2.w * grow,']))),
       // his own strokes, but those that make up leaves and flowers turn towards the visitor, so that a bush keeps its paint as you walk round it
-      canvas: [swap(swap(vs, '- 10. - 110. * h.z) / 14., 0., 1.), over());', '- 10. - 110. * h.z) / 14., 0., 1.), uMode > 0 ? 1. : a1.z == 4. || a1.z == 40. ? 0. : smoothstep(.1, 1.3, uP.z / K));'), 'vec3 W = C + vec3(off / F * zz, 0.);', `float kind = a1.z, face = ${ROUND} ? smoothstep(.12, .5, moved(X)) : 0.; vec3 W = C + mix(vec3(off, 0.), uR * off.x + uU * off.y, face) / F * zz;\n  if (kind > 1.5) { float mag = distance(E, X) / max(distance(uP, X), .05); g *= 1. - smoothstep(kind > 34. && kind < 39. ? 1.4 : kind == 31. ? 1.9 : 2.5, kind > 34. && kind < 39. ? 1.9 : kind == 31. ? 3. : 4., mag + (h.y - .5) * .7); }   // seen from much nearer than he stood, his strokes would blur: finer ones take over`),
-        swap(swap(fs, 'uniform sampler2D uPaint;', 'uniform sampler2D uPaint; uniform float uCool;' + COOL), 'o = vec4(c, a);', 'o = vec4(mix(c, coolOf(c), turned(fract(vSeed * 7.31))), a);')],
+      canvas: [swap(vs, ['- 10. - 110. * h.z) / 14., 0., 1.), over());', '- 10. - 110. * h.z) / 14., 0., 1.), uMode > 0 ? 1. : a1.z == 4. || a1.z == 40. ? 0. : smoothstep(.1, 1.3, uP.z / K));'], ['vec3 W = C + vec3(off / F * zz, 0.);', `float kind = a1.z, face = ${ROUND} ? smoothstep(.12, .5, moved(X)) : 0.; vec3 W = C + mix(vec3(off, 0.), uR * off.x + uU * off.y, face) / F * zz;\n  if (kind > 1.5) { float mag = distance(E, X) / max(distance(uP, X), .05); g *= 1. - smoothstep(kind > 34. && kind < 39. ? 1.4 : kind == 31. ? 1.9 : 2.5, kind > 34. && kind < 39. ? 1.9 : kind == 31. ? 3. : 4., mag + (h.y - .5) * .7); }   // seen from much nearer than he stood, his strokes would blur: finer ones take over`]),
+        swap(fs, ['uniform sampler2D uPaint;', 'uniform sampler2D uPaint; uniform float uCool;' + COOL], ['o = vec4(c, a);', 'o = vec4(mix(c, coolOf(c), turned(fract(vSeed * 7.31))), a);'])],
       // the first version of the picture, stroke by stroke, in its own perspective. It lies over everything, whatever is nearer, but keeps its own depth.
       study: [sh.common(D, def.terrain) + `
 ${inputs(2)} uniform float uStudy; out vec2 vUV, vQ; out float vG, vSeed, vAsp, vField;
@@ -116,15 +107,15 @@ void main() {
 }`, fs.replaceAll('uPaint', 'uExtra')],
     };
   },
-  async build(w, { buffer, unpack, addTexture, UNIT, gl }) {
+  async build(w, { buffer, hang, gl }) {
     const s = w.state; if (!s.rows) { s.rows = strokes(w.files.study); w.files.study = null; }
-    w.B.study = buffer(s.rows, [4, 4], true); w.B.cat = buffer(s.cat.data, [4, 4, 4, 4], true, gl.DYNAMIC_DRAW); const i = await unpack(w.files.studyPic); addTexture(UNIT.uExtra, await textureInSteps(i)); i.close?.();
+    w.B.study = buffer(s.rows, [4, 4], true); w.B.cat = buffer(s.cat.data, [4, 4, 4, 4], true, gl.DYNAMIC_DRAW); await hang('uExtra', 'studyPic');
   },
-  uniforms(u, w, V, gl) { const s = w.state, inn = V.mode === 1; if (u.uCool) gl.uniform1f(u.uCool, inn ? s.cool : 0); if (u.uStudy) gl.uniform1f(u.uStudy, inn ? s.study : 0); if (u.uLens) { const q = w.scene.study; gl.uniform4f(u.uLens, q.F, q.hor, q.h, q.w); } },
-  draw(w, V, gl) {
-    const s = w.state; if (V.mode !== 1) return;
-    if (s.here) { const u = w.use(w.P.solids, V); gl.uniform1f(u.uFull, 200); gl.bindBuffer(gl.ARRAY_BUFFER, w.B.cat.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, s.cat.data); gl.bindVertexArray(w.B.cat.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w.B.cat.n); }
-    if (s.study > .003) { w.use(w.P.study, V); gl.bindVertexArray(w.B.study.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w.B.study.n); }
+  uniforms(u, w, V) { const { cool, study } = V.mode === 1 ? w.state : { cool: 0, study: 0 }, q = w.scene.study; return { uCool: cool, uStudy: study, uLens: [q.F, q.hor, q.h, q.w] }; },
+  draw(w, V) {
+    const { B, P, state: s } = w; if (V.mode !== 1) return;
+    if (s.here) { w.use(P.solids, V, { uFull: 200 }); refill(B.cat, s.cat.data); cards(B.cat); }
+    if (s.study > .003) { w.use(P.study, V); cards(B.study); }
   },
 
   async setup(w) {
