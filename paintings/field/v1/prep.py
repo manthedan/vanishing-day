@@ -1,5 +1,5 @@
 """Step 1: crop the canvas edges off the museum scan and make working sizes."""
-import cv2, sys, os
+import cv2, os
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 im = cv2.imread(f"{root}/source/vgm.jpg")
 h, w = im.shape[:2]

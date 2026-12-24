@@ -42,7 +42,6 @@ for (a, b, c, d) in birds:
     place.append((x, y)); x += w; rowh = max(rowh, h)
 SH = int(np.ceil((y+rowh)/4)*4)
 sheet = np.zeros((SH, SW, 4), np.uint8); meta = []
-dark = cv2.inpaint(im, (1-crow)*0, 3, cv2.INPAINT_TELEA) if False else im
 for (a, b, c, d), (px, py) in zip(birds, place):
     pc = im[b:d, a:c].copy(); pm = crow[b:d, a:c]
     # push the bird's own black out past its edge, so no sky-blue fringe shows when it flies elsewhere
@@ -63,7 +62,6 @@ rng = np.random.default_rng(3)
 for (a, b, c, d) in birds:
     p = 14; a0, b0, c0, d0 = max(a-p, 0), max(b-p, 0), min(c+p, W), min(d+p, H)
     hm = hole[b0:d0, a0:c0]; ring = (cv2.dilate(hm, np.ones((25, 25), np.uint8)) - hm) > 0
-    src = cv2.GaussianBlur(clean, (0, 0), 2) if False else clean
     best = (1e18, 0, 0); tgt = clean[b0:d0, a0:c0].astype(np.float32)
     for _ in range(1500):
         dx = int(rng.normal(0, 260)); dy = int(rng.normal(0, 46))
@@ -75,7 +73,7 @@ for (a, b, c, d) in birds:
     al = cv2.GaussianBlur(hm.astype(np.float32), (0, 0), 3)[..., None]; al = np.clip(al*1.6, 0, 1)
     al[crow[b0:d0, a0:c0] > 0] = 1
     clean[b0:d0, a0:c0] = (tgt*(1-al) + clean[b0+dy:d0+dy, a0+dx:c0+dx]*al).astype(np.uint8)
-    hole[b0:d0, a0:c0] &= ~hm if False else (1-hm)
+    hole[b0:d0, a0:c0] &= 1-hm
 cv2.imwrite(f"{B}/clean4096.png", clean)
 c16 = cv2.resize(clean, (1600, round(H/K)), interpolation=cv2.INTER_AREA); cv2.imwrite(f"{B}/clean1600.png", c16)
 

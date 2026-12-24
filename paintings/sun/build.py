@@ -25,7 +25,7 @@ green = ((lab[..., 1] < -3) & (lab[..., 2] > 9) | (lab[..., 2] > 45) | (lab[...,
 green = cv2.morphologyEx(green.astype(np.uint8), cv2.MORPH_CLOSE, cv2.getStructuringElement(2, (15, 15))); green = cv2.morphologyEx(green, cv2.MORPH_OPEN, cv2.getStructuringElement(2, (9, 9))) & loose
 p.cls[green > 0] = TREE
 #--
-if __name__ == "__main__": p.show_labels()
+p.show_labels()
 sys.path.insert(0, p.dir); import land
 from paint import _grow
 O = dict(shore=shore+[(400,521),(1090,556)], ld_top=ld_top, cr_top=cr_top, rs_top=rs_top, lh_top=lh_top, rh_top=rh_top)
@@ -66,11 +66,6 @@ f = f"{p.build}/cache/marks.npy"; key = hashlib.md5(wash.tobytes()+cls.tobytes()
 if os.path.exists(f) and open(f+".key").read() == key: Q = np.load(f)
 else: Q = marks(); np.save(f, Q); open(f+".key", "w").write(key)
 kq = cls[Q[:, 1].astype(int), Q[:, 0].astype(int)]
-if __name__ == "__main__" and "marks" in sys.argv:
-    v = wash.copy(); bgr = cv2.cvtColor(np.clip(Q[:, 5:8], [0, -127, -127], [100, 127, 127]).astype(np.float32)[None], cv2.COLOR_LAB2BGR)[0]*255
-    for r, c in zip(Q, bgr): cv2.fillPoly(v, [np.int32(cv2.boxPoints(((float(r[0]), float(r[1])), (float(r[3]), float(r[4])), float(np.degrees(r[2])))))], [float(t) for t in c])
-    p.save("marks.png", np.vstack([wash, v]))
-if __name__ == "__main__" and "marks" in sys.argv: sys.exit()
 
 # ---------- how far away everything is ----------
 lo = {LD: 7., CR: 9., RS: 9., LH: 26., RH: 30., MEADOW: 15.}; hi = {LD: 22., CR: 24., RS: 42., LH: 58., RH: 64., MEADOW: 66.}
@@ -88,11 +83,7 @@ for sg in (-1, 1): ex, ey = q[:, 0]+sg*c*q[:, 3]*.42, q[:, 1]+sg*s_*q[:, 3]*.42;
 mid = np.stack(p.at(q[:, 0], q[:, 1], zc), 1); d3 = ends[1]-ends[0]; L3 = np.linalg.norm(d3, axis=1)/.84; d3 /= np.linalg.norm(d3, axis=1, keepdims=True); n3 = np.stack([land.look(nrm[..., i], mid[:, 0], mid[:, 2]) for i in range(3)], 1)
 view = mid-[0, 3.2, 0]; view /= np.linalg.norm(view, axis=1, keepdims=True); face = np.abs((n3*view).sum(1)); wide = q[:, 4]/F*zc/np.clip(face, .35, 1); L3 = np.minimum(L3, q[:, 3]/F*zc*2.6)
 paint = [[round(float(v), 2) for v in (*m, *d, l, *n, w)]+[int(v) for v in r] for m, d, l, n, w, r in zip(mid, d3, L3, n3, wide, rgb[on])]; print("marks on the land", len(paint))
-# ... and those in the sky and on the water, by angle: distance from the sun, and which way round it
-light = np.isin(kq, [SKY, SEA]); q = Q[light]; D = np.stack([(q[:, 0]-800)/F, (HOR-q[:, 1])/F, np.ones(len(q))], 1); D /= np.linalg.norm(D, axis=1, keepdims=True)
-S0 = np.array([(SUN[0]-800)/F, (HOR-SUN[1])/F, 1.]); S0 /= np.linalg.norm(S0); right = np.cross([0, 1, 0], S0); right /= np.linalg.norm(right); up = np.cross(S0, right)
-rr = np.arccos(np.clip(D@S0, -1, 1)); th = np.arctan2(D@up, D@right); turn = np.mod(-q[:, 2]-th+np.pi/2, np.pi)-np.pi/2      # turn: 0 along the ray, ±90° along the ring
-sky_marks = [[round(float(v), 3) for v in (a, b, t, l/F, w/F)]+[int(v) for v in r]+[int(kk == SEA)] for a, b, t, l, w, r, kk in zip(rr, th, turn, q[:, 3], q[:, 4], rgb[light], kq[light])]
+S0 = np.array([(SUN[0]-800)/F, (HOR-SUN[1])/F, 1.]); S0 /= np.linalg.norm(S0)
 
 # ---------- the library: his own dashes, sorted by colour, and patches of thin paint ----------
 La, A, B = Q[:, 5], Q[:, 6], Q[:, 7]; asp = Q[:, 3]/Q[:, 4]; good = (asp > 2) & (Q[:, 3] > 13); p._analyse(2, 5.); p.cand_at = (2, 5.); p.cand = np.column_stack([Q[:, 0]*2, Q[:, 1]*2, Q[:, 2], Q[:, 3]*2, Q[:, 4]*2, Q[:, 9], Q[:, 5:8]]).astype(np.float32)
@@ -120,7 +111,7 @@ def patches(name, mask, want, cw=300, ch=78, span=(95, 25), seed=1):
         e = cv2.GaussianBlur(rng.normal(size=(ch, 2)).astype(np.float32), (0, 0), sigmaX=.01, sigmaY=1.6); e /= e.std(); end = 1-np.abs(u)-.07-.05*np.where(u < 0, e[:, :1], e[:, 1:])-.12*np.abs(v)**3; side = 1-np.abs(v)-.08-.06*np.sin(u*3+j)-.03*hair
         al = np.clip(end/.03, 0, 1)*np.clip(side/.07, 0, 1); dry = np.clip((u*(1 if j % 2 else -1)-.15)/.85, 0, 1); al *= np.clip(1.15-dry*np.clip(hair*.8+.35, 0, 1.4), 0, 1); im = im*(1+.022*hair[..., None]); out.append((np.clip(im, 0, 255).astype(np.uint8), al))
     return out
-at = len(p.atlas["strokes"]); cw, ch = 512, 80; rows_now = p.atlas_img.shape[0]//ch; quiet = np.ones((H, W), bool)
+at = len(p.atlas["strokes"]); cw, ch = 512, 80; quiet = np.ones((H, W), bool)
 w1 = {"wash_sky": (cls == SKY) & (lab_of(wash)[..., 0] > 82), "wash_rock": np.isin(cls, [LD, RS, CR]) & (lab_of(wash)[..., 0] > 66), "wash_dark": np.isin(cls, [LH, RH]), "wash_green": cls == MEADOW, "wash_sea": (cls == SEA) & (lab_of(wash)[..., 1] < -3)}
 cells = []
 for i, (name, m) in enumerate(w1.items()): o = patches(name, m, 14, seed=i+3); p.atlas["ranges"][name] = [at+len(cells), len(o)]; cells += o; print(" ", name, len(o))
@@ -129,7 +120,7 @@ for i, (im, al) in enumerate(cells): r, c = divmod(at+i, 8); hh, ww = al.shape; 
 p.atlas_img = big; p.atlas["size"] = [big.shape[1], big.shape[0]]; al = big[..., 3:]/255.; p.save("library.png", cv2.resize((128*(1-al)+big[..., :3]*al).astype(np.uint8), None, fx=.42, fy=.42, interpolation=cv2.INTER_AREA)); print("library", len(p.atlas["strokes"]))
 
 # ---------- the ground plan ----------
-from scipy.ndimage import gaussian_filter, label as components, binary_erosion
+from scipy.ndimage import gaussian_filter, label as components
 slope = np.hypot(gx, gy); az = np.arctan2(S0[0], S0[2]); tan = np.tan(np.radians(11)); dark = np.zeros_like(G)
 for t in np.concatenate([np.arange(.5, 12, .5), np.arange(12, 48, 1.5)]): h = land.look(G, X+np.sin(az)*t, Z+np.cos(az)*t); dark = np.maximum(dark, (np.maximum(h, land.SEA_Y)-t*tan-np.maximum(G, land.SEA_Y))/(.12+.03*t))
 sunward = nrm@np.array([np.sin(az)*.97, .24, np.cos(az)*.97]); lit = np.clip(sunward*1.5+.18, 0, 1)*(1-np.clip(dark, 0, 1)); lit = gaussian_filter(lit, .8)
@@ -143,7 +134,7 @@ for q_, c_, a_ in zip(stain, ((150, 176, 170), (222, 164, 122), (216, 178, 186),
 hollow = np.clip((gaussian_filter(G, 14)-gaussian_filter(G, 2))/.9+.28, 0, 1)*np.clip(1.25-slope*2.1, 0, 1)*np.clip((G-land.SEA_Y-1.4)/1.2, 0, 1)*(np.hypot(X, Z-3) > 5)*np.clip(.55+.8*nz1, 0, 1); meadow = np.clip(hollow*1.7-.35, 0, 1); green = tone((0, (118, 136, 104)), (.4, (164, 172, 92)), (.8, (196, 190, 92)), (1, (214, 194, 96)))(lit); col = col*(1-meadow[..., None])+green*meadow[..., None]
 shore_ = np.clip((land.SEA_Y+1.1-G)/1., 0, 1)[..., None]; col = col*(1-.6*shore_)+np.array([150, 160, 170])*.6*shore_; w = vis.astype(np.float32); soft_w = gaussian_filter(w, 2.2); ext = np.stack([gaussian_filter(own[..., i]*w, 2.2) for i in range(3)], -1)/np.maximum(soft_w, 1e-3)[..., None]; near = np.clip(soft_w*2.4, 0, 1)[..., None]; col = np.where(vis[..., None], own, col*(1-near)+ext*near); meadow = np.where(vis, kk == MEADOW, meadow*(1-near[..., 0])+near[..., 0]*(gaussian_filter((vis & (kk == MEADOW)).astype(np.float32), 2.2)/np.maximum(soft_w, 1e-3)))
 # where a visitor may walk: not up walls, not into the sea, and only what can be reached from the frame
-gs = gaussian_filter(G, 1.2); sl = np.hypot(*np.gradient(gs, STEP)); ok = (sl < .95) & (G > land.SEA_Y+.12) & (np.abs(X) < 90) & (Z > -78); ok[(Z < 7.4) & (Z > 1) & (np.abs(X) < 5.2)] = True; ok = ~binary_erosion(~ok, iterations=1) if False else ok; lb, n = components(ok); ok = lb == lb[int((9-land.Z0)/STEP), int((0-land.X0)/STEP)]; print("walkable share of the map", round(ok.mean(), 3), "reaches the reef's end", bool(ok[int((104.5-land.Z0)/STEP), int((19-land.X0)/STEP)]), "the pines", bool(ok[int((65-land.Z0)/STEP), int((-28-land.X0)/STEP)]), "behind", bool(ok[int((-30-land.Z0)/STEP), int((0-land.X0)/STEP)]))
+gs = gaussian_filter(G, 1.2); sl = np.hypot(*np.gradient(gs, STEP)); ok = (sl < .95) & (G > land.SEA_Y+.12) & (np.abs(X) < 90) & (Z > -78); ok[(Z < 7.4) & (Z > 1) & (np.abs(X) < 5.2)] = True; lb, n = components(ok); ok = lb == lb[int((9-land.Z0)/STEP), int((0-land.X0)/STEP)]; print("walkable share of the map", round(ok.mean(), 3), "reaches the reef's end", bool(ok[int((104.5-land.Z0)/STEP), int((19-land.X0)/STEP)]), "the pines", bool(ok[int((65-land.Z0)/STEP), int((-28-land.X0)/STEP)]), "behind", bool(ok[int((-30-land.Z0)/STEP), int((0-land.X0)/STEP)]))
 # ---------- pines: tall ones on the hidden shelf, and scattered over the coast behind; each throws a long shadow away from the sun ----------
 rng = np.random.default_rng(8); pines = []; at_ = lambda a, x, z: float(land.look(a.astype(np.float32), [x], [z])[0])
 def free(x, z, gap): return all(np.hypot(x-u[0], z-u[2]) > gap for u in pines)
@@ -161,7 +152,7 @@ for cx, cz in centres:
 print("pines", grove, len(pines))
 for x, y, z_, h_ in pines:                                       # shadow: along the sun's way, falling on whatever ground is there
     for t in np.arange(0, h_*4.2, .2):
-        u, v = int((x-np.sin(az)*t-land.X0)/STEP), int((z_-np.cos(az)*t-land.Z0)/STEP); hh_ = y+h_-t*np.tan(np.radians(13)); 
+        u, v = int((x-np.sin(az)*t-land.X0)/STEP), int((z_-np.cos(az)*t-land.Z0)/STEP); 
         if not (2 < u < land.N-3 and 2 < v < land.N-3): break
         crown = t > h_*.55*4.33*.55; rad = 1 if not crown else int(2+3.2*np.sin(np.clip((t-h_*1.3)/(h_*2.9), 0, 1)*np.pi)); lit[v-1:v+2, u-rad:u+rad+1] *= .55; col[v-1:v+2, u-rad:u+rad+1] = col[v-1:v+2, u-rad:u+rad+1]*.72+np.array([104, 112, 158])*.28
 h16 = np.clip((G+14)/34*65535, 0, 65535).astype(np.uint16); g = Map(land.X0, land.Z0, land.SIZE, land.N); g.write(p, [(h16 >> 8)/255., (h16 & 255)/255., lit]); from PIL import Image

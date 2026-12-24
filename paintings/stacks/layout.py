@@ -31,8 +31,3 @@ def solve():
         for k, v in (("A", a), ("B", b)): p[k]["wx"], p[k]["wz"] = w(v)+E
         p["phi"] = float(np.arctan2(E[0]-C[0], E[1]-C[1])); p["d"] = float(np.hypot(*(a-b)))
     return P, C, ax
-if __name__ == "__main__":
-    P, C, ax = solve(); print("middle", C.round(2), "axis", round(np.degrees(ax)))
-    for n, p in P.items():
-        print(n, "hor %.0f F %.0f eye %.2f d %.2f" % (p["hor"], p["F"], p["eye"], p["d"]), "site", {k: round(float(v), 2) for k, v in p["site"].items()}, "phi", round(np.degrees(p["phi"])), "dist", round(np.hypot(p["site"]["x"]-C[0], p["site"]["z"]-C[1]), 1))
-        for k in "AB": print("   ", k, {f: round(float(v), 2) for f, v in p[k].items()})

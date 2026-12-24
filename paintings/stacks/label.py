@@ -27,8 +27,3 @@ def painting(n):
         m = p.cls == k; ring = (cv2.dilate(m.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2*wide+1,)*2)) > 0) & ~np.isin(p.cls, (Q.A, Q.B, Q.SHADE)); foot = np.where(m)[0].max(); ring[foot-6:] = False; core = cv2.dilate(m.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
         g = cv2.morphologyEx((ring & (warm | core)).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8)) > 0; g &= ring; nn, lb = cv2.connectedComponents((g | m).astype(np.uint8)); p.cls[g & (lb == lb[tuple(np.argwhere(m)[len(np.argwhere(m))//2])])] = k
     p.show_labels(); return p
-if __name__ == "__main__":
-    v = []
-    for n in NAMES:
-        p = painting(n); e = cv2.Canny(p.cls*20, 1, 1); im = p.small.copy(); im[cv2.dilate(e, np.ones((2, 2), np.uint8)) > 0] = (0, 255, 0); v.append(im); p.save("edges.png", im)
-    h = max(i.shape[0] for i in v); v = [cv2.copyMakeBorder(i, 0, h-i.shape[0], 0, 0, 0) for i in v]; cv2.imwrite(f"{HERE}/look/labels.png", np.vstack([np.hstack(v[:2]), np.hstack(v[2:])]))

@@ -1,5 +1,5 @@
 """The rest of what the page needs: pictures, paper grain, the sheet with his other views, the numbers."""
-from land import *; import shutil; web=f'{ROOT}/web/worlds/ejiri'; jpg=lambda n,i,q:(cv2.imwrite(f'{web}/{n}',i,[cv2.IMWRITE_JPEG_QUALITY,q,cv2.IMWRITE_JPEG_PROGRESSIVE,1,cv2.IMWRITE_JPEG_OPTIMIZE,1]),print(n,i.shape,round(os.path.getsize(f'{web}/{n}')/1e6,2)))
+from land import *; web=f'{ROOT}/web/worlds/ejiri'; jpg=lambda n,i,q:(cv2.imwrite(f'{web}/{n}',i,[cv2.IMWRITE_JPEG_QUALITY,q,cv2.IMWRITE_JPEG_PROGRESSIVE,1,cv2.IMWRITE_JPEG_OPTIMIZE,1]),print(n,i.shape,round(os.path.getsize(f'{web}/{n}')/1e6,2)))
 p=load(); size=lambda i,w:cv2.resize(i,(w,round(w*i.shape[0]/i.shape[1])),interpolation=cv2.INTER_AREA)
 jpg('painting.jpg',size(p.full,2048),86); jpg('flat.jpg',size(p.full,900),84); pl=cv2.imread('build/plate2.png'); jpg('plate.jpg',size(pl,3200),84)
 # grain: the sky's bare paper, evened out and made to join up with itself

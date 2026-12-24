@@ -1,6 +1,6 @@
 """Four of Monet's canvases, one field. python3 build.py  (labels and outlines: prep.py, label.py; where everybody stands: layout.py)"""
 from label import *
-import shutil, gc
+import gc
 from PIL import Image
 RH, RT, RB = 170., 56., 54.                                   # how far off, from the middle of the field: hills, trees, farm buildings
 SUN = dict(summer=(-14, 36), frost=(-84, 13), gold=(-7, 27), violet=(-5, 34))       # where the sun is, seen from where Monet stood (degrees to the right of the middle of the picture, height), read off the shadows

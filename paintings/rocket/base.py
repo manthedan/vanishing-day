@@ -26,5 +26,3 @@ def find_specks(im, K, thr=(9., 14.), top=1.):
     lab = lab_of(im); s = max(3, int(17*K)//2*2+1); small = cv2.resize(im, None, fx=1/K, fy=1/K, interpolation=cv2.INTER_AREA); med = cv2.resize(cv2.medianBlur(small, 41), (im.shape[1], im.shape[0]), interpolation=cv2.INTER_LINEAR); ml = lab_of(med)
     d = lab-ml; warm = d[..., 2]; light = d[..., 0]; score = np.maximum(light*.75+np.maximum(warm, 0)*.55, 0); core = score > thr[1]*top; wide = score > thr[0]*top
     lb, n = nd.label(wide, np.ones((3, 3))); keep = np.zeros(n+1, bool); keep[np.unique(lb[core])] = True; keep[0] = False; return keep[lb], lab, d
-if __name__ == "__main__":
-    p = painting(); K = p.K; print(p.W, p.H, K); m, lab, d = find_specks(p.big, K); v = p.big.copy(); v[m] = (255, 0, 255); p.save("specks.png", cv2.resize(np.hstack([p.big, v]), None, fx=.42, fy=.42, interpolation=cv2.INTER_AREA)); lb, n = nd.label(m); print(n)

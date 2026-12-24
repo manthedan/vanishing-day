@@ -77,5 +77,3 @@ def prepare():
     if os.path.exists(f): d = pickle.load(open(f, "rb"));
     if not os.path.exists(f) or d["src"] != src: m = tree_mask(p); land, gone, st = without(p, m); d = dict(src=src, m=m, land=land, gone=gone, stars=st); pickle.dump(d, open(f, "wb"), protocol=4)
     return p, d
-if __name__ == "__main__":
-    p, d = prepare(); p.show_labels(); cv2.imwrite(f"{HERE}/build/mask.png", (255-255*cv2.resize(d["m"], (1600, p.H), interpolation=cv2.INTER_AREA)).astype(np.uint8)); cv2.imwrite(f"{HERE}/build/land.png", cv2.resize(d["land"], (1600, p.H), interpolation=cv2.INTER_AREA)); print(d["stars"])

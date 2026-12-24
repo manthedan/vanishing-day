@@ -112,7 +112,7 @@ def cut(p, q, i, px=2.1, maxu=900, maxv=250):
     fk = p.full.shape[1]/1600; c, nrm, length = spline(q["pts"], 400); pad = 1. if q.get("mask") else 1.45; hw = q["half"]*pad; e = 0 if q.get("cut") or q.get("tuft") else .03      # a little room past base and tip
     f = min(px, maxu/length, maxv/(2*hw), fk); nu, nv = int(length*(1+2*e)*f)//2*2, max(12, int(2*hw*f)//2*2); t = np.linspace(-e, 1+e, nu)*399; ti = np.clip(t, 0, 399); C = np.stack([np.interp(ti, np.arange(400), c[:, k]) for k in (0, 1)], 1); N = np.stack([np.interp(ti, np.arange(400), nrm[:, k]) for k in (0, 1)], 1); N /= np.linalg.norm(N, axis=1, keepdims=True)
     T = np.stack([N[:, 1], -N[:, 0]], 1); C = C+T*((t-ti)/399*length)[:, None]; v = ((np.arange(nv)+.5)/nv*2-1)*hw; X = (C[:, 0:1]+N[:, 0:1]*v[None])*fk; Y = (C[:, 1:2]+N[:, 1:2]*v[None])*fk
-    x0, y0 = int(max(0, X.min()-9)), int(max(0, Y.min()-9)); src = p.full[y0:int(Y.max()+10), x0:int(X.max()+10)]; src = cv2.GaussianBlur(src, (0, 0), .42*fk/f) if fk/f > 1.3 else src; img = cv2.remap(src, (X-x0).astype(np.float32), (Y-y0).astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); U = np.clip(t/399, 0, 1); lab = lab_of(cv2.GaussianBlur(img, (0, 0), 1.2)); v2 = np.abs(v)
+    x0, y0 = int(max(0, X.min()-9)), int(max(0, Y.min()-9)); src = p.full[y0:int(Y.max()+10), x0:int(X.max()+10)]; src = cv2.GaussianBlur(src, (0, 0), .42*fk/f) if fk/f > 1.3 else src; img = cv2.remap(src, (X-x0).astype(np.float32), (Y-y0).astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); U = np.clip(t/399, 0, 1); lab = lab_of(cv2.GaussianBlur(img, (0, 0), 1.2))
     if q.get("mask"):
         m = np.ones((nu, nv), bool)
         if q.get("poly"): pm = np.zeros((p.H, p.W), np.uint8); cv2.fillPoly(pm, [np.array(q["poly"], np.int32)], 255); m = cv2.remap(cv2.GaussianBlur(pm, (0, 0), 1), (X/fk).astype(np.float32), (Y/fk).astype(np.float32), cv2.INTER_LINEAR) > 128
@@ -151,9 +151,3 @@ def pack(cells, W=2048):
     H = -(-y//4)*4; sheet = np.zeros((H, W, 4), np.uint8)
     for i, c in enumerate(cells): im = c["img"].transpose(1, 0, 2); (a, b), (h, w) = pos[i], im.shape[:2]; big = cv2.copyMakeBorder(im, 2, 2, 2, 2, cv2.BORDER_REPLICATE); big[[0, 1, -1, -2], :, 3] = 0; sheet[b-2:b+h+2, a-2:a+w+2] = big
     return sheet, [[pos[i][0], pos[i][1], c["img"].shape[0], c["img"].shape[1]] for i, c in enumerate(cells)]
-
-if __name__ == "__main__":
-    p = Painting("jungle", "surprise.jpg", crop=(.003, .003, .997, .997), hor=630, hw=1.8, eye=1.6); cells = [cut(p, q, i) for i, q in enumerate(L)]; sheet, pos = pack(cells); print(len(cells), "pieces", sheet.shape)
-    a = sheet[..., 3:]/255.; v = (np.array([150, 60, 160])*(1-a)+sheet[..., :3]*a).astype(np.uint8)
-    for i, (x, y, w, h) in enumerate(pos): cv2.putText(v, f"{i}{cells[i]['g'][:2]}", (x+3, y+12), 0, .42, (0, 0, 0), 3); cv2.putText(v, f"{i}{cells[i]['g'][:2]}", (x+3, y+12), 0, .42, (255, 255, 255), 1)
-    for k in range(0, sheet.shape[0], 1100): cv2.imwrite(f"{p.build}/pieces{k//1100}.png", v[k:k+1100])

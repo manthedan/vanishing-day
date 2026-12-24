@@ -30,7 +30,3 @@ def fresh(n,colours=None,pad=6):
     rgb=np.clip(flat,0,255).astype(np.uint8); core=cv2.erode(a.astype(np.uint8),np.ones((3,3),np.uint8))
     _,l2=cv2.distanceTransformWithLabels(1-core,cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL); y,x=np.where(core>0); lut=np.zeros((l2.max()+1,3),np.uint8); lut[l2[y,x]]=rgb[y,x]; rgb=np.where(core[...,None]>0,rgb,lut[l2])
     out=cv2.resize(np.dstack([rgb,(a*255).astype(np.uint8)]),(round(w*up),round(h*up)),interpolation=cv2.INTER_AREA); return out,[x0/K,y0/K,x1/K,y1/K],up
-if __name__=='__main__':
-    bg=np.array([190,220,238],np.float32); show=[]
-    for n in sys.argv[1:] or UP: o,box,_=fresh(n); al=o[...,3:]/255.; show.append((o[...,:3]*al+bg*(1-al)).astype(np.uint8)); print(n,o.shape,[round(b,1) for b in box])
-    H=max(s.shape[0] for s in show); cv2.imwrite('look/z_g.png',np.hstack([cv2.copyMakeBorder(s,0,H-s.shape[0],0,8,cv2.BORDER_CONSTANT) for s in show]))

@@ -72,14 +72,3 @@ def raster(eye, grids, W=1600):
                 if (z < 1).any(): continue
                 for k in ((0, 1, 2), (0, 2, 3)): _tri(D, I, x[list(k)], y[list(k)], z[list(k)], n)
     return D, I, faces
-if __name__ == "__main__":
-    import cv2; M = meshes(); print("eye B", B.y, "stations", {k: v[0].shape for k, v in M.items()}); ims = []
-    for eye, k, f, crop in ((A, 0, "cleveland", (.004, .005, .994, .994)), (B, 1, "courtauld", None)):
-        im = cv2.imread(f"{HERE}/source/{f}.jpg")
-        im = im[int(11448*crop[1]):int(11448*crop[3]), int(14368*crop[0]):int(14368*crop[2])] if crop else cv2.warpPerspective(im, cv2.getPerspectiveTransform(np.float32([(50, 30), (5980, 26), (5964, 4300), (66, 4300)]), np.float32([(0, 0), (1600, 0), (1600, 1156), (0, 1156)])), (1600, 1156), flags=cv2.INTER_AREA)
-        im = cv2.resize(im, (1600, round(im.shape[0]*1600/im.shape[1])), interpolation=cv2.INTER_AREA); eye.H = im.shape[0]; D, I, F = raster(eye, {n: v[k] for n, v in M.items()}); xx, yy = np.meshgrid(np.arange(1600), np.arange(eye.H)); g = eye.ground(xx[::4, ::4], yy[::4, ::4]); g = cv2.resize(g, (1600, eye.H)); T = np.minimum(D, np.where(g >= 399, 1e9, g)); print(f, im.shape)
-        v = im.copy(); ln = np.log(np.clip(T, 3, 500)); col = cv2.applyColorMap(((ln-ln.min())/(ln.max()-ln.min())*255).astype(np.uint8), cv2.COLORMAP_TURBO); col[T > 1e8] = 255; edge = (np.abs(np.diff(I, axis=0, prepend=I[:1])) > 0) | (np.abs(np.diff(I, axis=1, prepend=I[:, :1])) > 0); v = cv2.addWeighted(v, .7, col, .3, 0); v[edge & (D <= T)] = (255, 255, 255); ims.append(cv2.resize(v, (1500, round(eye.H*1500/1600))))
-    cv2.imwrite(f"{HERE}/build/land.png", np.vstack(ims))
-    X, Z = np.meshgrid(np.linspace(-130, 130, 1040), np.linspace(-70, 190, 1040)); h = land(X, Z); s = cv2.applyColorMap(((h+9)/20*255).clip(0, 255).astype(np.uint8), cv2.COLORMAP_TURBO); s[(np.abs(h-np.round(h)) < .04)] = 0
-    for x, z in ((0, 0), (E2["x"], E2["z"])): cv2.circle(s, (int((x+130)*4), int((z+70)*4)), 6, (255, 255, 255), -1)
-    cv2.imwrite(f"{HERE}/build/plan.png", s[::-1])

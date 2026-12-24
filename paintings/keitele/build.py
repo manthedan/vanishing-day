@@ -2,7 +2,7 @@
 from plan import *
 import plan
 p, X, Y = label(); p.show_labels(); at = lambda pts, x=np.arange(1600): np.interp(x, *zip(*pts)); K = p.cls
-ISLAND = dict(x=23.5, z=152., rx=17.8, rz=14.4, n=3.2); WATER = p.eye*p.F                       # WATER/(y-HOR) = depth of the lake's surface on row y
+ISLAND = dict(x=23.5, z=152., rx=17.8, rz=14.4, n=3.2)                       # WATER/(y-HOR) = depth of the lake's surface on row y
 
 # ---------- which way the brush went ----------
 p._analyse(2, 9.); own = cv2.resize(p.th, (p.W, p.H), interpolation=cv2.INTER_NEAREST); ang = own.copy(); up = np.pi/2
@@ -20,7 +20,7 @@ i = kind == ISLE; z[i] = isle_front(x[i])+np.interp(y[i], [85, 130, 200, 216], [
 # ---------- the stroke library ----------
 p._analyse(2, 9.); A2 = cv2.resize(ang.astype(np.float32), (3200, p.H*2), interpolation=cv2.INTER_NEAREST); C2 = p.C; wet = (C2 >= STILL) | (C2 == ISLE); p.th = np.where(wet | (C2 == HILL) | (C2 == RIDGE), A2, p.th).astype(np.float32); p.co = np.where(C2 == SKY, p.co, np.maximum(p.co, .8)).astype(np.float32)
 lab = lab_of(cv2.resize(p.big, (3200, p.H*2), interpolation=cv2.INTER_AREA)); V, Hh = cv2.blur(cv2.GaussianBlur(lab, (0, 0), 2.), (1, 25)), cv2.blur(cv2.GaussianBlur(lab, (0, 0), 1.6), (25, 1)); vert = np.abs(np.sin(A2)) > .7; p.sm = np.where((C2 == SKY)[..., None], p.sm, np.where(vert[..., None], V, Hh)).astype(np.float32)     # look past the weave of the canvas
-c = p.candidates(n=140000, max_wid=26, min_len=40, thr=8.5, seed=4); k, L, a, b = c["kind"], c["L"], c["a"], c["b"]; chroma = np.hypot(a, b); water = k == STILL; tall = c["ang"] > 60; vs = water & tall & (c["ang"] < 120)
+c = p.candidates(n=140000, max_wid=26, min_len=40, thr=8.5, seed=4); k, L, a, b = c["kind"], c["L"], c["a"], c["b"]; water = k == STILL; tall = c["ang"] > 60; vs = water & tall & (c["ang"] < 120)
 print({n: int((k == n).sum()) for n in np.unique(k)}, "vertical", int(vs.sum()))
 p.library({
   "still_light": (vs & (L > 78), 44), "still_mid": (vs & (L > 58) & (L <= 78) & (b > -14), 48), "still_blue": (water & (b < -14) & (L > 50), 30), "still_dark": (vs & (L <= 58), 50),

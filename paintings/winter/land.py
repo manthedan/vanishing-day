@@ -61,7 +61,3 @@ def colours(p, land, X, Z, H, S):
     s = smooth(0, 1, S)[..., None]; inv = plain*(1-s)+syn*s; ok = (w > .5).astype(np.float32)[..., None]; D = (own-inv)*ok; left = 1.; add = 0.
     for sg, r in ((3, .9), (8, .8), (20, .6), (45, .35)): b = cv2.GaussianBlur(ok[..., 0], (0, 0), sg)[..., None]; q = cv2.GaussianBlur(D.astype(np.float32), (0, 0), sg)/np.maximum(b, 1e-4); t = np.clip(b*3, 0, 1)*r; add = add+left*t*q; left = left*(1-t)
     inv = inv+add; w = gaussian_filter(w, 1.)[..., None]; return np.clip(inv*(1-w)+own*w, 0, 255), w[..., 0], lit
-if __name__ == "__main__":
-    p, d = prepare(); X, Z, H, S = heights(); T, w, lit = colours(p, d["land"], X, Z, H, S)
-    gz, gx = np.gradient(H); sh = np.clip(.55+.5*(gx*.7-gz*-.7)/np.sqrt(1+gx**2+gz**2), 0, 1.2); print("height", H.min().round(2), H.max().round(1), "steepest", np.hypot(gx, gz).max().round(2))
-    cv2.imwrite(f"{HERE}/build/map.png", np.hstack([np.clip(H/160*255, 0, 255)[::-1, :, None].repeat(3, 2), (sh*200)[::-1, :, None].repeat(3, 2), T[::-1], (w*255)[::-1, :, None].repeat(3, 2)]).clip(0, 255).astype(np.uint8))

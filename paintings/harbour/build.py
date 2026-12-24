@@ -6,7 +6,6 @@ p = Painting("harbour", "harbour.jpg", hor=plan.HOR, hw=1.8, eye=plan.EYE)
 SKY, WATER, GROUND, WALL, EDMA, PARASOL, LEFTQ, TREES, HOUSES, TOWER, PIER, SHEDS, RED, HILL, FARL = 1, 3, 4, 6, 7, 8, 9, 10, 11, 12, 15, 17, 18, 19, 20
 BOATS = {21: 96., 22: 107., 23: 150., 24: 172., 25: 150., 26: 290., 27: 103.5, 28: 101.6, 29: 56.9, 30: 104.}; FAR_SKY = 540.                    # beyond the library sky (400), and still inside the engine's 900 when seen from the hall (900 x EYE/1.6)
 line = lambda k, w, *pts: cv2.polylines(p.cls, [np.array(pts, np.int32)], False, int(k), w)
-def side(xs, up, lo): return [(x, y) for x, y in up]+[(x, y) for x, y in lo][::-1]
 
 # ---------- labels ----------
 p.cls[:] = SKY

@@ -25,4 +25,3 @@ def label():
     for k, (up, lo) in RIBBONS.items(): inside = (Y >= at(up)) & (Y < at(lo)) & (p.cls == STILL) & (X < (900 if k in ("b1", "b2") else 1e4)); p.cls[inside] = BAND
     p.cls[(Y >= at(RIBBONS["b7"][1])) & (p.cls == STILL)] = FLECK
     return p, X, Y
-if __name__ == "__main__": p, X, Y = label(); p.show_labels()

@@ -11,8 +11,8 @@ WOODS = [((6.6, 1.0, 14.6), (2.6, 1.65, 2.2)), ((11.8, 2.0, 20), (3.2, 2.4, 3.2)
 TREEA = ((1.54, 2.05, 14.3), (.66, 1.0, .66)); TREEB = ((3.1, 2.05, 10.04), (.92, .85, .85)); ROSES = ((3.62, .45, 8.95), (.4, .55, .4)); SNOW = ((-2.42, .22, 6.0), (.98, .92, .85))
 GATE = ((3.74, 8.54), (4.16, 7.34))
 BED = [(-1.12, 8.7), (-.76, 6.97), (-.5, 6.32), (-.28, 5.88), (.13, 5.53), (.5, 5.26), (.88, 5.02), (1.17, 4.88), (1.5, 4.88), (1.78, 4.97), (1.97, 5.45), (2.02, 6.4), (1.86, 7.7), (1.45, 9.1), (.75, 10.2), (-.1, 10.7), (-.8, 10.3), (-1.15, 9.5)]
-def edge_line(inset=0.):                                       # the border's front edge as points in the garden
-    F, E, HOR = 1600*3.2/(2*2.04), 2., 308.; return [((x-800)/F*z, z) for x, z in EDGE]
+def edge_line():                                       # the border's front edge as points in the garden
+    F = 1600*3.2/(2*2.04); return [((x-800)/F*z, z) for x, z in EDGE]
 # where a visitor may walk: one closed line, clockwise from the south-west corner
 WALK = [(-7.2, -11.2), (-7.0, 1.5), (-5.6, 4.6), (-3.95, 6.6), (-3.45, 8.6), (-3.5, 11.), (-4.1, 13.4), (-4.9, 15.3), (-8.3, 16.6), (-9.3, 18.8), (-9.0, 20.8), (-4.6, 21.4), (-3.9, 24.), (-5.2, 27.5), (-9.0, 30.5), (-12.2, 34.5), (-13., 42.6), (12.6, 42.6), (12.6, 31.2), (6.2, 29.6), (1.6, 28.6), (.1, 27.2)] + \
        [(x, z) for x, z in edge_line()[2:]] + [(6.55, 0.), (10.4, -11.2)]
@@ -35,8 +35,8 @@ def ground(p):
     im = cv2.cvtColor(p.small, cv2.COLOR_BGR2GRAY).astype(np.float32); a, b = cv2.Scharr(im, cv2.CV_32F, 1, 0), cv2.Scharr(im, cv2.CV_32F, 0, 1); A, D, O = [cv2.GaussianBlur(q, (0, 0), 7) for q in (a*a, b*b, a*b)]; th = .5*np.arctan2(2*O, A-D)+np.pi/2
     c2, s2 = [cv2.remap(q.astype(np.float32), xi, yi, cv2.INTER_LINEAR) for q in (np.cos(2*th), np.sin(2*th))]; t = .5*np.arctan2(s2, c2); z = np.maximum(g.Z, .1); dz = -z*z/(p.eye*p.F)*np.sin(t); dx = (np.cos(t)*z+(xi-800)*dz)/p.F; tm = np.arctan2(dz, dx)
     sd = blur(np.minimum(np.abs(g.walk_sd), 30), 6); gz, gx = np.gradient(sd); ta = np.arctan2(gx, -gz); bd = blur(g.bed_sd, 8); bz, bx = np.gradient(bd); tb = np.arctan2(bx, -bz); wb = np.exp(-np.maximum(g.bed_sd, 0)/3.5); nz = blur(np.random.default_rng(4).normal(size=(N, N)), 40); nz /= nz.std()
-    base = [f(2*ta)*(1-wb)+f(2*tb)*wb for f in (np.cos, np.sin)]; w = ok.astype(np.float32); acc = [q*.004 for q in base]; tot = np.full((N, N), .004)
-    for s in (3, 10, 28): ws = blur(w, s); acc = [q+blur(f(2*tm)*w, s) for q, f in zip(acc, (np.cos, np.sin))]; tot += ws
+    base = [f(2*ta)*(1-wb)+f(2*tb)*wb for f in (np.cos, np.sin)]; w = ok.astype(np.float32); acc = [q*.004 for q in base]
+    for s in (3, 10, 28): acc = [q+blur(f(2*tm)*w, s) for q, f in zip(acc, (np.cos, np.sin))]
     ang = np.arctan2(acc[1], acc[0])+.35*nz*(1-np.clip(blur(w, 6), 0, 1)); d1, d2 = blur(np.cos(ang), 2), blur(np.sin(ang), 2); m = np.hypot(d1, d2)+1e-6
     # colour: his grass where he painted it, more of the same elsewhere, bluer in the shade
     soft = p.small.copy(); mk = np.isin(p.cls, (LAWN, FARLAWN)).astype(np.float32); wgt = cv2.GaussianBlur(mk, (0, 0), 5); soft = np.dstack([cv2.GaussianBlur(p.small[..., i]*mk, (0, 0), 5)/np.maximum(wgt, .02) for i in range(3)]); own = np.dstack([cv2.remap(soft[..., i].astype(np.float32), xi, yi, cv2.INTER_LINEAR) for i in range(3)])

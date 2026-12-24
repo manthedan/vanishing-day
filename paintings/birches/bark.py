@@ -6,7 +6,7 @@ S, K = p.big, p.K; HH, TOP = 2048, 2.3; cls = cv2.resize(p.cls, (S.shape[1], S.s
 def unroll(n, w, wide=62):
     """The front of a trunk, straightened: columns are the angle round it, rows the height."""
     t = TR[n]; th = ((np.arange(w)+.5)/w-.5)*2*np.pi; c, r = np.interp(h, t["h"], t["c"]), np.interp(h, t["h"], t["rad"]); X = t["x"]+c[:, None]+r[:, None]*np.sin(th)[None]; Z = t["z"]-r[:, None]*np.cos(th)[None]*0; u = (X/Z*F+800)*K; v = np.repeat(((256-(h-EYE)*F/t["z"])*K)[:, None], w, 1)
-    im = cv2.remap(S, u.astype(np.float32), v.astype(np.float32), cv2.INTER_AREA if 0 else cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT); lb = cv2.remap(cls, u.astype(np.float32), v.astype(np.float32), cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT, borderValue=0); lab_ = {**big, **thin}[n]
+    im = cv2.remap(S, u.astype(np.float32), v.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT); lb = cv2.remap(cls, u.astype(np.float32), v.astype(np.float32), cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT, borderValue=0); lab_ = {**big, **thin}[n]
     rg = np.random.default_rng(w+len(n)*7+ord(n[-1])); rag = [np.clip(sum(cv2.resize(rg.normal(size=(c, 1)).astype(np.float32), (1, HH), interpolation=i)[:, 0]*s for c, i, s in ((14, cv2.INTER_CUBIC, 11), (70, cv2.INTER_NEAREST, 6), (300, cv2.INTER_LINEAR, 3))), -24, 14) for _ in 'lr']      # his part ends in a ragged edge, not a ruled line
     ok = (lb == lab_) & (np.degrees(th)[None] < wide+rag[0][:, None]) & (np.degrees(th)[None] > -wide-rag[1][:, None]); ok &= (h < (1.9 if n in BIG else 9))[:, None]; ok = cv2.erode(ok.astype(np.uint8), np.ones((3, 5), np.uint8)); return im, ok
 ROW = lambda q: (1-q/TOP)*HH

@@ -188,31 +188,8 @@ hut("right house", 26.6, 56.5, .12, 8., 6.2, 5.2, 2.7, WHITE, SLATE, panes=((.22
 hut("down 1", 9.6, -9.5, -1.3, 7., 5.2, 2.9, 2.8, WHITE, BROWN); hut("down 2", -10.8, -13., 1.45, 7.8, 5.4, 3., 3., COTTAGE, ORANGE); hut("down 3", 11.5, -23., -1.75, 7.5, 5.4, 3., 2.9, CHAP, ORANGE, shade=1.15); hut("down 4", -11., -28.5, 1.75, 7.2, 5.2, 2.9, 2.9, PLAIN, BROWN)
 hut("down 5", 6.8, -38., -2., 7.6, 5.6, 4.8, 2.7, WHITE, SLATE, panes=((.22, 1.1), (.25, 3.5), (-.2, 3.5))); hut("down 6", -13.5, -43., 1.9, 7., 5.2, 2.9, 2.9, CHAP, ORANGE, shade=1.15); hut("down 7", 22., -33., -1.2, 7.4, 5.2, 3., 3., COTTAGE, BROWN); hut("down 8", -24., -21., 1., 7.4, 5.2, 3., 3., WHITE, ORANGE)
 wall("left wall", [(-31., 37.), (-22., 35.2), (-11.9, 33.8)], .75, .4, CHAP); wall("lane wall", [(12.6, 58.5), (12.2, 66.), (13.6, 74.), (16.6, 81.5)], 1.05, .4)
-GATE = (22., 90.); wall("yard front l", [(11., 90.4), (20.7, 90.)], 1.45, fine=95); wall("yard front r", [(23.3, 90.), (33.4, 90.4)], 1.45, fine=95); wall("yard left", [(10.8, 110.), (11., 90.4)], 1.45, fine=80); wall("yard right", [(33.4, 90.4), (33.2, 110.)], 1.45, fine=80); wall("yard back", [(33.2, 110.), (22., 110.4), (10.8, 110.)], 1.6, fine=105)
+wall("yard front l", [(11., 90.4), (20.7, 90.)], 1.45, fine=95); wall("yard front r", [(23.3, 90.), (33.4, 90.4)], 1.45, fine=95); wall("yard left", [(10.8, 110.), (11., 90.4)], 1.45, fine=80); wall("yard right", [(33.4, 90.4), (33.2, 110.)], 1.45, fine=80); wall("yard back", [(33.2, 110.), (22., 110.4), (10.8, 110.)], 1.6, fine=105)
 for i, x in enumerate((20.55, 23.45)):                          # gateposts
     g = float(height(x, 90.)); r = .34; T = [(-r, -r), (r, -r), (r, r), (-r, r)]
     for j in range(4): a, b = T[j], T[(j+1) % 4]; quad(f"post{i} {j}", [[x+a[0], g-.3, 90+a[1]], [x+b[0], g-.3, 90+b[1]], [x+b[0]*.95, g+2.2, 90+b[1]*.95], [x+a[0]*.95, g+2.2, 90+a[1]*.95]], PILLAR, kind=22, fine=80, wob=.4); line(f"post{i} {j}.0", f"post{i} {j}.3", 1, .9)
     quad(f"post{i} c", [[x+a*1.2, g+2.2, 90+b*1.2] for a, b in T], SLATE, kind=22, wob=.4); lines(*[f"post{i} c.{j}" for j in (0, 1, 2, 3, 0)], w=1.); SOLID.append([[x+a*1.2, 90+b*1.2] for a, b in T])
-
-if __name__ == "__main__":
-    import cv2, os; D = os.path.dirname(os.path.abspath(__file__)); im = cv2.imread(D+"/build/church.png"); im = im[int(im.shape[0]*.004):int(im.shape[0]*.996), int(im.shape[1]*.004):int(im.shape[1]*.996)]; im = cv2.resize(im, (1600, 2065), interpolation=cv2.INTER_AREA); o = im.copy()
-    for f in FACES:
-        q = seen(f["P"][f["sk"]:]); nz = np.cross(f["P"][-1, 0]-f["P"][0, 0], f["P"][0, -1]-f["P"][0, 0]); c = (0, 255, 255)
-        if f["kind"] >= 20: continue
-        for r in (q[0], q[-1], q[:, 0], q[:, -1]): cv2.polylines(o, [r.astype(np.int32)], False, c, 2, cv2.LINE_AA)
-    cv2.imwrite(D+"/build/wire.png", np.hstack([o, im])[380:1500])
-    def view(E, yaw, W=900, H=640, fo=700):
-        v = np.full((H, W, 3), 235, np.uint8); quads = []; f_, r_ = np.array([np.sin(yaw), 0, np.cos(yaw)]), np.array([np.cos(yaw), 0, -np.sin(yaw)])
-        for f in FACES:
-            P = f["P"]-E; X, Y, Z = P@r_, P[..., 1], P@f_; Q = np.stack([W/2+X/np.maximum(Z, .1)*fo, H*.62-Y/np.maximum(Z, .1)*fo], -1); U = f["U"]
-            for j in range(P.shape[0]-1):
-                for i in range(P.shape[1]-1):
-                    if Z[j:j+2, i:i+2].min() < .3: continue
-                    u = U[j:j+2, i:i+2].mean((0, 1)); c = im[int(np.clip(u[1], 0, 2064)), int(np.clip(u[0], 0, 1599))].astype(int); quads.append((-Z[j:j+2, i:i+2].mean(), Q[[j, j, j+1, j+1], [i, i+1, i+1, i]], c))
-        for _, q, c in sorted(quads, key=lambda t: t[0]): cv2.fillConvexPoly(v, q.astype(np.int32), [int(k) for k in c]); cv2.polylines(v, [q.astype(np.int32)], True, [int(k*.8) for k in c], 1, cv2.LINE_AA)
-        return v
-    cen = np.array([4.5, 0, 31.]); vs = []
-    for k in range(8):
-        a = k*np.pi/4; E = cen+np.array([-np.sin(a)*34, 5.2, -np.cos(a)*34]); vs.append(view(E, a))
-    for E, a in (((0, 9, -52), 0.), ((22, float(height(22, 84))+1.6, 82), 0.), ((8, 4, 0), np.pi), ((30, 16, 84), np.pi+.25)): vs.append(view(np.array(E, float), a))
-    cv2.imwrite(D+"/build/round.png", np.vstack([np.hstack(vs[i:i+2]) for i in range(0, 12, 2)])); print(len(FACES), "faces", sum(f["P"].shape[0]*f["P"].shape[1] for f in FACES), "points")

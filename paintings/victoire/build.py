@@ -27,7 +27,7 @@ inv = np.zeros(lb.max()+1, np.int64); ys, xs = np.where(near == 0); inv[lb[ys, x
 own = np.where(np.isin(st[:, 5], [PINE, WOOD, TA, TB, TC, THICK, BUSH]))[0]; from scipy.spatial import cKDTree; z[m] = z[own][cKDTree(st[own, :2]).query(st[m, :2])[1]]; print("flecks given back to the trees", m.sum())
 p.canvas(z, np.where(kind == UNDER, EARTH, kind))
 if STEP == "canvas": sys.exit()
-c = p.candidates(n=110000, min_len=30, max_len=230, max_wid=52, aspect=(1.45, 5.5), coherence=.22, thr=11.); k, Lc, a, b = c["kind"], c["L"], c["a"], c["b"]; hue = np.degrees(np.arctan2(b, a)) % 360; ch = np.hypot(a, b)
+c = p.candidates(n=110000, min_len=30, max_len=230, max_wid=52, aspect=(1.45, 5.5), coherence=.22, thr=11.); k, Lc, a, b = c["kind"], c["L"], c["a"], c["b"]; ch = np.hypot(a, b)
 MO = L.meshes(); EARTHY = np.isin(k, [EARTH, UNDER]); LEAF = np.isin(k, [PINE, WOOD, TA, TB, TC, THICK, BUSH]); FARK, SKYK = k == FAR, k == SKY; CELL, COLS = (288, 112), 14; fat = c["len"]/c["wid"] < 4.6; big = fat & (c["len"]*c["wid"] > 5200); mid_ = fat & (c["len"]*c["wid"] > 3600)      # big: paint enough to be seen from close by
 
 # ---------- the stroke library: Cleveland's planes, Cleveland's contour lines, and what only the Courtauld picture has ----------
@@ -63,7 +63,7 @@ def soft(P, s=5): return cv2.GaussianBlur(P.small, (0, 0), s)
 def turn(P):                                                   # direction of the brushwork, 1600 wide
     g = cv2.cvtColor(P.small, cv2.COLOR_BGR2GRAY).astype(np.float32); u, v = cv2.Scharr(g, cv2.CV_32F, 1, 0), cv2.Scharr(g, cv2.CV_32F, 0, 1); A_, D_, O_ = [cv2.GaussianBlur(t, (0, 0), 13) for t in (u*u, v*v, u*v)]; return .5*np.arctan2(2*O_, A_-D_)+np.pi/2
 bA, bB, tA, tB = soft(p), soft(q), turn(p), turn(q); facesA = faces; ids = {f: i for i, f in enumerate(faces)}; assert facesA == facesB; rm = np.random.default_rng(12); unit = lambda v: v/np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
-GA, GB = L.A, L.B; mount = []; lines = []; okA = np.isin(p.cls, [FAR]); okB = np.isin(q.cls, [FAR, EARTH])
+GA, GB = L.A, L.B; mount = []; okA = np.isin(p.cls, [FAR]); okB = np.isin(q.cls, [FAR, EARTH])
 def look(eye, I, ok, X, f): x, y, z = eye.px(X[0], X[1], X[2]); xi, yi = int(x), int(y); return (xi, yi) if 3 < x < 1597 and 3 < y < eye.H-3 and I[yi, xi] == f and ok[yi, xi] and z > 5 else None
 def aim(eye, X, U, V, th):                                     # the direction in the facet's plane that looks like angle th in the picture
     o = np.array(eye.px(*X)[:2]); J = np.stack([np.array(eye.px(*(X+U))[:2])-o, np.array(eye.px(*(X+V))[:2])-o], 1)
@@ -117,7 +117,7 @@ for o, m in zip(out, mount):
 out = out[np.random.default_rng(1).permutation(len(out))]; out.tofile(f"{p.web}/mount.bin")
 
 # ---------- the ground from above ----------
-G = Map(-130, -70, 260, 512); X, Z = G.X, G.Z; Y = L.land(X, Z); rg = np.random.default_rng(21); lab3 = lambda im: im.astype(np.float32)
+G = Map(-130, -70, 260, 512); X, Z = G.X, G.Z; Y = L.land(X, Z); rg = np.random.default_rng(21)
 def cells(sx, sz, rot, seed):                                  # patches of land: which one each spot is in (a jittered grid, turned)
     r = np.random.default_rng(seed); u, v = (X*np.cos(rot)-Z*np.sin(rot))/sx+40, (X*np.sin(rot)+Z*np.cos(rot))/sz+60; jx = r.uniform(-.34, .34, (200, 200, 2)); best = np.full(X.shape, 1e9); who = np.zeros(X.shape, int)
     for a_ in (-1, 0, 1):
@@ -147,7 +147,7 @@ _, lb = cv2.distanceTransformWithLabels(bad.astype(np.uint8), cv2.DIST_L2, 5, la
 def ramp(P, mask, n=64, s=2.5): im = soft(P, s)[mask]; o = np.argsort(lab_of(im[None].copy())[0, :, 0]); i = (np.linspace(.02, .985, n)*len(o)).astype(int); r = np.random.default_rng(3); return [[int(v) for v in im[o[np.clip(j+r.integers(-len(o)//80-1, len(o)//80+1), 0, len(o)-1)]][::-1]] for j in i]
 bq = lambda x0, y0, x1, y1: (XQ > x0) & (XQ < x1) & (YQ > y0) & (YQ < y1)
 pals = {n: ramp(p, p.cls == v) for n, v in dict(ta=TA, tb=TB, tc=TC, thick=THICK, bush=BUSH, wood=WOOD, pine=PINE, far=FAR).items()} | dict(needles=ramp(q, q.cls == PINE), bough=ramp(q, q.cls == WOOD), trunk=ramp(q, (q.cls == TWIG) & (XQ < 250)), copse=ramp(q, bq(1050, 800, 1440, 865)), shrubs=ramp(q, bq(430, 950, 900, 1100)), wall=ramp(q, bq(305, 835, 360, 885)), ridge=ramp(q, bq(900, 640, 1600, 700)))
-stat = lambda P, m: lab_of(P.small)[m].mean(0); mean = lambda P, m: P.small[m].mean(0)[::-1]; skyA, skyB = mean(p, p.cls == SKY)/255, mean(q, (q.cls == SKY) & (YQ > 60))/255; print("sky means", skyA, skyB)
+mean = lambda P, m: P.small[m].mean(0)[::-1]; skyA, skyB = mean(p, p.cls == SKY)/255, mean(q, (q.cls == SKY) & (YQ > 60))/255; print("sky means", skyA, skyB)
 p.atlas_img, p.atlas = np.vstack([i for i, _ in books]), atlas
 
 # ---------- what is hidden behind the trees ----------

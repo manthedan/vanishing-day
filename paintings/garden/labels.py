@@ -3,7 +3,6 @@ import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(
 from paint import *
 from clean import clean
 SKY, LAWN, BUSH, DARK, CURL, WALL, ROOF, STACK, VILLA, LIME, HEDGE, TREEA, TREEB, BORDER, ROSES, GATE, WHITEWALL, FLAME, CHURCH, ROUND, WOODS, SOIL, PLANTS, SNOW, BACK, KNOLL, BENCH, TABLE, SEATED, LADY, LANE, FARLAWN, TRUNKS = 1, 4, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41
-NAMES = {v: k for k, v in list(globals().items()) if k.isupper() and isinstance(v, int)}
 
 def refine(p, r=7, sig=10, rounds=2, keep=()):
     """Settle the last few pixels of every border by colour: near a border each pixel goes to the neighbour whose paint it looks most like."""
@@ -60,9 +59,3 @@ def finish(p):
 def cat_mask(p):
     z = np.zeros((p.H, p.W), np.uint8); cv2.fillPoly(z, [np.array([(455,775),(492,764),(520,760),(600,768),(615,764),(628,764),(637,772),(640,812),(612,822),(606,840),(590,836),(560,832),(556,822),(505,806),(480,828),(458,828),(480,806),(494,798),(488,786),(455,792)], np.int32)], 1)
     lab = cv2.GaussianBlur(lab_of(p.small), (0, 0), .9); dark = (lab[..., 0] < 50) & (lab[..., 2] < 26); m = ((z > 0) & dark).astype(np.uint8); m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8)); m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)); n, l, st, _ = cv2.connectedComponentsWithStats(m); return (l == 1+np.argmax(st[1:, 4])).astype(np.uint8)
-
-
-if __name__ == "__main__":
-    p = painting(); p.show_labels("labels0.png"); finish(p); m = cat_mask(p); p.show_labels()
-    v = cv2.imread(f"{p.build}/labels.png")[:p.H]; b = p.small.copy(); e = cv2.dilate(p.cls, np.ones((2, 2), np.uint8)) != cv2.erode(p.cls, np.ones((2, 2), np.uint8)); b[e] = (0, 0, 255); b[cv2.dilate(m, np.ones((3, 3), np.uint8)) != m] = (255, 0, 255)
-    for i, (x0, y0, x1, y1) in enumerate(((0, 0, 800, 443), (800, 0, 1600, 443), (0, 430, 800, 873), (800, 430, 1600, 873))): cv2.imwrite(f"{p.build}/edge{i}.png", cv2.resize(b[y0:y1, x0:x1], None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC))

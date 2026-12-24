@@ -2,7 +2,7 @@
 
 Picture coordinates: 1600 wide, horizon at row 885. Seen from 2.7 m above the water with a focal length of 1024, so the picture is 76 degrees wide. Groups: 0 sky, 1 water, 2 the ship and the tug, 3 their reflections, 4 things that stand still in the water.
 """
-import sys, os, shutil; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
+import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
 from paint import *
 HOR, SUNWARD, EYE = 885, -1.745, 2.7
 p = Painting("train", "temeraire.jpg", crop=(.004, .004, .994, .996), hor=HOR, hw=2.5, eye=EYE); web = p.web; p.web = f"{p.build}/tem"; os.makedirs(p.web, exist_ok=True); F = p.F; print("F", F, p.W, p.H)

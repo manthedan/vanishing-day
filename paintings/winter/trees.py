@@ -84,7 +84,7 @@ def trace(p, m, K=2):
     lab2 = cv2.distanceTransformWithLabels(1-have, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)[1]; hy, hx = np.where(have > 0); lz = np.zeros(lab2.max()+1, np.float32); lz[lab2[hy, hx]] = zfield[hy, hx]; zmap = lz[lab2]      # how far away the tree at each spot is
     firm = np.ones(M.shape, np.uint8); [cv2.line(firm, tuple(int(v*K) for v in (l["x"][i], l["y"][i])), tuple(int(v*K) for v in (l["x"][i+1], l["y"][i+1])), 0, 2) for l in lines if not l["free"] for i in range(len(l["x"])-1)]; firm = cv2.distanceTransform(firm, cv2.DIST_L2, 5)/K
     for j in range(1, n):
-        x0, y0, w, h, area = st[j]; held = firm[lb == j].min() < 9; z = float(np.median(zmap[lb == j])); pts = []; tries = 0; step = 7*K
+        x0, y0, w, h, area = st[j]; held = firm[lb == j].min() < 9; z = float(np.median(zmap[lb == j])); pts = []; step = 7*K
         ys2, xs2 = np.where(lb == j); order = rng.permutation(len(ys2)); taken = np.zeros((h//step+3, w//step+3), int)
         for o in order:
             a, b = (ys2[o]-y0)//step, (xs2[o]-x0)//step
@@ -97,9 +97,3 @@ def grown(p, d):
         t = pickle.load(open(f, "rb"))
         if t["src"] == src: return t
     lines, puffs, zmap, trunks, zone, crown = trace(p, d["m"]); t = dict(src=src, lines=lines, puffs=puffs, zmap=zmap, trunks=trunks, zone=zone, crown=crown); pickle.dump(t, open(f, "wb"), protocol=4); return t
-if __name__ == "__main__":
-    p, d = prepare(); t = grown(p, d); v = np.full((p.H*2, 3200, 3), 255, np.uint8); lo, hi = 7.3, 11.; cm = cv2.applyColorMap(np.arange(256, dtype=np.uint8), cv2.COLORMAP_TURBO).reshape(-1, 3)
-    for x, y, z, r, *_ in t["puffs"]: cv2.circle(v, (int(x*2), int(y*2)), int(r*2), tuple(int(c) for c in cm[int(np.clip((z-lo)/(hi-lo)*255, 0, 255))]), 1)
-    for l in t["lines"]:
-        for i in range(len(l["x"])-1): cv2.line(v, (int(l["x"][i]*2), int(l["y"][i]*2)), (int(l["x"][i+1]*2), int(l["y"][i+1]*2)), tuple(int(c) for c in cm[int(np.clip((l["z"][i]-lo)/(hi-lo)*255, 0, 255))]), max(1, int(l["r"][i]*4)))
-    cv2.imwrite(f"{HERE}/build/traced.png", v); cv2.imwrite(f"{HERE}/build/tracedL.png", v[1040:2818, 0:1340]); cv2.imwrite(f"{HERE}/build/tracedR.png", v[1200:2818, 2240:3200])

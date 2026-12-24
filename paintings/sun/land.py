@@ -1,7 +1,7 @@
 """The coast the picture shows, and the coast round it, as one height map. Whatever Munch painted is put exactly where he painted it: for every column of the picture
 each rock has a foot and a skyline at rows read off the scan, and I choose how far away they are. Behind the skylines and beyond the edges the land is invented."""
 import numpy as np
-from scipy.ndimage import gaussian_filter, map_coordinates, label as components, binary_dilation, distance_transform_edt
+from scipy.ndimage import gaussian_filter, map_coordinates, label as components
 from numba import njit
 EYE, SEA_Y, ZC, HW = 3.2, -9.6, 6.4, 4.6
 X0, Z0, SIZE, N = -96., -84., 208., 832                           # the map: 25 cm to a cell
@@ -76,20 +76,3 @@ def _march(H, dx, dy, zlo, zhi, X0, Z0, S, N, eye, sea):
 def march(H, x, y, F, HOR, lo, hi, sea=-99.):
     """Depth at which the line of sight through picture point (x, y) meets the land, looking only between the depths lo and hi."""
     x, y = np.asarray(x, float).ravel(), np.asarray(y, float).ravel(); return _march(np.asarray(H, np.float64), (x-800)/F, (HOR-y)/F, np.broadcast_to(np.asarray(lo, float), x.shape).copy(), np.broadcast_to(np.asarray(hi, float), x.shape).copy(), X0, Z0, SIZE, N, EYE, sea)
-
-@njit(cache=True)
-def _view(H, C, px, py, pz, yaw, pitch, W, Hh, f, X0, Z0, S, N, sea):
-    im = np.zeros((Hh, W, 3)); cy, sy, cp, sp = np.cos(yaw), np.sin(yaw), np.cos(pitch), np.sin(pitch)
-    for j in range(Hh):
-        for i in range(W):
-            a, b = (i-W/2)/f, (Hh/2-j)/f; dx = cy*a-sy*sp*b+sy*cp; dy = cp*b+sp; dz = -sy*a-cy*sp*b+cy*cp; n = np.sqrt(dx*dx+dy*dy+dz*dz); dx, dy, dz = dx/n, dy/n, dz/n; t = .2; col = (.93, .9, .88)
-            while t < 260:
-                x, y, z = px+dx*t, py+dy*t, pz+dz*t; u = min(max((x-X0)/S*N-.5, 0), N-1.001); v = min(max((z-Z0)/S*N-.5, 0), N-1.001); a1, b1 = int(u), int(v); fu, fv = u-a1, v-b1; h = (H[b1, a1]*(1-fu)+H[b1, a1+1]*fu)*(1-fv)+(H[b1+1, a1]*(1-fu)+H[b1+1, a1+1]*fu)*fv
-                if y < max(h, sea):
-                    if h < sea: col = (.85, .75, .55)
-                    else: k = max(.55, 1-t/500); q = C[b1, a1]; col = (q[0]*k, q[1]*k, q[2]*k)
-                    break
-                t += max(.04, min(1.5, (y-max(h, sea))*.4))
-            im[j, i] = col
-    return im
-def view(H, C, x, y, z, yaw=0., pitch=0., W=640, Hh=360, f=420.): return (np.clip(_view(H.astype(np.float64), C.astype(np.float64), x, y, z, yaw, pitch, W, Hh, f, X0, Z0, SIZE, N, SEA_Y), 0, 1)*255).astype(np.uint8)

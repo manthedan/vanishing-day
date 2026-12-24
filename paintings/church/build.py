@@ -51,7 +51,7 @@ if "stats" in sys.argv:
     sys.exit()
 
 # ---------- the library ----------
-K, L, a, b, ln, wd = c["kind"], c["L"], c["a"], c["b"], c["len"], c["wid"]; on = lambda *k: np.isin(K, k); wall_ = on(STEP, CHOIR, FRONT, CHAPEL, NORTH, TOWER, GABLE); green = on(LIGHT, DARK, FLOWERS); big = ln > 24
+K, L, a, b, ln, wd = c["kind"], c["L"], c["a"], c["b"], c["len"], c["wid"]; on = lambda *k: np.isin(K, k); green = on(LIGHT, DARK, FLOWERS); big = ln > 24
 lib = {
     "sky_light": (on(SKY) & (L > 44) & big, 20), "sky_mid": (on(SKY) & (L > 33) & (L <= 44) & big, 32), "sky_dark": (on(SKY) & (L <= 33) & (b < -18) & big, 36),
     "line": ((L < 20) & (b < 12) & ~on(SKY) & (ln/wd > 3.4), 28), "edge": (on(*CHURCH) & (L > 66) & (a > -4) & (b > 2) & (b < 34), 16),

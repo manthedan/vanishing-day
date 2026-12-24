@@ -24,7 +24,7 @@ PATHS = {  # centre lines: the first stretch follows the painting, the rest is i
  "left":   ([(-.4,3.2),(-1.4,3.7),(-2.47,4.47),(-3.5,5.65),(-4.66,7.05),(-6.37,9.38),(-8.9,12.5),(-13,16),(-19,19),(-27,20),(-35,25),(-38,34),(-33,43),(-22,48),(-10,49)], .52),
  "right":  ([(0,2.6),(1.5,3.3),(3.3,4.6),(5.9,6.4),(10,9.2),(16,12.5),(23,15),(30,20),(34,28),(32,38),(24,46),(14,52),(5,57),(1,62)], 1.0),
  "behind": ([(0,4.2),(0,1.5),(-.3,-3),(-1.5,-10),(-1,-18),(3,-27),(10,-36),(14,-50)], 1.15)}
-best = np.full((N, N), 1e9); tx = np.zeros((N, N)); tz = np.ones((N, N)); lat = np.zeros((N, N)); strip = np.full((N, N), 1e9); out = {}
+best = np.full((N, N), 1e9); tx = np.zeros((N, N)); tz = np.ones((N, N)); lat = np.zeros((N, N)); out = {}
 for name, (pts, hw) in PATHS.items():
     p = np.array(pts, float); tck, _ = splprep(p.T, s=0, k=3); n = 900
     q = np.array(splev(np.linspace(0, 1, n), tck)).T; d = np.gradient(q, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True)
@@ -43,7 +43,7 @@ pc = np.zeros((N, N), np.uint8); pc[inside] = cls[py[inside].astype(int), px[ins
 is_path = np.where(inside, pc == 3, (best < 0) | ((np.hypot(gx, gz-1.2) < 2.75) & (gz < 3.95)));   # with a trodden patch where the painter stood
 bush = np.where(inside, pc == 5, False); grass = np.where(inside, pc == 4, False)
 # carry the bank of bushes and the grass verge on along the left path
-ld = np.abs(best); along = (gx < -8) & (gx > -30) & (gz > 10) & (gz < 26) & ~inside
+along = (gx < -8) & (gx > -30) & (gz > 10) & (gz < 26) & ~inside
 bush |= along & (best > 0) & (best < 1.5) & (lat < 0)
 def sm(m, s): return gaussian_filter(m.astype(np.float32), s)
 is_path = sm(is_path, 1.6) > .5

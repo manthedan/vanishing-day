@@ -66,8 +66,3 @@ def sheet(sprites, SW=2048):
     SH = -(-(y+row)//4)*4; im = np.zeros((SH, SW, 4), np.uint8)
     for n in order: (x, y), (h, w) = pos[n], q[n].shape[:2]; im[y:y+h, x:x+w] = q[n]
     return im, {n: [round(v, 6) for v in (pos[n][0]/SW, pos[n][1]/SH, (pos[n][0]+q[n].shape[1])/SW, (pos[n][1]+q[n].shape[0])/SH, q[n].shape[1]/q[n].shape[0])] for n in order}
-if __name__ == "__main__":
-    im, uv = sheet({}); al = im[..., 3:]/255.; cv2.imwrite(f"{ROOT}/paintings/birches/build/orn_view.png", (np.array([200, 60, 200])*(1-al)+im[..., :3]*al).astype(np.uint8)); print(im.shape)
-    sm = [piece(s, b, how, (144, 64)) for l in SMALL.values() for s, b, how in l]; v = np.full((-(-len(sm)//14)*70, 14*150, 3), (200, 60, 200), np.uint8)
-    for i, q in enumerate(sm): r, c = divmod(i, 14); h, w = q.shape[:2]; a = q[..., 3:]/255.; s = v[r*70:r*70+h, c*150:c*150+w]; s[:] = s*(1-a)+q[..., :3]*a
-    cv2.imwrite(f"{ROOT}/paintings/birches/build/orn_small.png", v)

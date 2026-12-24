@@ -27,7 +27,7 @@ def label(w=760, h=430):                                                # a zinc
     for q in ((18, 18), (w-19, 18), (18, h-19), (w-19, h-19)): cv2.circle(m, q, 14, 255, -1)
     for q in ((36, 36), (w-37, 36)): cv2.circle(a, q, 6, (50, 56, 56), -1)
     return np.dstack([np.clip(a, 0, 255).astype(np.uint8), m])
-def make(p=None, out=None):
+def make(p):
     img = cv2.imread(f"{HERE}/source/myself.jpg"); k = img.shape[1]/1300
     dark = lambda t: (lambda a, l: (l[..., 0] < t))
     houses = lambda a, l: (lambda y, x: (l[..., 0] < 56) | (y > np.where(x < 141, 952, 1013)))(*(np.mgrid[:a.shape[0], :a.shape[1]]/2.2+np.array([884, 0])[:, None, None]))
@@ -36,7 +36,5 @@ def make(p=None, out=None):
       lamp=cutout(img, k, (938, 1150, 968, 1199), sky=lambda a, l: l[..., 0] < 40, scale=2.9), tree=cutout(img, k, (1108, 955, 1246, 1204), sky=lambda a, l: (l[..., 0] < 52) | ((l[..., 2] > 17) & (l[..., 1] < 1) & (l[..., 0] < 78)), scale=2.2), poplar=cutout(img, k, (782, 1070, 936, 1190), sky=lambda a, l: (l[..., 2] > 12) & (l[..., 0] < 74) & (np.mgrid[:a.shape[0], :a.shape[1]][0]/2.2+1070 > np.interp(np.mgrid[:a.shape[0], :a.shape[1]][1]/2.2+782, [782, 800, 900, 936], [1068, 1074, 1135, 1186])) & (l[..., 1] < 0) & (np.mgrid[:a.shape[0], :a.shape[1]][1] > 14), scale=2.2),
       cloud=cutout(img, k, (918, 604, 1290, 745), sky=lambda a, l: (l[..., 1] > -1.5) & (l[..., 0] > 58), scale=1.2, soft_=2.), cloud2=cutout(img, k, (730, 346, 1012, 432), sky=lambda a, l: (l[..., 0] > 69) & (l[..., 1] > -9), scale=1.2, soft_=2.), sand=np.dstack([cv2.resize(img[int(1440*k):int(1530*k), int(880*k):int(1080*k)], (420, 190), interpolation=cv2.INTER_AREA), np.full((190, 420), 255, np.uint8)]), label=label())
     cells = [dict(img=v[::-1], name=n) for n, v in P.items()]; sheet, pos = pack(cells, 2048)
-    if out: a = sheet[..., 3:]/255.; cv2.imwrite(out, (np.array([150, 60, 160])*(1-a)+sheet[..., :3]*a).astype(np.uint8))
-    if p: Image.fromarray(cv2.cvtColor(sheet, cv2.COLOR_BGRA2RGBA)).save(f"{p.web}/paris.webp", quality=88, method=5, exact=True)
+    Image.fromarray(cv2.cvtColor(sheet, cv2.COLOR_BGRA2RGBA)).save(f"{p.web}/paris.webp", quality=88, method=5, exact=True)
     return dict(paris=dict(size=[sheet.shape[1], sheet.shape[0]], cells={c["name"]: pos[i] for i, c in enumerate(cells)}))
-if __name__ == "__main__": print(make(None, f"{HERE}/build/paris.png"))

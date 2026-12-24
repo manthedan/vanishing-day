@@ -45,7 +45,3 @@ def clean():
     if not os.path.exists(f):
         im = cv2.imread(f"{SRC}/basel.jpg"); a = descreen(im); b = np.dstack([cv2.GaussianBlur(a[..., c], (0, 0), 2.6) for c in range(3)]); a = a+.75*np.clip(a-b, -40, 40); a = temper(a); cv2.imwrite(f, np.clip(bristle(a), 0, 255).astype(np.uint8))
     return f
-if __name__ == "__main__":
-    f = clean(); a, b = cv2.imread(f"{SRC}/basel.jpg"), cv2.imread(f); print(a.shape)
-    for i, (x, y) in enumerate(((1150, 1700), (2300, 200), (200, 900))): cv2.imwrite(f"{ROOT}/paintings/garden/build/clean{i}.png", np.hstack([a[y:y+430, x:x+700], b[y:y+430, x:x+700]]))
-    cv2.imwrite(f"{ROOT}/paintings/garden/build/clean_all.png", cv2.resize(np.vstack([a, b]), None, fx=.4, fy=.4, interpolation=cv2.INTER_AREA))

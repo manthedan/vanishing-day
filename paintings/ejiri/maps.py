@@ -14,7 +14,6 @@ c=(np.arange(N)+.5)/N*EXT; xs,zs=np.meshgrid(X0+c,Z0+c); land_h=lambda s: DYKE*(
 im=cv2.imread('build/plate.png'); f=2; sm=cv2.resize(im,(1600,1055),interpolation=cv2.INTER_AREA).astype(np.float32); L=lab_of(sm.astype(np.uint8))[...,0]
 w=smooth(44,56,L).astype(np.float32)+.01; bl=np.dstack([cv2.GaussianBlur(sm[...,i]*w,(0,0),2.5)/cv2.GaussianBlur(w,(0,0),2.5) for i in range(3)])
 t=smooth(700,615,np.arange(1055))[:,None,None].astype(np.float32); bl=bl*(1-t)+cv2.GaussianBlur(bl,(0,0),sigmaX=22,sigmaY=1.4)*t
-med=lambda x0,y0,x1,y1:np.median(sm[y0:y1,x0:x1].reshape(-1,3),0)
 paper=np.median(np.vstack([sm[1010:1040,20:180].reshape(-1,3),sm[665:690,1040:1110].reshape(-1,3)]),0); light=np.percentile(np.vstack([sm[715:760,480:530].reshape(-1,3),sm[565:585,1200:1400].reshape(-1,3)]),62,axis=0); dark=np.percentile(sm[740:790,1400:1560].reshape(-1,3),60,axis=0)
 print('paper',paper[::-1],'light',light[::-1],'dark',dark[::-1])
 pic=np.zeros((1055,1600),np.uint8)
@@ -26,7 +25,7 @@ hid=cv2.remap(pic,fx,fy,cv2.INTER_NEAREST)>0; good=inside&~(hid&(sd>-.05));
 A=np.stack([light-paper,dark-light],1); s=np.einsum('ij,hwj->hwi',np.linalg.pinv(A),col-paper); ld=np.clip(s[...,0],0,1); kk=np.where(ld>.15,np.clip(s[...,1]/np.maximum(ld,.3),0,1.15),0)
 ind=nd.distance_transform_edt(~(good&(sd>0)),return_distances=False,return_indices=True); ld,kk=[a[ind[0],ind[1]] for a in (ld,kk)]
 # beyond the picture: beds of reeds and strips of still water, longer than they are deep, as he drew them
-def noise(sx,sz,seed,per=False):
+def noise(sx,sz,seed):
     r=np.random.default_rng(seed); hx,hz=int(EXT/sx)+3,int(EXT/sz)+3; a=r.random((hz,hx)).astype(np.float32); return cv2.resize(a,None,fx=N*sx/EXT,fy=N*sz/EXT,interpolation=cv2.INTER_CUBIC)[:N,:N]
 wet=.6*noise(26,7,1)+.4*noise(11,3.2,2); wl=smooth(.47,.55,wet+.30*np.exp(-np.maximum(sd,0)/3.2)+.05*np.maximum(0,1-np.abs(zs)/30)); wk=np.clip(.12+.75*smooth(.45,.75,.6*noise(18,6,5)+.4*noise(7,2.4,6)),0,1)
 far=smooth(58,76,zs); wl=wl*(1-far)+far*smooth(.50,.58,.62*noise(30,6,11)+.38*noise(12,3,12)+.30*np.exp(-np.maximum(sd,0)/3.)); wk*=1-.45*far

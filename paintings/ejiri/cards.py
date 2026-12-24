@@ -45,7 +45,7 @@ for pts,w0,w1,tree,d0,d1 in G.LIMBS:
     for t,(x,y) in zip(np.linspace(0,1,len(pts)),pts): ctl.append((x,y,d0+(d1-d0)*t))
 ctl+=[(800,195,-.9),(860,190,-.5),(920,230,0),(930,265,.3),(760,130,.4),(880,140,.1),(700,20,.3),(560,30,-.4),(860,60,1.2),(800,20,.8),(540,250,-1.1),(585,140,-.6),(600,85,-.2),(450,400,0),(580,400,0),(700,170,.1),(640,20,-.9)]
 ctl=np.array(ctl); from scipy.interpolate import RBFInterpolator; field=RBFInterpolator(ctl[:,:2]/100,ctl[:,2],smoothing=.08,kernel='thin_plate_spline')
-occ=np.maximum.reduce([Z['woman']]+[Z['p_'+k] for k in G.PAPERS]); occ=cv2.dilate(occ,np.ones((9,9),np.uint8)); strips=[]
+occ=np.maximum.reduce([Z['woman']]+[Z['p_'+k] for k in G.PAPERS]); occ=cv2.dilate(occ,np.ones((9,9),np.uint8))
 def strip(line,half,mask,z0,z1,name,rel=True,fix=False):
     q=np.array(line,float); d=np.r_[0,np.cumsum(np.hypot(*np.diff(q,axis=0).T))]; t=np.linspace(0,d[-1],int(d[-1]*K)); X=gaussian_filter(np.interp(t,d,q[:,0]),9,mode='nearest'); Y=gaussian_filter(np.interp(t,d,q[:,1]),9,mode='nearest'); tx,ty=np.gradient(X),np.gradient(Y); l=np.hypot(tx,ty); nx,ny=-ty/l,tx/l
     s=np.arange(-half*K,half*K+1)/K; mx=((X[:,None]+nx[:,None]*s)*K).astype(np.float32); my=((Y[:,None]+ny[:,None]*s)*K).astype(np.float32); rgb=cv2.remap(full,mx,my,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE); a=cv2.remap(mask,mx,my,cv2.INTER_LINEAR)

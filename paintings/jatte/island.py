@@ -48,5 +48,3 @@ def leaves():
         v = rng.uniform(-60, 130); u = -26-rng.uniform(0, 60)-max(v, 0)*.3; x, z = land.world2(u, v); r = 2.4+rng.random()*2.2; L.append((float(x), .4+r*.8, float(z), r*1.25, r, r*1.1, .4+.5*rng.random())); L.append((float(x)+rng.uniform(-3, 3), .2+r*.5, float(z)+rng.uniform(-3, 3), r*1.1, r*.7, r, .3+.5*rng.random()))
     for u, y, v, a, b, t in [(-16.5, 4.8, 62, 1.5, 4.6, .6), (-18.6, 3.2, 62.5, 2.2, 2.6, .7), (-21, 2.8, 62, 2.2, 2.0, .7), (-14.6, 2.4, 63, 1.0, 1.8, .5), (-13.0, 2.9, 62, 1.0, 3.0, .6), (25, 4, 112, 3.6, 5.5, .5), (30, 6, 114, 4.6, 7, .5), (36, 6.5, 113, 5, 8.6, .6), (40.5, 7.6, 111, 3.8, 9.6, .7), (44.5, 6.4, 112, 4.6, 8.8, .5), (50, 5, 113, 5, 7.4, .5), (57, 3.4, 114, 5, 5, .6), (64, 2.6, 114, 5, 4, .5)]: x, z = land.world2(u, v); L.append((float(x), y, float(z), a, b, a, t))
     return [[round(q, 2) for q in l] for l in L]
-if __name__ == "__main__":
-    import pickle; s = pickle.load(open("build/stage1.pkl", "rb")); im = plan(s["cls"]); cv2.imwrite("build/map.png", im[::-1]); print(len(leaves()))

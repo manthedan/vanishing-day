@@ -53,7 +53,7 @@ LINES = {
   "mass": ("black", 17, 18, 0, [(-5,-5),(420,-5),(380,90),(260,130),(190,210),(200,250),(60,290),(-5,270)]),
 }
 
-def rowing(p, look=False):
+def rowing():
     q = Painting("murnau", "rowing.jpg", crop=CUT, hor=723, hw=1.74); q.build += "/rowing"; os.makedirs(q.build, exist_ok=True); lab = lab_of(cv2.GaussianBlur(q.small, (0, 0), 1.2)); L, a, b = lab[..., 0], lab[..., 1], lab[..., 2]
     names = list(CLOUDS)+list(LINES); num = {n: i+2 for i, n in enumerate(names)}
     # the clouds: polygons, then their borders fall into place by colour
@@ -75,7 +75,6 @@ def rowing(p, look=False):
         if os.path.exists(f) and open(f+".key").read() == key: clean.big = np.load(f); clean.refresh(); return
         clean.heal(thick, patch=22, tries=120, reach=170); np.save(f, clean.big); open(f+".key", "w").write(key)
     q.cls = np.where(lines > 0, lines, 1).astype(np.uint8); q.show_labels("lines.png"); q.save("clouds.png", cv2.addWeighted(q.small, .5, cv2.applyColorMap((full.astype(int)*83 % 256).astype(np.uint8), cv2.COLORMAP_HSV), .5, 0))
-    if look: return
     healed(); clean._key = None
     k = np.ones((13, 13), np.uint8); m = np.where(cv2.erode(full, k) == cv2.dilate(full, k), full, 0).astype(np.int32); cv2.watershed(cv2.bilateralFilter(clean.small, 7, 30, 5), m)      # borders of the clouds
     bad = (m <= 0).astype(np.uint8); _, lb = cv2.distanceTransformWithLabels(bad, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); ys, xs = np.where(bad == 0); lut = np.zeros(lb.max()+1, np.uint8); lut[lb[ys, xs]] = m[ys, xs]; clean.cls = lut[lb]; clean.show_labels("clouds.png")
@@ -120,4 +119,3 @@ def ground(q, clean):
     ins = (D[..., 2] > .1) & (U > 0) & (U < 1599) & (V > 0) & (V < q.H-1); ui, vi = np.clip(np.nan_to_num(U), 0, 1599).astype(np.float32), np.clip(np.nan_to_num(V), 0, q.H-1).astype(np.float32); soft = cv2.GaussianBlur(clean.small, (0, 0), 16); mine = cv2.remap(soft, ui, vi, cv2.INTER_LINEAR).astype(float)
     dist, lb = cv2.distanceTransformWithLabels((~ins).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); ys, xs = np.where(ins); ed = np.zeros((lb.max()+1, 3)); ed[lb[ys, xs]] = mine[ys, xs]; near = np.stack([gaussian_filter(ed[lb][..., k], 5) for k in range(3)], -1); w = np.exp(-(np.maximum(dist+5*n[4], 0)/30.)**1.6)[..., None]; col = np.where(ins[..., None], mine, near*w+col*(1-w))
     f = gaussian_filter(n[0]+.6*n[2], 5); gy, gx = np.gradient(f); th = np.arctan2(-gy, gx)+np.pi/2; half = lambda a: cv2.resize(a, (W//2, H//2), interpolation=cv2.INTER_AREA); cv2.imwrite(f"{q.web}/sky2.png", np.vstack([half(np.clip(col, 0, 255).astype(np.uint8)), half(np.dstack([np.zeros((H, W), np.uint8), enc(np.sin(2*th), -1, 1), enc(np.cos(2*th), -1, 1)]))]))
-if __name__ == "__main__": rowing(None, look=True)

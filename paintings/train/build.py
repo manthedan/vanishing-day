@@ -5,7 +5,6 @@ Heights: water -11.6, meadow about -10.4, rails -2.2, parapet tops -.5, the land
 """
 import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
 from paint import *
-from scipy.ndimage import zoom
 CR = .002; q = lambda pts: [((x-1600*CR)/(1-2*CR), (y-1195*CR)/(1-2*CR)) for x, y in pts]        # labels were read off the uncropped scan
 p = Painting("train", "train.jpg", crop=(CR, CR, 1-CR, 1-CR), hor=645, hw=2.1, eye=2.4)
 F, TX, WATER_Y, MEADOW, RAIL, PAR = p.F, 40/p.F, -11.6, -10.4, -2.2, -.5
@@ -65,8 +64,6 @@ a = cv2.GaussianBlur(cv2.resize(m.astype(np.float32), (W0, H0)), (0, 0), 7)[...,
 
 # ---------- canvas strokes ----------
 st = p.find_strokes(size=1.2); x, y, kind = st[:, 0], st[:, 1], st[:, 5].astype(int); p.canvas(depth(x, y, kind))
-hid = p.cls.copy()
-def back(x, y, k): return depth(x, y, k)
 
 # ---------- the stroke library: soft, dry, broad. Turner's paint has few edges, so each piece gets its own edge: bristles running dry ----------
 CW, CH, COLS = 384, 112, 8; rng = np.random.default_rng(4)
@@ -106,7 +103,7 @@ def library(groups):
         ranges[name] = [first, n-first]; print(f"  {name}: {n-first} of {want}")
         if n == first: raise SystemExit("no strokes for "+name)
     p.atlas_img, p.atlas = at, dict(size=[COLS*CW, rows*CH], ranges=ranges, strokes=info); a = at[..., 3:]/255.; g = np.where((np.indices(at.shape[:2]).sum(0)//24 % 2)[..., None] > 0, 128, 104); p.save("library.png", cv2.resize((g*(1-a)+at[..., :3]*a).astype(np.uint8), None, fx=.45, fy=.45, interpolation=cv2.INTER_AREA))
-C = p.cls; Lm, am, bm = [cv2.GaussianBlur(lab[..., i], (0, 0), 6) for i in range(3)]; yy, xx = np.mgrid[0:p.H, 0:p.W]; S = C == SKY; chroma = np.hypot(am, bm)
+C = p.cls; Lm, am, bm = [cv2.GaussianBlur(lab[..., i], (0, 0), 6) for i in range(3)]; yy, xx = np.mgrid[0:p.H, 0:p.W]; S = C == SKY
 for k, nm in ((SKY, "sky"), (WATER, "water"), (TREES, "trees"), (BANK, "bank"), (FACE, "face"), (COPE, "cope"), (WALL, "wall"), (TRACK, "track"), (FIELD, "field"), (FAR, "far"), (HILL, "hill"), (ROAD, "road")):
     m = C == k; print(f"  {nm:6s}", *[f"{n} {np.percentile(v[m], [5, 25, 50, 75, 95]).round(0).astype(int)}" for n, v in (("L", Lm), ("a", am), ("b", bm))])
 library({

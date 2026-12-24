@@ -52,7 +52,7 @@ things = ~(S[1] | S[HILL] | S[STREET]); z[things] = np.minimum(z[things], ground
 p.canvas(z)
 
 # ---------- the library: Kandinsky's bricks of 1908, chosen by colour ----------
-c = p.candidates(n=110000, min_len=30, max_len=150, max_wid=34, aspect=(1.7, 7), coherence=.28, thr=11.); k, L, a, b, C = c["kind"], c["L"], c["a"], c["b"], np.hypot(c["a"], c["b"]); sky = k == 1; low = k == STREET; hue = np.degrees(np.arctan2(b, a)) % 360
+c = p.candidates(n=110000, min_len=30, max_len=150, max_wid=34, aspect=(1.7, 7), coherence=.28, thr=11.); k, L, a, b, C = c["kind"], c["L"], c["a"], c["b"], np.hypot(c["a"], c["b"]); sky = k == 1; hue = np.degrees(np.arctan2(b, a)) % 360
 p.library({
   "sky_deep": (sky & (hue > 255) & (L < 36) & (C > 18), 24), "sky_blue": (sky & (hue > 235) & (L >= 36) & (L < 62), 26), "sky_green": (sky & (hue > 130) & (hue < 250) & (L < 50), 24),
   "sky_cloud": (sky & (hue > 70) & (hue < 115) & (L > 66), 28), "sky_pink": (sky & (hue > 15) & (hue < 72) & (L > 55), 18),
@@ -61,7 +61,7 @@ p.library({
   "navy": (~sky & (hue > 225) & (hue < 315) & (L < 34), 22), "dark": ((L < 22) & (C < 14), 14)}, cell=(256, 88), cols=12, calm=("none",), apart=16)
 
 # ---------- the picture from 1912 ----------
-extra = rowing(p, look=False)
+extra = rowing()
 q = extra["library"]                                                          # put its strokes under the others in one sheet
 h0 = p.atlas_img.shape[0]; p.atlas_img = np.vstack([p.atlas_img, q.atlas_img]); n0 = len(p.atlas["strokes"])
 p.atlas["strokes"] += [[s[0], s[1]+h0, *s[2:]] for s in q.atlas["strokes"]]; p.atlas["ranges"].update({k: [v[0]+n0, v[1]] for k, v in q.atlas["ranges"].items()}); p.atlas["size"][1] += q.atlas["size"][1]; print("library", len(p.atlas["strokes"]), p.atlas["size"])
