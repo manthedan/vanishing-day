@@ -1,6 +1,6 @@
 // How the birch wood is drawn. Bark, moss, leaves, dusk between the trunks and gold are all cut from Klimt's own paint; these programs only decide where it goes.
 import { PER, TREE, STEM } from './wood.js';
-import { corner, depthOf, edge, f, fromHall, full, inputs, libraryEdge, pushed, through } from '../../engine/shaders.js';
+import { corner, depthOf, edge, f, fromHall, fromLibrary, full, hairs, inputs, libraryEdge, pushed, through } from '../../engine/shaders.js';
 export const ROWS = 48;                                                 // heights in the table of trunk shapes
 
 const lib = `
@@ -152,7 +152,7 @@ void main() {
 const touchFrag = (D, sh) => sh.common(D) + lib + `
 uniform sampler2D uAtlas; in vec2 vUV, vQ; in vec3 vTint, vX, vH; in float vG, vSeed, vGold; out vec4 o;
 void main() {
-  vec4 t = texture(uAtlas, vUV); vec2 px = vUV * vec2(textureSize(uAtlas, 0)); float mag = clamp(1.4 - length(dFdy(px)) - length(dFdx(px)) * .5, 0., 1.), br = vnoise(vec2(px.y * .9 + vSeed * 40., px.x * .035)) - .5, a = t.a + br * .25 * mag;
+  ${fromLibrary}, br = ${hairs}, a = t.a + br * .25 * mag;
   ${libraryEdge}
   vec3 c = t.rgb * vTint * (1. + br * .16 * mag); if (vGold > 0.) c = gild(c, vX, vec3(0., 1., 0.), vH, vGold * smoothstep(.02, .2, t.r - t.b)); o = vec4(c, a);
 }`;

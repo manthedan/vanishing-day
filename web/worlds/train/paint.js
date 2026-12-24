@@ -1,4 +1,4 @@
-import { swap, tintOf, toAtlas } from '../../engine/shaders.js';
+import { fromLibrary, swap, tintOf, toAtlas } from '../../engine/shaders.js';
 // Turner's paint is soft: broad dry sweeps that run out into bristle marks, seldom an edge. The engine's own stroke programs are used, with these changes:
 // the paint lies as thick as the atlas says (dry edges, no hard cut), far strokes take on the colour of the storm behind them, and things near the engine catch its fire.
 // the place in sky.webp and dusk.webp that belongs to a direction
@@ -23,7 +23,7 @@ vec3 fireOn(vec3 X) { vec3 v = X - uFire.xyz; return vec3(1.25, .55, .16) * uFir
 const softFrag = (common) => common + `
 uniform sampler2D uAtlas; uniform float uSoft; in vec2 vUV, vQ; in vec3 vTint; in float vG, vSeed; in vec4 vHaze; out vec4 o;
 void main() {
-  vec4 t = texture(uAtlas, vUV); vec2 px = vUV * vec2(textureSize(uAtlas, 0)); float mag = clamp(1.4 - length(dFdy(px)) - length(dFdx(px)) * .5, 0., 1.);
+  ${fromLibrary};
   float br = vnoise(vec2(px.y * .5 + vSeed * 40., px.x * .022)) - .5, gr = vnoise(px * .55 + vSeed * 70.) - .5, thin = 1. - abs(2. * t.a - 1.);
   float a = t.a + (br * .7 + gr * .5) * mag * thin; a = min(a, (vG * 1.25 - (vQ.x * .5 + .5) - .2 * vnoise(vec2(vQ.y * 5. + vSeed * 60., 1.))) * 5.);
   if (uSoft > 0.) { a = clamp(a, 0., 1.); a *= a * uSoft; if (a < .008) discard; } else { a += (hash3(ivec3(gl_FragCoord.xy, 3)).x - .5) * .3 * thin; if (a < .14) discard; }

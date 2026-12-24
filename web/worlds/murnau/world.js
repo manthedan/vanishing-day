@@ -3,6 +3,7 @@
 import { clamp, mix, ease, random, inOrder, breathe, gl, UNIT, cards } from '../../engine/gl.js';
 import { vec, looks, closest, tinted, members, overhead } from '../../engine/brush.js';
 import { laySky } from '../../engine/world.js';
+import { ownColour } from '../../engine/shaders.js';
 import { laws, thingsV, skyV, formsV, formsF, background } from './letgo.js';
 import { village, road, columns } from './village.js';
 import { pictures } from '../../museum.js';
@@ -51,7 +52,7 @@ export default {
       float rib = (1. - smoothstep(1.1, 1.9, off + (k.y - .5) * .5)) * road, whip = step(abs(off - 1.95 - .35 * sin(xz.y * .45)), .16) * step(.42, vnoise(xz * .17 + 31.)) * step(.2, road); if (off < 3.) s.ax = normalize(vec3(cos(ta), 0., sin(ta)) + vec3(e.z - .5, 0., k.x - .5) * .12); want = mix(want, vec3(.94, .87, .74), rib * .7); hi = max(want.r, max(want.g, want.b)); lo = min(want.r, min(want.g, want.b)); sat = hi - lo;
       if (whip > .5) { s.grp = sin(xz.y * .11) > .3 ? G_r_red : G_r_black; s.tint = 0.; s.L *= 1.5; s.thin = .42; s.bias = .06; s.heff *= 1.3; return; }
       s.grp = hi < .27 ? G_r_black : sat < .16 ? (hi > .5 ? G_r_pale : G_r_grey) : want.b >= hi - .001 ? (want.r > want.g + .02 ? G_r_violet : G_r_blue) : want.g >= hi - .001 ? G_r_green : want.g > want.b + .17 ? G_r_yellow : want.g < want.r * .55 ? G_r_red : G_r_pink;
-      vec3 has = texelFetch(uTab, ivec2(s.grp.x + int(fract(k.z * 7.31 + e.z) * float(s.grp.y)), 1), 0).rgb; vec2 on = onCanvas(vec3(xz.x, s.y, xz.y)); if (xz.y > ZC && all(greaterThan(on, vec2(0.))) && all(lessThan(on, vec2(1.)))) want = max(2. * want - textureLod(uPaint, on, 5.).rgb, 0.);     // the engine mixes in half of what he painted there in 1908: not here
+      vec3 has = ${ownColour}; vec2 on = onCanvas(vec3(xz.x, s.y, xz.y)); if (xz.y > ZC && all(greaterThan(on, vec2(0.))) && all(lessThan(on, vec2(1.)))) want = max(2. * want - textureLod(uPaint, on, 5.).rgb, 0.);     // the engine mixes in half of what he painted there in 1908: not here
       s.toward = want / max(has, .06); s.tint = .9; s.L *= 2.; s.thin = 1.05; s.bias = .02 + .04 * (1. - hi); s.heff *= 1.15; return;
     }
     s.grp = c == 0 ? (e.x < .16 ? G_white : e.x < .26 ? G_ochre : G_yellow) : c == 1 ? (e.x < .18 ? G_white : e.x < .3 ? G_yellow : G_pink) : c == 2 ? (e.x < .12 ? G_sky_deep : e.x < .2 ? G_dark : G_navy) : c == 3 ? G_white : c == 4 ? (e.x < .2 ? G_yellow : e.x < .55 ? G_sky_green : G_green)

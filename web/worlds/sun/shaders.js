@@ -1,6 +1,6 @@
 // How this world is painted. Munch covered a pale ground with thin washes and set separate marks on top: dashes along rings about the sun, bars along its rays,
 // contour lines and hanging hatches on the rocks. The shaders here do the same from wherever you stand, because every mark asks where the sun is as you see it.
-import { bristles, cell, comesAndGoes, corner, depthOf, dice, edge, f, full, inputs, ring, soFar, toAtlas, unlaid } from '../../engine/shaders.js';
+import { behindYou, bristles, cell, comesAndGoes, corner, depthOf, dice, edge, elsewhere, f, full, inputs, ring, soFar, toAtlas, unlaid } from '../../engine/shaders.js';
 export const MAP = [-96, -84, 208], SEA = -9.6;
 // the wanted colour, three bytes in one number; the stroke of that number in the library, and how far it is tinted
 const unpacked = 'vec3(pk & 255u, (pk >> 8u) & 255u, (pk >> 16u) & 255u) / 255.', dash = (n) => `vec4 rc = texelFetch(uTab, ivec2(int(${n}), 0), 0), mean = texelFetch(uTab, ivec2(int(${n}), 1), 0); vTint = clamp(want / max(mean.rgb, .06), .06, 2.6);`;
@@ -97,8 +97,8 @@ float seenByHim(vec3 X, float seed, bool his) {                                 
 void main() {
   ${unlaid}
   ${cell} ${dice}
-  vec2 xz = (vec2(id) + h.xy) * uCell, to = xz - uP.xz; float d = length(to); if (d > uR1 || (uLevel > 0 && d < uR0 * .7) || (uMode == 0 && xz.y < ZC + .15) || cut(vec3(xz.x, 0., xz.y))) return;
-  if (d > 1.5 && dot(to / d, uFw.xz) < -.15) return;
+  vec2 xz = (vec2(id) + h.xy) * uCell, to = xz - uP.xz; float d = length(to); if (${elsewhere}) return;
+  ${behindYou}
   ${ring} if (g < .01) return;
   vec4 T = landAt(xz); bool sea = T.x < SEA + .02; vec3 n = sea ? vec3(0., 1., 0.) : normalAt(T), X = vec3(xz.x, max(T.x, SEA), xz.y), v = X - uP; float dist = length(v); v /= dist; float nv = -dot(n, v); if (nv < mix(-.12, .015, smoothstep(6., 24., dist))) return; bool rim = false;
   float c0 = max(uCell, .035) * (.8 + .5 * dist / max(d, .6)), r = acos(clamp(dot(v, uSun), -1., 1.)), b = beat(r) * uCalm, slope = 1. - n.y;

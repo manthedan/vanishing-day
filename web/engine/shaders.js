@@ -24,9 +24,15 @@ export const through = 'vec3 Q = uP + d * (ZC - uP.z) / d.z; vec2 q = vec2(Q.x /
 // Strokes on a grid that follows the viewer: the cell this one is for, its nine random numbers, and how much of it this ring of the grid lays.
 export const cell = 'ivec2 id = ivec2(floor(uP.xz / uCell)) + ivec2(gl_InstanceID % uN, gl_InstanceID / uN) - uN / 2;', dice = 'vec3 h = hash3(ivec3(id, uLevel)), k = hash3(ivec3(id, uLevel + 40)), e = hash3(ivec3(id, uLevel + 80));';
 export const ring = 'float g = (uLevel > 0 ? smoothstep(uR0 * .72, uR0 * .95, d + (e.x - .5) * uR0 * .12) : 1.) * (1. - smoothstep(uR1 * .75, uR1 * .98, d + (e.x - .5) * uR1 * .06));';
+// It has none here: another ring's part, before the canvas, or in a picture. Nor behind the viewer's back.
+export const elsewhere = 'd > uR1 || (uLevel > 0 && d < uR0 * .7) || (uMode == 0 && xz.y < ZC + .15) || cut(vec3(xz.x, 0., xz.y))', behindYou = 'if (d > 1.5 && dot(to / d, uFw.xz) < -.15) return;';
+// The mean colour of the stroke this one will be, and how a lay() gives it the colour col (pull: how nearly).
+export const ownColour = 'texelFetch(uTab, ivec2(s.grp.x + int(fract(k.z * 7.31 + e.z) * float(s.grp.y)), 1), 0).rgb';
+export const dye = `void dye(inout Lay s, vec3 col, vec3 k, vec3 e, float pull) { vec3 own = ${ownColour}; s.toward = col / max(own, .04); s.tint = pull; }`;
 // A stroke cut out of the painting itself: the marks of the bristles at its ends and sides, how far it is laid, and its edge. m: how far inside the stroke, in widths.
 export const bristles = 'float br = vnoise(vec2(vQ.y * 5. + vSeed * 90., vSeed * 31.)), br2 = vnoise(vec2(vQ.x * vAsp * 2.2 + vSeed * 50., vQ.y * 2. + vSeed * 77.))', soFar = 'm = min(m, (vG * 1.2 - (vQ.x * .5 + .5) - .16 * br) * vAsp * 2.);', edge = 'a = clamp(m / max(fwidth(m), .02) + .5, 0., 1.); if (a < .1) discard;';
-// The same for a stroke out of the library. a: how solid the scan is here.
+// The same for a stroke out of the library. Close up, finer bristle marks (hairs, as strong as mag) than the scan holds; a: how solid it is here.
+export const fromLibrary = 'vec4 t = texture(uAtlas, vUV); vec2 px = vUV * vec2(textureSize(uAtlas, 0)); float mag = clamp(1.4 - length(dFdy(px)) - length(dFdx(px)) * .5, 0., 1.)', hairs = 'vnoise(vec2(px.y * .9 + vSeed * 40., px.x * .035)) - .5';
 export const libraryEdge = 'a = min(a, (vG * 1.2 - (vQ.x * .5 + .5) - .14 * vnoise(vec2(vQ.y * 4. + vSeed * 60., 1.))) * 8.);\n  float w = max(fwidth(a) * .7, .04); a = smoothstep(.45 - w, .45 + w, a); if (a < .1) discard;';
 // And for a cut-out, t: what the picture has here.
 export const cutEdge = 'float w = max(fwidth(t.a) * .7, .05), a = smoothstep(.45 - w, .45 + w, t.a);';
@@ -178,9 +184,8 @@ void main() {
 export const atlasFrag = (D) => common(D) + `
 uniform sampler2D uAtlas; in vec2 vUV, vQ; in vec3 vTint; in float vG, vSeed; out vec4 o;
 void main() {
-  vec4 t = texture(uAtlas, vUV); vec2 px = vUV * vec2(textureSize(uAtlas, 0));
-  float mag = clamp(1.4 - length(dFdy(px)) - length(dFdx(px)) * .5, 0., 1.);                 // close up, add finer bristle marks than the scan holds
-  float br = vnoise(vec2(px.y * .9 + vSeed * 40., px.x * .035)) - .5;
+  ${fromLibrary};
+  float br = ${hairs};
   float a = t.a + br * .25 * mag;
   ${libraryEdge}
   o = vec4(t.rgb * vTint * (1. + br * .16 * mag), a);
@@ -234,8 +239,8 @@ void main() {
   ${cell}
   ${dice}
   vec2 xz = (vec2(id) + h.xy) * uCell, to = xz - uP.xz; float d = length(to), high = max(uP.y - terrain(xz) - 1.6, 0.), dd = sqrt(d * d + high * high);   // dd: distance for detail, when the eye is well above the ground
-  if (d > uR1 || (uLevel > 0 && d < uR0 * .7) || (uMode == 0 && xz.y < ZC + .15) || cut(vec3(xz.x, 0., xz.y))) return;
-  if (d > 1.5 && dot(to / d, uFw.xz) < -.15) return;
+  if (${elsewhere}) return;
+  ${behindYou}
   ${ring}
   if (g < .01) return;
   Lay s; s.grp = ivec2(0, 1); s.y = terrain(xz); s.L = .45 * pow(max(dd, 1.2) / 4., .55) * (.7 + .65 * k.x); s.thin = 1.; s.heff = 1.; s.shade = 1.; s.bias = 0.; s.g = 1.;

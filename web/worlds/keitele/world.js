@@ -4,7 +4,7 @@ import { clamp, mix, ease, lerp, random, inOrder, breathe, gl, UNIT, cards, tria
 import { looks, closest, tinted, members, overhead } from '../../engine/brush.js';
 import { layStrokes, ring as circle } from '../../engine/world.js';
 import { pictures } from '../../museum.js';
-import { cell, corner, depthOf, dice, f, fromHall, full, libraryEdge, ring, skyAt, swap, through, toAtlas } from '../../engine/shaders.js';
+import { cell, corner, depthOf, dice, f, fromHall, fromLibrary, full, hairs, libraryEdge, ring, skyAt, swap, through, toAtlas } from '../../engine/shaders.js';
 const { abs, sin, cos, hypot, exp, PI, min, max, floor, sqrt } = Math, TAU = 2 * PI;
 const STRETCH = 2.5, WIDE = .86;                                       // reflections are 2.5 times as long as the things (measured on the island); the mirror sees a little wider than the eye
 const NEAR = [-48, 0, 96, 4], FAR = [-280, -10, 560, 16];              // ground.webp: two maps of the ribbons. x0, z0, size, metres spanned by the distance
@@ -116,7 +116,7 @@ void main() {
 uniform sampler2D uAtlas; in vec2 vUV, vQ; in vec3 vTint; in float vG, vSeed; flat in float vKind; out vec4 o;
 void main() {
   vec3 r = ray(); if (r.y > -1e-5) discard; float k = -uP.y / r.y; vec2 p = (uP + r * k).xz; if (uMode == 0 && p.y < ZC) discard;    // the paint lies on the water: past the shore, or past the edge of a ribbon, it stops
-  vec4 t = texture(uAtlas, vUV); vec2 px = vUV * vec2(textureSize(uAtlas, 0)); float mag = clamp(1.4 - length(dFdy(px)) - length(dFdx(px)) * .5, 0., 1.), br = vnoise(vec2(px.y * .9 + vSeed * 40., px.x * .035)) - .5, a = t.a + br * .25 * mag;
+  ${fromLibrary}, br = ${hairs}, a = t.a + br * .25 * mag;
   ${libraryEdge}
   if (inland(p) > .1) discard;
   if (vKind < 1.5) { vec2 dir; float sd = ribbon(p, dir) + (vSeed - .5) * min(.03 * k, 1.2); if ((vKind < .5) == (sd > 0.)) discard; }

@@ -3,7 +3,7 @@
 import { clamp, mix, lerp, ease, random, breathe, inward, outward, cards, triangles } from '../../engine/gl.js';
 import { vec } from '../../engine/brush.js';
 import { pictures } from '../../museum.js';
-import { cell, comesAndGoes, corner, cutEdge, depthOf, fromHall, full, inputs, pushed, ring, swap, through, toAtlas, unlaid } from '../../engine/shaders.js';
+import { behindYou, cell, comesAndGoes, corner, cutEdge, depthOf, elsewhere, fromHall, full, inputs, pushed, ring, swap, through, toAtlas, unlaid } from '../../engine/shaders.js';
 const BARE = 11, PROF = 12;                                            // two texture slots more than the engine has names for
 const PI = Math.PI, TAU = 2 * PI, RH = 170, RT = 56, SKY_STROKES = 30000, EASEL = 1.15;            // EASEL: how far each standing canvas is from its painter's eye
 const BL = [-11.6, 4.6], PLACES = new Float32Array([BL[0], -.16, BL[1], 1.2, -13.6, 0, 7.4, -1.95, -13.25, 0, 9.0, -1.75]);                       // Blanche; the canvases leaning in the grass, and the way they face
@@ -118,7 +118,7 @@ void main() {
   ${unlaid}
   ${cell} ivec3 me = ivec3(id, uLevel); vec3 h = hash3(me), k = hash3(me + ivec3(0, 0, 40)), e = hash3(me + ivec3(0, 0, 80));
   vec2 xz = (vec2(id) + h.xy) * uCell, to = xz - uP.xz; float d = length(to), high = max(uP.y - 1.6, 0.), dd = sqrt(d * d + high * high);
-  if (d > uR1 || (uLevel > 0 && d < uR0 * .7) || (uMode == 0 && xz.y < ZC + .15) || cut(vec3(xz.x, 0., xz.y)) || distance(xz, uMid) > ${RT - .5}) return; if (d > 1.5 && dot(to / d, uFw.xz) < -.15) return;
+  if (${elsewhere} || distance(xz, uMid) > ${RT - .5}) return; ${behindYou}
   ${ring} if (g < .01) return;
   float foot = 1e3; for (int j = 0; j < 2; j++) foot = min(foot, distance(xz, uStack[j].xy) - uStack[j].z * .88); if (foot < -.25) return;
   float w; int i = season(vec3(xz.x, 0., xz.y), moment(xz * .22, e.x), e.x, w); if (w < .06) return; bool snow = i > 1; int hide = 1; for (int j = 0; j < 2; j++) if (distance(xz, uStack[j].xy) < uStack[j].z * 1.7 && dot(xz - uStack[j].xy, uP.xz - uStack[j].xy) > 0.) hide = 0;

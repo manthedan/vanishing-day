@@ -2,6 +2,7 @@
 import { gl, clamp, mix, lerp, ease, random, dims, seenAt, seenIn, turnIn, breathe, strokes, refill, cards, glaze, solid } from '../../engine/gl.js';
 import { vec } from '../../engine/brush.js';
 import { laySky, layStrokes } from '../../engine/world.js';
+import { ownColour } from '../../engine/shaders.js';
 import { QUAY, STAGE, HEAD, DECKS, RAMP, DECK, FIRES, TOWER, KIOSK, OLD, onDeck, onRamp, height, eye, terrain, inland } from './plan.js';
 import { night, mapAt, deck, blueSky, veils, dabs } from './paint.js';
 import { pictures } from '../../museum.js';
@@ -46,7 +47,7 @@ export default {
   if (uMode == 0) {`])];
   },
   lay: night + mapAt + deck + spot + blueSky + `
-  vec3 want(Lay s, vec3 k, vec3 e, vec3 c) { return c / max(texelFetch(uTab, ivec2(s.grp.x + int(fract(k.z * 7.31 + e.z) * float(s.grp.y)), 1), 0).rgb, .05); }   // the tint that makes this stroke exactly c
+  vec3 want(Lay s, vec3 k, vec3 e, vec3 c) { return c / max(${ownColour}, .05); }   // the tint that makes this stroke exactly c
   void lay(vec2 xz, float d, vec3 h, vec3 k, vec3 e, inout Lay s) {
     vec3 m = mapAt(xz); float sd = m.r * 16. - 8. + (e.y - .5) * .3, tb = turned(e.x); bool bl = tb > .5; s.g *= smoothstep(0., .4, abs(tb * 2. - 1.));   // wiped off, and laid again in blue
     vec2 to = xz - uP.xz; float far = length(to); vec2 dir = to / max(far, .01); vec3 lvl = vec3(dir.y, 0., -dir.x); float w = warmth(vec3(xz.x, 0., xz.y), e.z), n = vnoise(xz * vec2(.07, .21)) * .6 + vnoise(xz * vec2(.3, .9) + 9.) * .4;

@@ -8,7 +8,7 @@ import { pool, touches } from './water.js';
 import { town } from './town.js';
 import { makeMoving, stepMoving, EASEL } from './moving.js';
 import { pictures } from '../../museum.js';
-import { bristles, corner, edge, fromHall, full, inputs, swap, through } from '../../engine/shaders.js';
+import { bristles, corner, dye, edge, fromHall, full, inputs, swap, through } from '../../engine/shaders.js';
 
 let W = null;                                                              // this world, once it is laid out
 const fromFrame = (x, z) => Math.hypot(Math.max(Math.abs(x) - .5, 0), z - 2);
@@ -82,7 +82,7 @@ void main() {
 }`],
 
   lay: MAP + `const float THICK = ${THICK};` + SOIL + `
-  void dye(inout Lay s, vec3 col, vec3 k, vec3 e, float pull) { vec3 own = texelFetch(uTab, ivec2(s.grp.x + int(fract(k.z * 7.31 + e.z) * float(s.grp.y)), 1), 0).rgb; s.toward = col / max(own, .04); s.tint = pull; }
+  ${dye}
   void lay(vec2 xz, float d, vec3 h, vec3 k, vec3 e, inout Lay s) {
     vec4 m = mapAt(xz); s.grp = G_earth; if (m.r < .10) { s.g = 0.; return; } vec2 w = onWall(xz); if (w.y > -.4 && w.y < THICK + .05 && w.x > -46. && w.x < .4) { s.g = 0.; return; }
     if (xz.x < -28. && xz.x > -31. && xz.y > 23. && xz.y < 25.2) { s.g = 0.; return; }

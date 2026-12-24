@@ -3,6 +3,7 @@
 import * as P from './plan.js';
 import { mix, clamp, ease, random, inOrder, breathe } from '../../engine/gl.js';
 import { vec } from '../../engine/brush.js';
+import { ownColour } from '../../engine/shaders.js';
 import { M } from './timber.js';
 const START = -14, SPAN = 44;                                          // he begins when the visitor is this far across the river, and needs this many metres more
 export const begun = (x, z) => clamp((P.river(x, z)[1] - START) / SPAN, 0, 1);
@@ -66,7 +67,7 @@ void lay(vec2 xz, float d, vec3 h, vec3 k, vec3 e, inout Lay s) {
     if (pd < 1.05) { s.grp = G_deck; want = mix(vec3(.80, .71, .47), vec3(.66, .56, .38), k.y); s.ax = normalize(vec3(1., 0., (k.z - .5) * 1.2)); s.L = min(s.L, .10 * d + .06); }
     else { s.grp = k.y < .12 ? G_pale : G_green; want = mix(vec3(.28, .42, .26), vec3(.46, .54, .29), g) * (.82 + .36 * k.y); if (e.z < .18) want = vec3(.66, .62, .30); if (e.z > .93) want = vec3(.24, .36, .42); s.flat_ = false; s.phi = .28 + (k.z - .5) * .9 + .5 * sin(xz.x * .35 + xz.y * .2); s.L = min(s.L * .8, .11 * d); s.y = y + s.L * .24; s.thin = .7; s.heff = 1.25; }
   }
-  vec3 c = texelFetch(uTab, ivec2(s.grp.x + int(fract(k.z * 7.31 + e.z) * float(s.grp.y)), 1), 0).rgb; s.toward = want / max(c, .06); s.tint = .75;
+  vec3 c = ${ownColour}; s.toward = want / max(c, .06); s.tint = .75;
 }`;
 // The strokes on standing things wait their turn as well.
 export const solidTint = `

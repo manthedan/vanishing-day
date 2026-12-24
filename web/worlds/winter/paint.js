@@ -1,4 +1,4 @@
-import { bristles, cell, corner, depthOf, dice, full, inputs, ring, skyAt, soFar, through, tintOf, toAtlas } from '../../engine/shaders.js';
+import { behindYou, bristles, cell, corner, depthOf, dice, elsewhere, fromLibrary, full, hairs, inputs, ring, skyAt, soFar, through, tintOf, toAtlas } from '../../engine/shaders.js';
 // The shaders of the winter night. The land is a map of heights (uExtra: height, and how surely the painter could see the spot); its colour is a second map (uGround);
 // uExtra2 is the picture with the trees taken away, and in its fourth channel the trees themselves.
 const MAP = `
@@ -69,8 +69,8 @@ void main() {
   ${cell}
   ${dice}
   vec2 xz = (vec2(id) + h.xy) * uCell, to = xz - uP.xz; float d = length(to);
-  if (d > uR1 || (uLevel > 0 && d < uR0 * .7) || (uMode == 0 && xz.y < ZC + .15) || cut(vec3(xz.x, 0., xz.y))) return;
-  if (d > 1.5 && dot(to / d, uFw.xz) < -.15) return; vec2 mu = abs(mapUv(xz) - .5); if (max(mu.x, mu.y) > .495) return;
+  if (${elsewhere}) return;
+  ${behindYou} vec2 mu = abs(mapUv(xz) - .5); if (max(mu.x, mu.y) > .495) return;
   ${ring} if (g < .02) return;
   vec3 X = vec3(xz.x, land(xz), xz.y), n = normal(xz, clamp(d * .03, .7, 6.)), b = X - uP; float dd = length(b); b /= dd; if (dot(n, b) > .03) return;
   g *= 1. - .97 * own(X, n); g *= mix(1., smoothstep(.01, .15, -dot(n, b)), smoothstep(15., 60., dd)); if (g < .03) return;       // none stands up like a hair on a far ridge
@@ -90,7 +90,7 @@ void main() {
 }`, sh.common(D) + `
 uniform sampler2D uAtlas; in vec2 vUV, vQ; in vec3 vTint; in float vG, vSeed, vA; out vec4 o;
 void main() {
-  vec4 t = texture(uAtlas, vUV); vec2 px = vUV * vec2(textureSize(uAtlas, 0)); float mag = clamp(1.4 - length(dFdy(px)) - length(dFdx(px)) * .5, 0., 1.), br = vnoise(vec2(px.y * .9 + vSeed * 40., px.x * .035)) - .5;
+  ${fromLibrary}, br = ${hairs};
   float a = smoothstep(.12, .85, t.a + br * .5 * mag) * smoothstep(1., .55, abs(vQ.x)) * vA; if (a < .01) discard; o = vec4(t.rgb * vTint * (1. + br * .16 * mag), a);
 }`];
 

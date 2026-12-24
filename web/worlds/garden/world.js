@@ -4,7 +4,7 @@ import { gl, clamp, mix, ease, strokes, refill, cards } from '../../engine/gl.js
 import { plant, place } from './planting.js';
 import { makeCat } from './cat.js';
 import { pictures } from '../../museum.js';
-import { corner, inputs, swap } from '../../engine/shaders.js';
+import { corner, dye, inputs, swap } from '../../engine/shaders.js';
 
 const SPOT = { x: .1, z: 4.75, yaw: .262, eye: 2 };                       // where the first version lines up with the garden
 // The garden's plan (ground.webp, three squares on top of each other). 1: how far inside the bed, how far inside the sand walk, shade. 2: which way the brush went. 3: colour
@@ -53,7 +53,7 @@ export default {
     return mix(c, coolOf(c), uCool);
   }`,
   lay: MAP + COOL + `
-  void dye(inout Lay s, vec3 col, vec3 k, vec3 e, float pull) { vec3 own = texelFetch(uTab, ivec2(s.grp.x + int(fract(k.z * 7.31 + e.z) * float(s.grp.y)), 1), 0).rgb; s.toward = col / max(own, .04); s.tint = pull; }
+  ${dye}
   void lay(vec2 xz, float d, vec3 h, vec3 k, vec3 e, inout Lay s) {
     vec2 m = mapAt(xz); float n1 = vnoise(xz * .9 + 3.), n2 = vnoise(xz * .23 + 8.), gy = s.y; vec3 A = vec3(0.), col = mix(vec3(.40, .47, .15), vec3(.66, .66, .24), n2); float ang = 1.2 * vnoise(xz * .03) + .2;
     bool here = onMap(m); if (here) { A = sheet(m, 0.); vec3 B = sheet(m, 1.); col = sheet(m, 2.); ang = .5 * atan(B.g * 2. - 1., B.r * 2. - 1.); }
