@@ -3,14 +3,12 @@ import { gl, clamp, texture, buffer, feed, refill, cards as lay } from '../../en
 import { quality, ring } from '../../engine/world.js';
 import { PER, HALF, MID, TREE, TRUNK, CARD, wrap, plantTrees, trunkRows, plantCards, treeOfLife } from './wood.js';
 import { ROWS, TWIGS, TWIG, HANG, FOOT, backdrop, trunks, twigs, touches, falling, cards, boughs, stem } from './paint.js';
-import { pictures } from '../../museum.js';
 const SEE = 46;                                                          // how far trunks are drawn, metres
 export const path = [[0, -5], [0, 3.2], [-.1, 4.0], [-.55, 5.4], [-.62, 6.3], [-.2, 7.15], [.38, 7.7], [.42, 8.7], [.2, 10], [.35, 11.4], [.2, 14], [-.6, 17.5], [-1.0, 21], [-.4, 25], [-1.6, 30], [-3, 36], [-4.4, 41.5]];
 const LIFE = { x: TREE[0], z: TREE[1], r: .55, big: true };
 let far = [.87, .99, 1.1];
 
 export default {
-  ...pictures.birches,
   whole: true,          // painting.jpg has had things lifted out of it, so across the hall show flat.jpg
   sky: false, skyish: 0,
   files: { sky: null, ground: null, bark: 'bark.webp', floor: 'floor.webp', gold: 'gold.webp', wood: 'wood.webp', orn: 'orn.webp' },

@@ -4,7 +4,6 @@ import { hand, laySky, layStrokes } from '../../engine/world.js';
 import { packTint, vec } from '../../engine/brush.js';
 import * as L from './leaves.js';
 import { plant, house, chunks, pathDist } from './grow.js';
-import { pictures } from '../../museum.js';
 
 const [X0, X1, Z0, Z1] = L.BOX, MW = 208, MH = 352;                    // a small plan of the ground: how far from the way through, how far from the pool
 const plan = `
@@ -16,7 +15,6 @@ export const LAIRS = [[4.9, 15.6, 1, 1.2, 12], [-7.2, 20.2, 0, -2.2, 20], [-3.6,
 const wallDist = (x, z) => Math.min(x - X0, X1 - x, z - Z0, Z1 - z);
 
 export default {
-  ...pictures.jungle,
   files: { ground: null, sprites: 'sprites.webp', leaves: 'leaves.webp', paris: 'paris.webp' },
   terrain: L.TERRAIN, height: L.height, skyish: 0, lift: 0, reach: 90, sky: false,
   sound: { wind: .8, leaves: .9, rain: 1, water: 0 }, light: [.86, .92, .84],

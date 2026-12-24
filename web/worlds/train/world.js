@@ -9,13 +9,11 @@ import { buildTrain, HOME, MID, LENGTH } from './train.js';
 import { Weather, veilShader, rainShader, MOST } from './weather.js';
 import { buildLand } from './build.js';
 import { strokesOf, sunset } from './sunset.js';
-import { pictures } from '../../museum.js';
 const { TX, WATER, RAIL, VIEW, SUNWARD } = at, SUN = [Math.sin(SUNWARD), 0, Math.cos(SUNWARD)];
 let low = false, shake = 0;                                              // whether the visitor stands below the bridge, how much it trembles
 
 const sound = { wind: .55, rain: .8, water: .5, leaves: 0 };
 export default {
-  ...pictures.train,
   skyish: 0, reach: 260, rings: 9, cover: 1, full: 20, lift: 0,
   files: { ground: null, sprites: 'sprites.webp', veils: 'veils.webp', engine: 'engine.webp', engineRows: 'engine.json', dusk: 'dusk.webp', tem: 'temeraire.jpg', temRows: 'temeraire.webp' },
   terrain: at.terrain, height: (x, z) => at.level(x, z, low), eye: (x, z) => at.eyeUp(x, z) + shake, sound, light: [1, .97, .88],
@@ -176,7 +174,9 @@ function buildMovers(b) {
     if (out === base) { s.moverData = base.slice(); return; }
     // the hare: ahead of the engine while it is on the rails; afterwards on the bank, getting its breath back
     const H = s.hare, nose = HOME + s.dz;
-    if (H.home) { H.x = MID - .5 + TX * H.z; const run = s.phase === 'run'; H.z = Math.min(H.z, 17) - (run ? Math.max(s.v, ease(0, .8, s.inside) * 5) * dt * (nose - H.z < 13 ? 1.5 : 1.02) : 0); const ph = s.t * 15; put('hare', H.x + (run ? .35 * Math.sin(s.t * 1.7) : 0), RAIL + .16, H.z, Math.PI + TX, { size: 1.5, lift: run ? .12 * Math.max(0, Math.sin(ph)) : 0, pitch: run ? .22 * Math.cos(ph) : 0, bend: run ? gallop(ph) : null }); if (H.z < -40) { H.home = false; H.i = 0; [H.x, H.z] = REST[0]; H.yaw = SUNWARD; H.k = 1; } }
+    if (H.home) { H.x = MID - .5 + TX * H.z; const run = s.phase === 'run';
+      H.z = Math.min(H.z, 17) - (run ? Math.max(s.v, ease(0, .8, s.inside) * 5) * dt * (nose - H.z < 13 ? 1.5 : 1.02) : 0); const ph = s.t * 15;
+      put('hare', H.x + (run ? .35 * Math.sin(s.t * 1.7) : 0), RAIL + .16, H.z, Math.PI + TX, { size: 1.5, lift: run ? .12 * Math.max(0, Math.sin(ph)) : 0, pitch: run ? .22 * Math.cos(ph) : 0, bend: run ? gallop(ph) : null }); if (H.z < -40) { H.home = false; H.i = 0; [H.x, H.z] = REST[0]; H.yaw = SUNWARD; H.k = 1; } }
     else {
       const goal = REST[H.i], dx = goal[0] - H.x, dz = goal[1] - H.z, d = Math.hypot(dx, dz), y = () => at.ground(H.x, H.z) + .16; if (me && me.y < -6 && d < .3 && Math.hypot(me.x - H.x, me.z - H.z) < 3.4) H.i = (H.i + 1) % REST.length;
       if (d > .3) { const v = 6.5 * dt; H.x += dx / d * Math.min(v, d); H.z += dz / d * Math.min(v, d); H.yaw = Math.atan2(dx, dz); const ph = s.t * 14; put('hare', H.x, y(), H.z, H.yaw, { size: 1.25, lift: .14 * Math.max(0, Math.sin(ph)), pitch: .22 * Math.cos(ph), bend: gallop(ph) }); } else put('hare', H.x, y(), H.z, H.yaw, { size: 1.25, pitch: .35 + .04 * Math.sin(s.t * 1.3) });

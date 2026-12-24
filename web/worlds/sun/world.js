@@ -105,7 +105,6 @@ function pine(b, [x, y, z, h], i, near) {                                // stra
 }
 
 export default {
-  ...pictures.sun,
   files: { ground: null, relief: 'ground.webp', cover: 'cover.webp', plan: 'plan.webp', way: 'walk.webp' },
   height, eye, skyish: 0, rings: 8, full: 70, light: [1, .97, .95], sound: { wind: .5, water: .9 }, sky: false,
   background: (D, def, sh) => mine.background(D, sh, SUN), programs: (D, def, sh, R) => mine.programs(D, sh, SUN, R),

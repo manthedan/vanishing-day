@@ -3,7 +3,6 @@ import { clamp, mix, random, breathe, cards } from '../../engine/gl.js';
 import { vec, looks, closest, tinted, members, overhead } from '../../engine/brush.js';
 import { land, E2 } from './land.js';
 import { grow } from './things.js';
-import { pictures } from '../../museum.js';
 import { bristles, corner, edge, f, inputs, pushed, soFar, swap, toAtlas, unlaid } from '../../engine/shaders.js';
 const lie = land.toString().replace(/^[\s\S]*?=>/, '').replace(/\bz < 18\. \? \.16 : 1\./, 'z < 18. ? .16 : 1.');
 const EY2 = land(E2.x, E2.z) + 1.6, SKY2 = [.54, .59, .54], X0 = -130, Z0 = -70, EXT = 260;
@@ -25,7 +24,6 @@ vec3 landColour(vec2 xz) { vec2 m = mapAt(xz); return textureLod(uGround, vec2(m
 `;
 
 export default {
-  ...pictures.victoire,
   files: { mount: 'mount.bin', view2: 'view2.bin', courtauld: 'courtauld.jpg' },
   height: land, strip: '.02, .35', terrain: `float x = p.x, z = p.y; return ${lie};`,
   reach: 380, rings: 8, cover: 1, skyish: 0, full: 44,

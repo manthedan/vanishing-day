@@ -1,7 +1,6 @@
 // Vincent van Gogh, The Church at Auvers. The whole church stands here, built on the painting's own leaning lines, with the village below it and the wheat above.
 import { clamp, mix, lerp, ease, random, breathe, textureInSteps, pixelsInSteps, seenAt, cards, triangles } from '../../engine/gl.js';
 import { vec, looks, closest, tinted, members } from '../../engine/brush.js';
-import { pictures } from '../../museum.js';
 import { bristles, corner, edge, guard, inputs, pushed, swap } from '../../engine/shaders.js';
 const X0 = -72, Z0 = -58, EXT = 172;                                   // the ground plan covers this square, in metres
 const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * .25; };
@@ -28,7 +27,6 @@ const LETTERS = { V: [[0, 1, .5, 0], [.5, 0, 1, 1]], I: [[.5, 0, .5, 1]], N: [[0
 const pile = (n) => { let a = new Float32Array(n), at = 0; return { push(...v) { if (at + v.length > a.length) { const b = new Float32Array(a.length * 1.5 | 0); b.set(a); a = b; } for (let i = 0; i < v.length; i++) a[at++] = v[i]; }, done: () => a.slice(0, at) }; };
 
 export default {
-  ...pictures.church,
   files: { sprites: 'sprites.webp', walls: 'walls.bin', bricks: 'bricks.bin', church: 'church.webp' },
   height, terrain, skyish: 0, strip: '.02, .35', sound: { wind: .7, leaves: .35 }, light: [1, .99, .95],
   tone: plan + `vec3 tone(vec3 X) {
@@ -151,7 +149,11 @@ export default {
       }
     }
     yield; const lay = new Int16Array(w.bricks), nrm = (x, z) => unit([height(x - .3, z) - height(x + .3, z), .6, height(x, z - .3) - height(x, z + .3)]);
-    for (let i = 0; i < lay.length; i += 4) { if (!(i & 2047)) yield; const x = lay[i] / 200, z = lay[i + 1] / 200, a = lay[i + 2] / 5000, n = nrm(x, z), h = [Math.sin(a), 0, Math.cos(a)], c = lay[i + 3] ? lerp([176, 92, 34], [150, 100, 46], r()) : lerp([168, 142, 62], [132, 122, 56], r()); b.stroke([x, height(x, z) + .05, z], add(h, n, -dot(h, n)), .40 * (.75 + .5 * r()), { n, W: .088 * (.8 + .5 * r()), groups: lay[i + 3] ? ['path_brown'] : ['path_olive', 'path_brown'], rgb: c, pull: .75 }); }
+    for (let i = 0; i < lay.length; i += 4) {
+      if (!(i & 2047)) yield;
+      const x = lay[i] / 200, z = lay[i + 1] / 200, a = lay[i + 2] / 5000, n = nrm(x, z), h = [Math.sin(a), 0, Math.cos(a)], c = lay[i + 3] ? lerp([176, 92, 34], [150, 100, 46], r()) : lerp([168, 142, 62], [132, 122, 56], r());
+      b.stroke([x, height(x, z) + .05, z], add(h, n, -dot(h, n)), .40 * (.75 + .5 * r()), { n, W: .088 * (.8 + .5 * r()), groups: lay[i + 3] ? ['path_brown'] : ['path_olive', 'path_brown'], rgb: c, pull: .75 });
+    }
     // the rose in the west front, his way: pale tracery on dark blue glass
     { const [c, e] = scene.rose, up = [0, 1, 0], n = unit(cross(up, e)), on = (x, y, k) => add(add(add(c, e, x), up, y), n, k + .16), R = 1.18; yield;
       for (let i = 0; i < 200; i++) { const a = r() * 6.283, q = Math.sqrt(r()) * R * .95; b.stroke(on(Math.cos(a) * q, Math.sin(a) * q, .05), add(e.map((v) => -v * Math.sin(a)), up, Math.cos(a)), .42, { n, W: .15, groups: ['sky_dark', 'mound_blue'], rgb: lerp([28, 40, 96], [44, 70, 150], r()), hidden: true, rank: r() * .5 }); }

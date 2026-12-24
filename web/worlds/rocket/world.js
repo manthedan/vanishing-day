@@ -5,7 +5,6 @@ import { laySky, layStrokes } from '../../engine/world.js';
 import { ownColour } from '../../engine/shaders.js';
 import { QUAY, STAGE, HEAD, DECKS, RAMP, DECK, FIRES, TOWER, KIOSK, OLD, onDeck, onRamp, height, eye, terrain, inland } from './plan.js';
 import { night, mapAt, deck, blueSky, veils, dabs } from './paint.js';
-import { pictures } from '../../museum.js';
 
 const D = dims({ H: 2135, HOR: 1519, HW: 1.42, EYE: 3.5 }), at = (x, y, z) => seenAt(D, x, y, z);   // picture -> world
 const UP = 3.6, SLOTS = 4;                                              // a rocket climbs for UP seconds
@@ -28,7 +27,6 @@ const spot = `${across}float spot(vec3 X, float h, float yk) {
   return max(1. - smoothstep(.35, .8, uBlue), l.z > 70. ? smoothstep(1.6, 6., away + (h - .5) * 2.) : smoothstep(.14, .44, away / length(l) + (h - .5) * .1)); }`;
 
 export default {
-  ...pictures.rocket,
   files: { whole: 'whole.jpg', dabs: 'dabs.webp', paint2: 'bridge.jpg', canvas2: 'bridge.bin' },
   height, eye, terrain, skyish: 0, lift: 0, reach: 112, sound: { wind: .35, water: .7 }, light: [.40, .43, .36],
   sky: { groups: ['sky_dark', 'sky_mid', 'sky_light'], layers: [[6000, 2.9], [16000, 2.1]], size: 1, keep: [900, 0], pull: .8, jitter: .22 },

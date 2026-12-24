@@ -2,7 +2,6 @@
 // Seasons: 0 late summer, 1 white frost at sunrise, 2 snow under a golden sky, 3 snow in violet haze, and round to 0 again.
 import { clamp, mix, lerp, ease, random, breathe, inward, outward, cards, triangles } from '../../engine/gl.js';
 import { vec } from '../../engine/brush.js';
-import { pictures } from '../../museum.js';
 import { behindYou, cell, comesAndGoes, corner, cutEdge, depthOf, elsewhere, fromHall, full, inputs, pushed, ring, swap, through, toAtlas, unlaid } from '../../engine/shaders.js';
 const BARE = 11, PROF = 12;                                            // two texture slots more than the engine has names for
 const PI = Math.PI, TAU = 2 * PI, RH = 170, RT = 56, SKY_STROKES = 30000, EASEL = 1.15;            // EASEL: how far each standing canvas is from its painter's eye
@@ -271,7 +270,6 @@ function now(w, V) {
 }
 
 export default {
-  ...pictures.stacks,
   files: { sky: 'sky.jpg', sprites: 'figures.webp', ground: 'skydir.webp', bare: 'bare.webp', maps: 'maps.webp', p1: 'frost.jpg', p2: 'gold.jpg', p3: 'violet.jpg', c1: 'frost.bin', c2: 'gold.bin', c3: 'violet.bin' },
   fade: 'vec2 fadeOf(float kind) { return kind == 13. ? vec2(.10, .26) : kind == 8. || kind == 9. ? vec2(.24, .52) : vec2(.40, .74); }', sky: false, skyish: 0, sway: 'float swayOf(float kind, vec3 X) { return kind == 7. ? .25 : 0.; }', sound: { wind: .5, leaves: .15 }, light: [1, .97, .92], full: 18,
   eye(x, z) { let d = 9; const st = this.state_; if (st) for (const [a, b] of st) d = Math.min(d, Math.hypot(x - a, z - b)); return mix(1.72, 2.2, ease(3.4, 6.4, d)) + .08 * ease(6, 1.5, Math.hypot(x - 9.76, z - 20.06)); },

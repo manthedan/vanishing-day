@@ -6,7 +6,6 @@ import { laySky } from '../../engine/world.js';
 import { ownColour } from '../../engine/shaders.js';
 import { laws, thingsV, skyV, formsV, formsF, background } from './letgo.js';
 import { village, road, columns } from './village.js';
-import { pictures } from '../../museum.js';
 const TOP = [4, 98], EYES = 1.6;                                        // where the hill ends: from here the forms in the air fall into place
 const height = (x, z) => { const t = clamp((Math.hypot(x - TOP[0], Math.min(z - TOP[1], 0)) - 3) / 55, 0, 1); return -2.5 * ease(12, 44, z) + 18.5 * (1 - .4 * t * t * (3 - 2 * t) - .6 * t * (2 - t)) + 7 * ease(38, 120, Math.max(Math.abs(x - 6), -z)); };
 const terrain = `float d = clamp((length(vec2(p.x - ${TOP[0]}., min(p.y - ${TOP[1]}., 0.))) - 3.) / 55., 0., 1.); return -2.5 * smoothstep(12., 44., p.y) + 18.5 * (1. - .4 * d * d * (3. - 2. * d) - .6 * d * (2. - d)) + 7. * smoothstep(38., 120., max(abs(p.x - 6.), -p.y));`;
@@ -21,7 +20,6 @@ vec3 spread(vec2 p, float lod) { vec2 q = vec2(p.x * .8 + p.y * .6, p.y * .8 - p
 `;
 
 export default {
-  ...pictures.murnau,
   files: { sky2: 'sky2.webp', rowing: 'rowing.jpg', forms: 'forms.bin', small: 'small.jpg' },
   height, terrain, reach: 290, lift: 0, skyish: 0, sound: { wind: 1 }, light: [1, .97, .9], cover: 1.05, rings: 8, strip: '.02, .35',
   background, sky: false,

@@ -1,6 +1,5 @@
 // Vincent van Gogh, Wheatfield with Crows. A field of wheat under a black-blue sky, with three paths and a flock of crows.
 import { clamp, mix, ease, random } from '../../engine/gl.js';
-import { pictures } from '../../museum.js';
 const X0 = -64, Z0 = -44, EXT = 128;                                   // the ground map covers this square, in metres
 const map = `
 vec2 mapAt(vec2 xz) { return (xz - vec2(${X0}., ${Z0}.)) / ${EXT}.; }   // ground.webp, top half: signed distance to a path, path direction. Bottom half: grass on the path, bushes, grass
@@ -8,7 +7,6 @@ vec2 mapAt(vec2 xz) { return (xz - vec2(${X0}., ${Z0}.)) / ${EXT}.; }   // groun
 const height = (x, z) => { const r = Math.hypot(x, z); return 3 * ease(26, 96, r) + .55 * clamp((r - 14) / 30, 0, 1) * Math.sin(x * .09 + 1.3) * Math.sin(z * .07 + .4); };
 
 export default {
-  ...pictures.field,
   whole: true,          // painting.jpg has had things lifted out of it, so across the hall show flat.jpg
   files: { sprites: 'sprites.webp' },
   height, lift: .5, sound: { wind: 1 }, light: [1, .98, .94],
@@ -31,7 +29,8 @@ export default {
       return;
     }
     float worn = trodden(xz);                                           // the wheat is flattened in front of the pictures that stand in this field
-    if (worn > .5 + (e.z - .5) * .3) { s.heff = 1.7; s.y = gy + .03 + .1 * k.y; s.ax = normalize(vec3(k.x - .5, .06, k.z - .5)); s.thin = .7; s.L *= 1.1; s.grp = h.z < .5 ? G_path_light : h.z < .8 ? G_wheat_up : G_path_green; s.shade = .94; return; }
+    if (worn > .5 + (e.z - .5) * .3) { s.heff = 1.7; s.y = gy + .03 + .1 * k.y; s.ax = normalize(vec3(k.x - .5, .06, k.z - .5)); s.thin = .7; s.L *= 1.1;
+      s.grp = h.z < .5 ? G_path_light : h.z < .8 ? G_wheat_up : G_path_green; s.shade = .94; return; }
     if (uMode == 0) s.g *= smoothstep(0., .6, uP.z / K);               // on the way up to the picture his own wheat and grass are all there is; ours only from where he stood
     float crop = clamp(sd / .55, 0., 1.) * (1. - .8 * worn), top = .95 * crop, up = 1. - .8 * k.y * k.y * (1. - .6 * far); s.flat_ = false; s.heff = .9 + .9 * (1. - smoothstep(.3, 1.2, sd));
     s.phi = mix(-.35, 1.05, smoothstep(.22, .62, vnoise(xz * .09 + 5.))) + (e.x - .5) * .5;            // which way this patch of crop leans
@@ -64,7 +63,8 @@ export default {
     s.flock.forEach((c, i) => {
       const k = ease(0, 9, T - c.wait), glide = Math.sin(T * .7 + c.wob) > .35 ? .25 : 1; let p = c.home, roll = 0, flap = 0;
       if (k > 0) {
-        const at = (t) => { const a = t * c.sp * calm + c.ph, r = c.R + 4 * Math.sin(t * .23 + c.wob); return [Math.sin(a) * r + 3 + 5 * Math.sin(t * .11 + c.r1 * 6), c.up + 1.2 * Math.sin(t * .4 + c.wob), 19 + Math.cos(a) * r * 1.15]; };
+        const at = (t) => { const a = t * c.sp * calm + c.ph, r = c.R + 4 * Math.sin(t * .23 + c.wob);
+          return [Math.sin(a) * r + 3 + 5 * Math.sin(t * .11 + c.r1 * 6), c.up + 1.2 * Math.sin(t * .4 + c.wob), 19 + Math.cos(a) * r * 1.15]; };
         const a = at(T), b = at(T + .1); p = c.home.map((h, j) => mix(h, a[j], k)); p[1] += Math.sin(k * Math.PI) * 1.4;
         const vx = (b[0] - a[0]) * right[0] + (b[2] - a[2]) * right[2]; roll = clamp(-vx * .5, -.45, .45) * k;
         c.beat = (c.beat || 0) + dt * c.rate * glide; flap = (Math.sin(c.beat * 1.9 + c.ph) * .7 + .12) * Math.min(1, k * 14) * (glide < 1 ? .4 : 1);

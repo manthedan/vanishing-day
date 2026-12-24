@@ -3,7 +3,6 @@ import { gl, clamp, mix, lerp, ease, random, breathe, seenAt, refill, cards, tri
 import { quality, calm } from '../../engine/world.js';
 import { vec } from '../../engine/brush.js';
 import { background, programs, STONE, CLEAR } from './print.js';
-import { pictures } from '../../museum.js';
 const DYKE = .3, BANK = .8, { sub, add, cross, len, unit, dot } = vec;
 
 // ---------- the ground plan, as in print.js ----------
@@ -37,7 +36,6 @@ const STREAM = 104, GAP = 1.75, SPAN = STREAM * GAP, VIEWS = 8, HUT = [1.62, 20.
 const BLOCK = [];                                                    // what stops the visitor: x, z, radius
 
 export default {
-  ...pictures.ejiri,
   DYKE: DYKE.toFixed(2), BANK: BANK.toFixed(2),
   terrain: 'return 0.;', light: [1, .975, .92], sound: { wind: 1, leaves: .4 }, sky: false,
   files: { atlas: 'plate.jpg', sprites: 'cards.webp', sky: null, ground: null, map: 'map.webp', grain: 'grain.jpg', views: 'views.jpg', reeds: 'reeds.bin' },

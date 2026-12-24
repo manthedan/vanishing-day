@@ -6,7 +6,6 @@ import { D, D2, TWO, world2, height, eye, keep } from './plan.js';
 import { sky, base, ground, ring } from './dots.js';
 import { people, leaves, fringe, FRINGE, built, motes } from './bodies.js';
 import { Bodies, build as construct, ballMesh } from './shapes.js';
-import { pictures } from '../../museum.js';
 
 const LOOSE = new Set(['child', 'sail', 'sail2', 'steamer']), LOW = /^(cane|monkey|pug|whitedog|things|bouquet|blueshade|oldshade|redshade|sunshade|edgeshade|fallenshade|skiff|punt|rowers|sail|sail2|steamer)$/, WITH = { blueshade: 'violet', bouquet: 'violet', oldshade: 'old', redshade: 'lady' };
 const STILL = { from: [0, 0, 0, 0], to: [0, 0, 0, 1], how: [1, 0, 0] };
@@ -37,7 +36,6 @@ function crowns(s, V) {
 }
 
 export default {
-  ...pictures.jatte,
   files: { paint: 'painting.webp', atlas: null, sky: null, ground: null, figures: 'figures.webp', relief: 'relief.bin', bathers: 'bathers.webp', strokes2: 'bathers.bin', map: 'map.webp' }, sky: false,
   height, eye, walk: keep, sound: { wind: .5, water: .5, leaves: .3 }, light: [1.02, 1, .93],
   background: sky,

@@ -6,11 +6,9 @@ import * as T from './timber.js';
 import * as K from './ink.js';
 import * as Folk from './folk.js';
 import * as VG from './vango.js';
-import { pictures } from '../../museum.js';
 const away = ([x, , z]) => Math.hypot(x, z), away2 = ([x, , z]) => Math.hypot(x - 2 * P.C[0], z - 2 * P.C[1]);      // how far from the painter's place, and from the same on the far hill
 
 export default {
-  ...pictures.shower,
   files: { sky: null, ground: null, sprites: 'sprites.webp', clean: 'clean.jpg', label: 'label.webp', ink: 'ink.webp', grain: 'grain.webp', vg: 'vg.jpg', border: 'border.webp' },
   sky: false, height: P.height, walk: P.walk, sound: { wind: .25, rain: 1, water: .35 }, light: [.84, .90, .96],
   terrain: 'return -9.5;', solids: VG.solids, lay: K.inkV + VG.lay, solidTint: K.inkV + VG.solidTint, skyTint: K.inkV + VG.skyTint, background: K.background, programs: K.programs,

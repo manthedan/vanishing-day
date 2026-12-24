@@ -23,10 +23,10 @@ const OFF = { is: 'off' }, READY = { is: 'ready' };
 const BIG = new Set(['paint', 'atlas']);
 
 export class World {
-  // def: the default export of worlds/<name>/world.js, see ENGINE.md; or only what museum.js says of it, and then more() fetches the rest.
+  // def: what museum.js says of it; more() fetches the rest, the default export of worlds/<name>/world.js. See ENGINE.md. Or def is both together, and there is no more().
   constructor(name, def, more = null) { Object.assign(this, { name, def, more, D: dims(def.frame), base: `worlds/${name}/`, kids: [], parent: null, pose: null, loading: null, card: OFF, time: 0, B: {}, P: {}, tex: [], state: {} }); }
   // All of def is there once this has come: until then a world can hang, but it doesn't know its own ground nor the walk through it.
-  learn() { return this.learned ??= (async () => { if (this.more) this.def = (await this.more()).default; for (const c of this.kids) c.pose.y = this.height(...c.at); })(); }
+  learn() { return this.learned ??= (async () => { if (this.more) this.def = { ...this.def, ...(await this.more()).default }; for (const c of this.kids) c.pose.y = this.height(...c.at); })(); }
   height(x, z) { return this.def.height?.(x, z) ?? 0; }
   // How high the visitor's eye is above the ground at (x, z): the painter's height at the frame, coming down to 1.6 further in.
   eye(x, z) { const { D, def } = this; return def.eye ? def.eye(x, z) : mix(D.EYE, 1.6, ease(0, 1, (z - D.ZC) / (D.ZC * 2.5))); }

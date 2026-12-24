@@ -3,7 +3,6 @@
 import { clamp, mix, ease, lerp, random, inOrder, breathe, gl, UNIT, cards, triangles, refill, mirror } from '../../engine/gl.js';
 import { looks, closest, tinted, members, overhead } from '../../engine/brush.js';
 import { layStrokes, ring as circle } from '../../engine/world.js';
-import { pictures } from '../../museum.js';
 import { cell, corner, depthOf, dice, f, fromHall, fromLibrary, full, hairs, libraryEdge, ring, skyAt, swap, through, toAtlas } from '../../engine/shaders.js';
 const { abs, sin, cos, hypot, exp, PI, min, max, floor, sqrt } = Math, TAU = 2 * PI;
 const STRETCH = 2.5, WIDE = .86;                                       // reflections are 2.5 times as long as the things (measured on the island); the mirror sees a little wider than the eye
@@ -207,7 +206,6 @@ async function paintSky(w) {
 }
 
 export default {
-  ...pictures.keitele,
   files: { lake: 'lake.json' },
   terrain: SHAPE + ISLETS + RISE, height, background,
   // The painter looked from a height; out on the lake you stay a little above it, ashore you stand on your feet.

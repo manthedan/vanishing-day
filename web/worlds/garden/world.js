@@ -3,7 +3,6 @@
 import { gl, clamp, mix, ease, strokes, refill, cards } from '../../engine/gl.js';
 import { plant, place } from './planting.js';
 import { makeCat } from './cat.js';
-import { pictures } from '../../museum.js';
 import { corner, dye, inputs, swap } from '../../engine/shaders.js';
 
 const SPOT = { x: .1, z: 4.75, yaw: .262, eye: 2 };                       // where the first version lines up with the garden
@@ -38,7 +37,6 @@ function keep(w, x, z, r = .3) {
 }
 
 export default {
-  ...pictures.garden,
   whole: true,          // painting.jpg has had things lifted out of it, so across the hall show flat.jpg
   files: { sprites: 'sprites.webp', study: 'study.bin', studyPic: 'study.jpg' },
   height, skyish: 0, reach: 130, light: [1, .99, .92], sound: { wind: .45, leaves: .7 },

@@ -7,7 +7,6 @@ import { Wash, washMain, washMirror, skyMirror, MOVE, GUARD, TURNED, DEPTH } fro
 import { pool, touches } from './water.js';
 import { town } from './town.js';
 import { makeMoving, stepMoving, EASEL } from './moving.js';
-import { pictures } from '../../museum.js';
 import { bristles, corner, dye, edge, fromHall, full, inputs, swap, through } from '../../engine/shaders.js';
 
 let W = null;                                                              // this world, once it is laid out
@@ -48,7 +47,6 @@ async function screen(w) {
 const dice = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 export default {
-  ...pictures.harbour,
   files: { ground: null }, skyish: 0, light: [1, .985, .95], sound: { wind: .35, water: .8 }, full: 26, cover: 1,
   height: (x, z) => (W ? floor(W, x, z) : 0),
   eye: (x, z) => { const t = ease(.5, 3.4, fromFrame(x, z)), y = W ? floor(W, x, z) : 0; return mix(1 - y, 1.6, t); },
