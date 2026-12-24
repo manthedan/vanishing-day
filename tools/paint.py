@@ -4,6 +4,7 @@ Picture coordinates are always in a copy of the (cropped) painting 1600 px wide:
 """
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import queue_up                              # waits for its turn when the machine is busy
 import cv2, json, copy, hashlib, pickle, functools, numpy as np
+from PIL import Image
 from numba import njit
 from pack_bins import write_strokes
 from scipy.ndimage import map_coordinates, gaussian_filter
@@ -11,6 +12,30 @@ cv2.setNumThreads(4); cv2.ocl.setUseOpenCL(False)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 smooth = lambda a, b, x: (lambda t: t*t*(3-2*t))(np.clip((np.asarray(x, float)-a)/(b-a), 0, 1))
 enc = lambda v, lo=0., hi=1.: np.clip((np.asarray(v, float)-lo)/(hi-lo)*255, 0, 255).astype(np.uint8)
+def soften(im, s): return cv2.GaussianBlur(im.astype(np.float32) if im.dtype == bool else im, (0, 0), s)
+def scaled(im, to, how=cv2.INTER_AREA): return cv2.resize(im, to, interpolation=how) if isinstance(to, tuple) else cv2.resize(im, None, fx=to, fy=to, interpolation=how)      # to: (width, height), or how many times as large
+def scaled_hard(im, to): return scaled(im, to, cv2.INTER_NEAREST)                       # for labels: nothing in between
+def _bytes(mask): return mask.astype(np.uint8) if mask.dtype == bool else mask
+def _brush(n, oval): h, w = n if isinstance(n, tuple) else (n, n); return cv2.getStructuringElement(cv2.MORPH_ELLIPSE if oval else cv2.MORPH_RECT, (w, h))
+def dilate(mask, n, oval=False): return cv2.dilate(_bytes(mask), _brush(n, oval))      # n: pixels across, or (high, wide)
+def erode(mask, n, oval=False): return cv2.erode(_bytes(mask), _brush(n, oval))
+def closed(mask, n, oval=False): return cv2.morphologyEx(_bytes(mask), cv2.MORPH_CLOSE, _brush(n, oval))
+def opened(mask, n, oval=False): return cv2.morphologyEx(_bytes(mask), cv2.MORPH_OPEN, _brush(n, oval))
+def big_parts(mask, least, **how):
+    """The connected parts of a mask that are more than `least` pixels large."""
+    _, lb, st, _ = cv2.connectedComponentsWithStats(_bytes(mask), **how); keep = st[:, 4] > least; keep[0] = False; return keep[lb]
+def biggest_part(mask): _, lb, st, _ = cv2.connectedComponentsWithStats(_bytes(mask)); return lb == 1+np.argmax(st[1:, 4])
+def carry(values, known, far=False):
+    """Every spot takes the value of the nearest one that is known. far: also give back how far away that is, in pixels."""
+    dist, lb = cv2.distanceTransformWithLabels((known == 0).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); at = known > 0
+    table = np.zeros((lb.max()+1,)+values.shape[2:], values.dtype); table[lb[at]] = values[at]; return (table[lb], dist) if far else table[lb]
+def grey(bgr): return cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY).astype(np.float32)
+def lean(g, sig):
+    """Which way the paint runs at every spot (radians, y down): fine gradients point across a stroke."""
+    a, b = cv2.Scharr(g, cv2.CV_32F, 1, 0), cv2.Scharr(g, cv2.CV_32F, 0, 1); A, D, O = [soften(q, sig) for q in (a*a, b*b, a*b)]; return .5*np.arctan2(2*O, A-D)+np.pi/2
+def heading(az, el): return np.stack([np.cos(el)*np.sin(az), np.sin(el), np.cos(el)*np.cos(az)], -1)      # unit direction: az round to the right, el up (radians)
+def save_jpg(file, im, quality): cv2.imwrite(file, im, [cv2.IMWRITE_JPEG_QUALITY, quality])
+def save_webp(file, im, quality, method=5, exact=True, **how): Image.fromarray(cv2.cvtColor(im, cv2.COLOR_BGRA2RGBA if im.shape[2] == 4 else cv2.COLOR_BGR2RGB)).save(file, quality=quality, method=method, exact=exact, **how)
 def lab_of(bgr): return cv2.cvtColor(bgr.astype(np.float32)/255, cv2.COLOR_BGR2LAB)      # L 0..100, a (green-red), b (blue-yellow)
 
 
@@ -72,14 +97,14 @@ class Painting:
             q = np.float32(crop); W2 = int((np.linalg.norm(q[1]-q[0])+np.linalg.norm(q[2]-q[3]))/2); H2 = int((np.linalg.norm(q[3]-q[0])+np.linalg.norm(q[2]-q[1]))/2)
             im = cv2.warpPerspective(im, cv2.getPerspectiveTransform(q, np.float32([[0, 0], [W2, 0], [W2, H2], [0, H2]])), (W2, H2), flags=cv2.INTER_AREA)
         else: im = im[int(h*crop[1]):int(h*crop[3]), int(w*crop[0]):int(w*crop[2])]
-        if im.shape[1] > 9000: im = cv2.resize(im, None, fx=9000/im.shape[1], fy=9000/im.shape[1], interpolation=cv2.INTER_AREA)
+        if im.shape[1] > 9000: im = scaled(im, 9000/im.shape[1])
         if adjust: im = adjust(im)                               # e.g. to correct a scan's colour cast
-        s.full = im; h, w = im.shape[:2]; k = min(1, longest/max(h, w)); s.big = cv2.resize(im, (round(w*k), round(h*k)), interpolation=cv2.INTER_AREA) if k < 1 else im.copy()
+        s.full = im; h, w = im.shape[:2]; k = min(1, longest/max(h, w)); s.big = scaled(im, (round(w*k), round(h*k))) if k < 1 else im.copy()
         s.W, s.H = 1600, round(1600*h/w); s.K = s.big.shape[1]/1600; s.hor, s.hw, s.eye = float(hor if hor is not None else s.H*.45), hw, eye; s.refresh()
         s.F = 1600*3.2/(2*hw); s.k = eye/1.6; s.ZC = 3.2*s.k; s.cls = np.ones((s.H, s.W), np.uint8); s.patched = np.zeros((s.H, s.W), np.uint8); s.sprites = []; s.extra = {}
         lowest = 1.6-(s.H-s.hor)/s.F*3.2; print(f"{name}: {s.W} x {s.H}, scan {w} x {h}, picture bottom {lowest:.2f} m, top {1.6+s.hor/s.F*3.2:.2f} m above the gallery floor")
         if lowest < .1: print(f"  !! the picture would hang below the floor. hw may be at most {1.48*800/(s.H-s.hor):.2f} with this horizon")
-    def refresh(s): s.small = cv2.resize(s.big, (s.W, s.H), interpolation=cv2.INTER_AREA)
+    def refresh(s): s.small = scaled(s.big, (s.W, s.H))
     def save(s, name, img): cv2.imwrite(f"{s.build}/{name}", img)
 
     # ---------- labelling ----------
@@ -88,9 +113,14 @@ class Painting:
         for pts in polygons: cv2.fillPoly(s.cls, [np.array(pts, np.int32)], int(v))
     def show_labels(s, name="labels.png"):
         col = cv2.applyColorMap((np.arange(256)*47 % 256).astype(np.uint8).reshape(-1, 1), cv2.COLORMAP_HSV)[:, 0]; v = cv2.addWeighted(s.small, .55, col[s.cls], .45, 0); s.save(name, np.vstack([v, s.small]) if s.W > s.H else np.hstack([v, s.small]))
+    def show_library(s, size=.42):
+        al = s.atlas_img[..., 3:]/255.; s.save("library.png", scaled((128*(1-al)+s.atlas_img[..., :3]*al).astype(np.uint8), size))
+    def spot(s, x, y):
+        """Row and column of these places in a 1600-wide array; what lies beside the picture goes to its edge."""
+        return np.clip(y, 0, s.H-1).astype(int), np.clip(x, 0, s.W-1).astype(int)
     def grid(s, name="grid.png", step=100, box=None):
         """The painting with a labelled grid, for reading off coordinates. box = (x0, y0, x1, y1) enlarges a part."""
-        x0, y0, x1, y1 = box or (0, 0, s.W, s.H); f = 1600/(x1-x0); K = s.K; v = cv2.resize(s.big[int(y0*K):int(y1*K), int(x0*K):int(x1*K)], (1600, round((y1-y0)*f)), interpolation=cv2.INTER_AREA)
+        x0, y0, x1, y1 = box or (0, 0, s.W, s.H); f = 1600/(x1-x0); K = s.K; v = scaled(s.big[int(y0*K):int(y1*K), int(x0*K):int(x1*K)], (1600, round((y1-y0)*f)))
         for x in range(int(np.ceil(x0/step)*step), int(x1)+1, step): X = int((x-x0)*f); cv2.line(v, (X, 0), (X, v.shape[0]), (255, 255, 255), 1); cv2.putText(v, str(x), (X+3, 14), 0, .45, (0, 0, 0), 3); cv2.putText(v, str(x), (X+3, 14), 0, .45, (255, 255, 255), 1)
         for y in range(int(np.ceil(y0/step)*step), int(y1)+1, step): Y = int((y-y0)*f); cv2.line(v, (0, Y), (1600, Y), (255, 255, 255), 1); cv2.putText(v, str(y), (3, Y-4), 0, .45, (0, 0, 0), 3); cv2.putText(v, str(y), (3, Y-4), 0, .45, (255, 255, 255), 1)
         s.save(name, v)
@@ -98,11 +128,11 @@ class Painting:
     # ---------- lifting things off the canvas ----------
     def heal(s, mask, patch=26, tries=260, reach=260, same_kind=True, seed=1):
         """Paint over the masked part (1600-wide mask, 1 = remove) with real paint copied from the best-matching spots nearby, a stroke-sized patch at a time."""
-        K = s.K; m = cv2.resize(cv2.dilate(mask.astype(np.uint8), np.ones((5, 5), np.uint8)), (s.big.shape[1], s.big.shape[0]), interpolation=cv2.INTER_NEAREST) > 0
-        s.patched |= cv2.dilate(mask.astype(np.uint8), np.ones((9, 9), np.uint8)); todo = m.copy(); P = int(patch*K/2); H, W = m.shape; rng = np.random.default_rng(seed); im = s.big; cls = s.cls; f = 4
+        K = s.K; m = scaled_hard(dilate(mask.astype(np.uint8), 5), (s.big.shape[1], s.big.shape[0])) > 0
+        s.patched |= dilate(mask.astype(np.uint8), 9); todo = m.copy(); P = int(patch*K/2); H, W = m.shape; rng = np.random.default_rng(seed); im = s.big; cls = s.cls; f = 4
         yy, xx = np.mgrid[-P:P, -P:P]; feather = np.clip((P-np.maximum(np.abs(yy), np.abs(xx)))/(P*.35), 0, 1).astype(np.float32); bad = m.copy()
         while True:
-            t = cv2.resize(todo.astype(np.uint8), (W//f, H//f), interpolation=cv2.INTER_NEAREST); edge = cv2.dilate(1-t, np.ones((3, 3), np.uint8)) & t; ys, xs = np.where(edge)
+            t = scaled_hard(todo.astype(np.uint8), (W//f, H//f)); edge = dilate(1-t, 3) & t; ys, xs = np.where(edge)
             if len(ys) == 0: break
             known = cv2.boxFilter((1-t).astype(np.float32), -1, (2*P//f, 2*P//f)); order = np.argsort(-known[ys, xs]+rng.random(len(ys))*.05)[:max(1, len(ys)//40)]; done = []
             for i in order:
@@ -120,25 +150,24 @@ class Painting:
     def lift(s, mask, box=None, push=2):
         """Cut something out as a sprite (a bird, a person, a boat) before healing the hole. mask: 1600-wide, 1 = the thing. Returns the sprite's number."""
         ys, xs = np.where(mask); x0, y0, x1, y1 = box or (max(0, xs.min()-3), max(0, ys.min()-3), min(s.W, xs.max()+4), min(s.H, ys.max()+4)); fk = s.full.shape[1]/1600; f = min(fk, 1100/max(x1-x0, y1-y0))
-        w, h = round((x1-x0)*f), round((y1-y0)*f); pc = cv2.resize(s.full[int(y0*fk):int(y1*fk), int(x0*fk):int(x1*fk)], (w, h), interpolation=cv2.INTER_AREA); m = cv2.resize(mask[y0:y1, x0:x1].astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC) > .5
+        w, h = round((x1-x0)*f), round((y1-y0)*f); pc = scaled(s.full[int(y0*fk):int(y1*fk), int(x0*fk):int(x1*fk)], (w, h)); m = cv2.resize(mask[y0:y1, x0:x1].astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC) > .5
         core = cv2.erode(m.astype(np.uint8), np.ones((2*push+1,)*2, np.uint8)); core = core if core.sum() > 20 else m.astype(np.uint8)
-        _, lb = cv2.distanceTransformWithLabels(1-core, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); yy, xx = np.where(core > 0); lut = np.zeros((lb.max()+1, 3), np.uint8); lut[lb[yy, xx]] = pc[yy, xx]
-        rgb = np.where(core[..., None] > 0, pc, lut[lb]); a = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.2); s.sprites.append(dict(img=np.dstack([rgb, enc(a)]), box=[float(v) for v in (x0, y0, x1, y1)])); return len(s.sprites)-1
+        rgb = carry(pc, core); a = soften(m.astype(np.float32), 1.2); s.sprites.append(dict(img=np.dstack([rgb, enc(a)]), box=[float(v) for v in (x0, y0, x1, y1)])); return len(s.sprites)-1
 
     # ---------- finding strokes ----------
     def _analyse(s, S, sig):
         key = (S, sig, int(s.big[::64, ::64].sum()), int(s.cls[::8, ::8].astype(int).sum()))
         if getattr(s, "_key", None) == key: return
-        s._key, s.S = key, S; WW, HH = s.W*S, s.H*S; im = cv2.resize(s.big, (WW, HH), interpolation=cv2.INTER_AREA); lab = lab_of(im); s.C = cv2.resize(s.cls, (WW, HH), interpolation=cv2.INTER_NEAREST); jxx = jyy = jxy = 0
-        for ch, wt in ((0, 1.), (1, .5), (2, .5)): g = cv2.GaussianBlur(lab[..., ch], (0, 0), 1.2); a, b = cv2.Scharr(g, cv2.CV_32F, 1, 0), cv2.Scharr(g, cv2.CV_32F, 0, 1); jxx, jyy, jxy = jxx+wt*a*a, jyy+wt*b*b, jxy+wt*a*b   # bristle marks run along a stroke, so fine gradients point across it
-        A, D, O = [cv2.GaussianBlur(j, (0, 0), sig) for j in (jxx, jyy, jxy)]; s.th = (.5*np.arctan2(2*O, A-D)+np.pi/2).astype(np.float32); s.co = (np.sqrt((A-D)**2+4*O*O)/(A+D+1e-6)).astype(np.float32)
-        s.sm = cv2.bilateralFilter(cv2.GaussianBlur(lab, (0, 0), 1.0), 9, 12, 5)
+        s._key, s.S = key, S; WW, HH = s.W*S, s.H*S; im = scaled(s.big, (WW, HH)); lab = lab_of(im); s.C = scaled_hard(s.cls, (WW, HH)); jxx = jyy = jxy = 0
+        for ch, wt in ((0, 1.), (1, .5), (2, .5)): g = soften(lab[..., ch], 1.2); a, b = cv2.Scharr(g, cv2.CV_32F, 1, 0), cv2.Scharr(g, cv2.CV_32F, 0, 1); jxx, jyy, jxy = jxx+wt*a*a, jyy+wt*b*b, jxy+wt*a*b   # bristle marks run along a stroke, so fine gradients point across it
+        A, D, O = [soften(j, sig) for j in (jxx, jyy, jxy)]; s.th = (.5*np.arctan2(2*O, A-D)+np.pi/2).astype(np.float32); s.co = (np.sqrt((A-D)**2+4*O*O)/(A+D+1e-6)).astype(np.float32)
+        s.sm = cv2.bilateralFilter(soften(lab, 1.0), 9, 12, 5)
     @cached("strokes")
     def find_strokes(s, layers=((30, 200, 56, 60, 24), (17, 150, 30, 36, 13), (12, 90, 17, 26, 9)), S=2, sig=9., size=1., angle=None, seed=1, thin_top=.72):
         """Cover the painting with strokes that follow its brushwork. Each layer: spacing, longest, widest, shortest (all in 1/S px), colour tolerance.
         size scales them all: below 1 for fine work such as dots, above 1 for broad planes. angle: a 1600-wide array of directions (radians, y down) to use instead of the measured ones.
         Returns an array of [x, y, angle, length, width, kind, layer] in 1600-wide pixels."""
-        s._analyse(S, sig); HH, WW = s.th.shape; rng = np.random.default_rng(seed); out = []; th = s.th if angle is None else cv2.resize(angle.astype(np.float32), (WW, HH), interpolation=cv2.INTER_NEAREST)
+        s._analyse(S, sig); HH, WW = s.th.shape; rng = np.random.default_rng(seed); out = []; th = s.th if angle is None else scaled_hard(angle.astype(np.float32), (WW, HH))
         for lid, (step, maxL, maxW, minL, thr) in enumerate(layers):
             step, maxL, maxW, minL = [v*size for v in (step, maxL, maxW, minL)]
             for y in np.arange(step/2, HH, step):
@@ -152,7 +181,7 @@ class Painting:
     def candidates(s, n=90000, S=2, sig=9., min_len=36, max_len=170, max_wid=22, aspect=(2.6, 11), coherence=.35, thr=10., seed=1):
         """Strokes that stand out clearly enough to be cut out and reused. Returns a dict of arrays to choose groups by:
         x, y (1600-wide), kind, L, a, b (colour: lightness 0..100, green-red, blue-yellow), ang (degrees: 0 level, 90 upright, below 90 leaning right as you look at it), len, wid, score."""
-        s._analyse(S, sig); s.cand_at = (S, sig); HH, WW = s.th.shape; rng = np.random.default_rng(seed); pt = cv2.resize(s.patched, (WW, HH), interpolation=cv2.INTER_NEAREST); cand = []
+        s._analyse(S, sig); s.cand_at = (S, sig); HH, WW = s.th.shape; rng = np.random.default_rng(seed); pt = scaled_hard(s.patched, (WW, HH)); cand = []
         for _ in range(n):
             sx, sy = rng.uniform(20, WW-20), rng.uniform(20, HH-20); ix, iy = int(sx), int(sy)
             if s.co[iy, ix] < coherence or pt[iy, ix]: continue
@@ -170,15 +199,15 @@ class Painting:
     def _cut(s, i, CW, CH):
         cx, cy, a, L, wd = s.cand[i, :5]; f = s.full.shape[1]/1600/s.S; L2, W2 = L*1.2*f, wd*1.9*f; sc = min(CW/L2, CH/W2); dw, dh = max(8, int(L2*sc)//2*2), max(6, int(W2*sc)//2*2)
         M = np.array([[np.cos(a)/sc, -np.sin(a)/sc, 0], [np.sin(a)/sc, np.cos(a)/sc, 0]], np.float32); M[:, 2] = np.array([cx*f, cy*f])-M[:, :2]@np.array([dw/2, dh/2])
-        patch = cv2.warpAffine(s.full, M, (dw, dh), flags=cv2.INTER_AREA | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REFLECT); pl = lab_of(cv2.GaussianBlur(patch, (0, 0), 1.6)); yy, xx = np.mgrid[0:dh, 0:dw]; u, v = (xx+.5)/dw*2-1, (yy+.5)/dh*2-1
+        patch = cv2.warpAffine(s.full, M, (dw, dh), flags=cv2.INTER_AREA | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REFLECT); pl = lab_of(soften(patch, 1.6)); yy, xx = np.mgrid[0:dh, 0:dw]; u, v = (xx+.5)/dw*2-1, (yy+.5)/dh*2-1
         core = (np.abs(u) < .7) & (np.abs(v) < .3); mc = np.median(pl[core], axis=0); sd = np.linalg.norm(pl[core]-mc, axis=1).mean(); dE = np.sqrt(.55*(pl[..., 0]-mc[0])**2+(pl[..., 1]-mc[1])**2+(pl[..., 2]-mc[2])**2)
-        m = cv2.morphologyEx((dE < max(9, 1.6*sd)).astype(np.uint8), cv2.MORPH_CLOSE, cv2.getStructuringElement(2, (13, 5))) | core.astype(np.uint8); m = cv2.morphologyEx(m, cv2.MORPH_OPEN, cv2.getStructuringElement(2, (9, 9)))
+        m = closed(dE < max(9, 1.6*sd), (5, 13), oval=True) | core.astype(np.uint8); m = opened(m, 9, oval=True)
         _, lb = cv2.connectedComponents(m)
         if lb[dh//2, dw//2] == 0: return None
         m = (lb == lb[dh//2, dw//2]).astype(np.uint8); cont, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); m = np.zeros_like(m); cv2.drawContours(m, cont, -1, 1, -1); touch = (m[2].mean()+m[-3].mean())/2+.5*(m[:, 2].mean()+m[:, -3].mean())/2
-        k = np.random.default_rng(int(i)); nz = cv2.GaussianBlur(k.normal(size=(dh, 1)).astype(np.float32), (0, 0), 2.2)[:, 0]; nz /= np.abs(nz).max()+1e-6                       # ragged, brush-shaped ends in place of straight cuts
-        ends, sides = 1-np.abs(u)-.05-.05*nz[:, None]*np.sign(u)-.10*np.abs(v)**3, 1-np.abs(v)-.04-.05*np.sin(u*7+i)*.5; al = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.4)*np.clip(ends/.025, 0, 1)*np.clip(sides/.08, 0, 1)
-        area = m.mean(); wid = m.sum()/max(1, m.any(0).sum()); ring = (cv2.dilate(m, np.ones((9, 9), np.uint8))-m) > 0; con = min(dE[ring].mean() if ring.any() else 0, 26)
+        k = np.random.default_rng(int(i)); nz = soften(k.normal(size=(dh, 1)).astype(np.float32), 2.2)[:, 0]; nz /= np.abs(nz).max()+1e-6                       # ragged, brush-shaped ends in place of straight cuts
+        ends, sides = 1-np.abs(u)-.05-.05*nz[:, None]*np.sign(u)-.10*np.abs(v)**3, 1-np.abs(v)-.04-.05*np.sin(u*7+i)*.5; al = soften(m.astype(np.float32), 1.4)*np.clip(ends/.025, 0, 1)*np.clip(sides/.08, 0, 1)
+        area = m.mean(); wid = m.sum()/max(1, m.any(0).sum()); ring = (dilate(m, 9)-m) > 0; con = min(dE[ring].mean() if ring.any() else 0, 26)
         q = con/(4+sd)*(1-min(touch, 1))**2*min(m.any(0).sum()/max(wid, 1)/5, 1.25)*(.4+.6*min(s.co[int(cy), int(cx)]/.7, 1)); return patch, m, al, q if .28 < area < .9 else q*.3
     @cached("atlas_img", "atlas")
     def library(s, groups, cell=(512, 80), cols=8, calm=("sky",), apart=22, look_at=600):
@@ -190,13 +219,13 @@ class Painting:
             for q, i in scored:
                 if len(got) >= want: break
                 if any(np.hypot(*(s.cand[i, :2]-s.cand[j, :2])) < apart for j in got): continue
-                patch, m, al, _ = s._cut(i, CW, CH); dh, dw = m.shape; er = cv2.erode(m, np.ones((3, 3), np.uint8)); er = er if er.any() else m          # carry the stroke's own colour past its edge, so filtering never picks up a neighbour
-                _, lb = cv2.distanceTransformWithLabels(1-er, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); ys, xs = np.where(er > 0); lut = np.zeros((lb.max()+1, 3), np.uint8); lut[lb[ys, xs]] = patch[ys, xs]; rgb = np.where(er[..., None] > 0, patch, lut[lb])
-                if name.startswith(tuple(calm)): med = cv2.medianBlur(rgb, 9); gl = cv2.dilate(((rgb.max(2).astype(int)-med.max(2)) > 26).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0; rgb = np.where(gl[..., None], med, rgb)
+                patch, m, al, _ = s._cut(i, CW, CH); dh, dw = m.shape; er = erode(m, 3); er = er if er.any() else m          # carry the stroke's own colour past its edge, so filtering never picks up a neighbour
+                rgb = carry(patch, er)
+                if name.startswith(tuple(calm)): med = cv2.medianBlur(rgb, 9); gl = dilate((rgb.max(2).astype(int)-med.max(2)) > 26, 3) > 0; rgb = np.where(gl[..., None], med, rgb)
                 r, c = divmod(at, cols); x0, y0 = c*CW, r*CH; atlas[y0:y0+CH, x0:x0+CW, :3] = cv2.copyMakeBorder(rgb, 0, CH-dh, 0, CW-dw, cv2.BORDER_REPLICATE); atlas[y0:y0+dh, x0:x0+dw, 3] = enc(al)
                 info.append([x0, y0, dw, dh, *[round(float(t), 1) for t in patch[m > 0].mean(0)[::-1]], round(float(s.cand[i, 3]), 1), round(float(s.cand[i, 4]), 1)]); got.append(i); at += 1
             ranges[name] = [first, at-first]; print(f"  {name}: {at-first} of {want} wanted, {len(idx)} candidates"); assert at > first, f"no strokes for group {name}"
-        s.atlas_img, s.atlas = atlas, dict(size=[cols*CW, rows*CH], ranges=ranges, strokes=info); al = atlas[..., 3:]/255.; s.save("library.png", cv2.resize((128*(1-al)+atlas[..., :3]*al).astype(np.uint8), None, fx=.42, fy=.42, interpolation=cv2.INTER_AREA))
+        s.atlas_img, s.atlas = atlas, dict(size=[cols*CW, rows*CH], ranges=ranges, strokes=info); s.show_library()
 
     # ---------- from picture to place ----------
     def ray(s, x, y): """Picture point -> direction (dx, dy) per metre of depth.""" ; return (np.asarray(x, float)-800)/s.F, (s.hor-np.asarray(y, float))/s.F
@@ -226,8 +255,8 @@ class Painting:
             for y in np.where(m.any(1))[0]:
                 ok = np.where(~m[y])[0]
                 if len(ok): i = np.where(m[y])[0]; j = np.clip(np.searchsorted(ok, i), 0, len(ok)-1); l = ok[np.maximum(j-1, 0)]; r = ok[j]; kinds[y, i] = s.cls[y, np.where(np.abs(i-l) <= np.abs(r-i), l, r)]
-        t = copy.copy(s); t.big, t.K, t.cls, t.patched = s.small.copy(), 1., kinds.astype(np.uint8), s.patched.copy(); t.heal(m, patch=30, tries=120); im = t.small; g = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY).astype(np.float32); a, b = cv2.Scharr(g, cv2.CV_32F, 1, 0), cv2.Scharr(g, cv2.CV_32F, 0, 1); A, D, O = [cv2.GaussianBlur(q, (0, 0), 7) for q in (a*a, b*b, a*b)]; th = .5*np.arctan2(2*O, A-D)+np.pi/2
-        soft = cv2.GaussianBlur(im, (0, 0), 2.2); wide = cv2.dilate(m.astype(np.uint8), np.ones((2*spread+1,)*2, np.uint8)) > 0; rng = np.random.default_rng(5); gap *= size; xs, ys = [v.ravel() for v in np.meshgrid(np.arange(gap/2, s.W, gap), np.arange(gap/2, s.H, gap))]
+        t = copy.copy(s); t.big, t.K, t.cls, t.patched = s.small.copy(), 1., kinds.astype(np.uint8), s.patched.copy(); t.heal(m, patch=30, tries=120); im = t.small; th = lean(grey(im), 7)
+        soft = soften(im, 2.2); wide = cv2.dilate(m.astype(np.uint8), np.ones((2*spread+1,)*2, np.uint8)) > 0; rng = np.random.default_rng(5); gap *= size; xs, ys = [v.ravel() for v in np.meshgrid(np.arange(gap/2, s.W, gap), np.arange(gap/2, s.H, gap))]
         xs, ys = np.clip(xs+rng.uniform(-.5, .5, len(xs))*gap, 1, s.W-2), np.clip(ys+rng.uniform(-.5, .5, len(ys))*gap, 1, s.H-2); i, j = ys.astype(int), xs.astype(int); ok = wide[i, j]; xs, ys, i, j = xs[ok], ys[ok], i[ok], j[ok]; kd = kinds[i, j]; z = np.asarray(depth(xs, ys, kd), float)*np.ones(len(xs))*1.02; L = rng.uniform(22, 40, len(xs))*size
         if not hasattr(s, "hid"): s.hid = dict(groups={}, rows=[])
         s.hid["groups"].update({int(k): list(v) for k, v in (groups or {}).items()}); s.hid["rows"] += [[round(float(x), 1), round(float(y), 1), round(float(q), 3), round(float(l), 1), round(float(d), 2), *[int(v) for v in soft[a, b][::-1]], int(k)] for x, y, q, l, d, a, b, k in zip(xs, ys, th[i, j], L, z, i, j, kd)]; s.save(f"behind{len(s.hid['rows'])}.png", im); print("strokes laid behind", len(xs)); return im
@@ -238,47 +267,45 @@ class Painting:
         """Direction of every pixel of sky.png's top half: azimuth and elevation in radians (0 azimuth = straight into the picture, positive = right)."""
         az, el = np.meshgrid(np.radians((np.arange(s.PW)+.5)/s.PW*360-180), np.radians(s.EL1-(np.arange(s.PH)+.5)/s.PH*(s.EL1-s.EL0))); return az, el
     def noise3(s, p, f, k=0, seed=11): g = np.random.default_rng(seed+k).normal(size=(48, 48, 48)).astype(np.float32); return map_coordinates(gaussian_filter(g, .8, mode="wrap")*2.2, [(p[..., i]*f*(1. if i != 1 else 1.35)+17.3*(i+1)) for i in range(3)], order=3, mode="grid-wrap")
+    def wander(s, p, f, k=0): return np.stack([s.noise3(p, f, k+i) for i in range(3)], -1)
     def sky(s, tone=((-6, .8), (4, .74), (12, .5), (30, .36), (60, .25), (90, .17)), wobble=((-6, .13), (5, .25), (25, .29), (90, .25)), scale=1., warp=.34, blur=7, colour=None, angle=None, hold=42., mask=None, stroke_kind=1, low_fill=True):
         """Write sky.png: the painter's sky carried on all the way round and up to the zenith.
         tone: (elevation in degrees, how light: 0 = the darkest colours in the sky, 1 = the lightest). wobble: how much bands of cloud vary that. scale: size of the clouds.
         colour(az, el) -> BGR array and angle(az, el) -> stroke angle (radians, anticlockwise from level) replace the invented part. hold: how far (in pixels, 1/2.8 degree) the painting's own colours reach outwards."""
-        AZ, EL = s.sky_dirs(); D = np.stack([np.cos(EL)*np.sin(AZ), np.sin(EL), np.cos(EL)*np.cos(AZ)], -1); eld = np.degrees(EL); W, H, F = s.W, s.H, s.F; sky = (s.cls == stroke_kind) if mask is None else mask.astype(bool); fill = s.small.copy(); low = np.array([np.where(sky[:, x])[0].max() if sky[:, x].any() else 0 for x in range(W)])
+        AZ, EL = s.sky_dirs(); D = heading(AZ, EL); eld = np.degrees(EL); W, H, F = s.W, s.H, s.F; sky = (s.cls == stroke_kind) if mask is None else mask.astype(bool); fill = s.small.copy(); low = np.array([np.where(sky[:, x])[0].max() if sky[:, x].any() else 0 for x in range(W)])
         if low_fill:
             for x in range(W):
                 if low[x] > 12: fill[low[x]-9:, x] = np.median(fill[max(low[x]-34, 0):low[x]-10, max(x-14, 0):x+15].reshape(-1, 3), axis=0) if low[x] > 20 else fill[low[x]//2, x]
-        bl = cv2.GaussianBlur(fill, (0, 0), blur); sl = lab_of(bl)[..., 0]; pal0 = bl[sky][np.argsort(sl[sky])]; srt = np.sort(sl[sky]); ns = len(pal0); w = max(4, ns//100)
+        bl = soften(fill, blur); sl = lab_of(bl)[..., 0]; pal0 = bl[sky][np.argsort(sl[sky])]; srt = np.sort(sl[sky]); ns = len(pal0); w = max(4, ns//100)
         def vivid(q): sat = q.max(1).astype(int)-q.min(1); return q[sat >= np.median(sat)].mean(0)
         pal = cv2.GaussianBlur(np.array([vivid(pal0[int(i*(ns-w)/255):int(i*(ns-w)/255)+w]) for i in range(256)]), (1, 9), 0); rank = np.searchsorted(srt, sl)/ns
         with np.errstate(all="ignore"): u, v = 800+D[..., 0]/D[..., 2]*F, s.hor-D[..., 1]/D[..., 2]*F
         lowest = int(np.percentile(low, 90)); inf = (D[..., 2] > .2) & (u >= 0) & (u < W-1) & (v >= 0) & (v < min(H-1, s.hor+100)); ui, vi = np.clip(np.nan_to_num(u), 0, W-1).astype(np.float32), np.clip(np.nan_to_num(v), 0, max(lowest, 2)).astype(np.float32)
-        warpv = np.stack([s.noise3(D, 1.7/scale, i) for i in range(3)], -1); P = D+warp*warpv; field = .62*s.noise3(P, 2.6/scale, 0)+.42*s.noise3(P, 6./scale, 1)+.26*s.noise3(P, 13/scale, 2); field /= field.std()
+        warpv = s.wander(D, 1.7/scale); P = D+warp*warpv; field = .62*s.noise3(P, 2.6/scale, 0)+.42*s.noise3(P, 6./scale, 1)+.26*s.noise3(P, 13/scale, 2); field /= field.std()
         syn = np.interp(eld, *zip(*tone))+field*np.interp(eld, *zip(*wobble)); s.sky_field = field
         if inf.any():
-            pr = cv2.remap(rank.astype(np.float32), ui, vi, cv2.INTER_LINEAR); dist, lb = cv2.distanceTransformWithLabels((~inf).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); ys, xs = np.where(inf); r = np.zeros(lb.max()+1, np.float32)
-            r[lb[ys, xs]] = (gaussian_filter(np.where(inf, pr-syn, 0), 9)/np.maximum(gaussian_filter(inf.astype(np.float32), 9), .05))[ys, xs]; R = np.clip(np.where(inf, pr, syn+gaussian_filter(r[lb]*np.exp(-(dist/hold)**1.5), 5)), 0, 1)
-        else: R = np.clip(syn, 0, 1); dist = np.full(syn.shape, 1e3); lb = None
+            pr = cv2.remap(rank.astype(np.float32), ui, vi, cv2.INTER_LINEAR); out, dist = carry((gaussian_filter(np.where(inf, pr-syn, 0), 9)/np.maximum(gaussian_filter(inf.astype(np.float32), 9), .05)).astype(np.float32), inf, far=True)
+            R = np.clip(np.where(inf, pr, syn+gaussian_filter(out*np.exp(-(dist/hold)**1.5), 5)), 0, 1)
+        else: R = np.clip(syn, 0, 1); dist = np.full(syn.shape, 1e3)
         col = pal[(R*255).astype(int)]; own = np.stack([cv2.remap(bl[..., c].astype(np.float32), ui, vi, cv2.INTER_LINEAR) for c in range(3)], -1)
         if colour is not None:
             c2 = np.asarray(colour(AZ, EL), float); wt = np.exp(-(dist/hold)**1.5)[..., None] if inf.any() else 0
-            if inf.any(): e = np.zeros((lb.max()+1, 3), np.float32); e[lb[ys, xs]] = own[ys, xs]; near = np.stack([gaussian_filter(e[lb][..., c], 5) for c in range(3)], -1); col = c2*(1-wt)+near*wt
+            if inf.any(): e = carry(own, inf); near = gaussian_filter(e, (5, 5, 0)); col = c2*(1-wt)+near*wt
             else: col = c2
         col[inf] = own[inf]; f2 = gaussian_filter(np.hstack([field]*3)+.55*np.radians(np.hstack([eld]*3))*-.6, 5); gy, gx = np.gradient(f2); gx /= np.maximum(np.cos(np.hstack([EL]*3)), .25); th = np.arctan2(-gy, gx)[:, s.PW:2*s.PW]+np.pi/2      # strokes run along the bands of light and dark
         if angle is not None: th = angle(AZ, EL)*np.ones_like(AZ)
-        g = cv2.cvtColor(s.small, cv2.COLOR_BGR2GRAY).astype(np.float32); a, b = cv2.Scharr(g, cv2.CV_32F, 1, 0), cv2.Scharr(g, cv2.CV_32F, 0, 1); A, Dd, O = [cv2.GaussianBlur(q, (0, 0), 12) for q in (a*a, b*b, a*b)]; pth = -(.5*np.arctan2(2*O, A-Dd)+np.pi/2); c2, s2 = np.cos(2*th), np.sin(2*th)
+        pth = -lean(grey(s.small), 12); c2, s2 = np.cos(2*th), np.sin(2*th)
         if inf.any():
-            wt = np.where(inf, 1, np.exp(-dist/20.)); q = [cv2.remap(t(2*pth).astype(np.float32), ui, vi, cv2.INTER_LINEAR) for t in (np.cos, np.sin)]; r = [np.zeros(lb.max()+1, np.float32) for _ in q]
-            for i in (0, 1): r[i][lb[ys, xs]] = q[i][ys, xs]
-            c2, s2 = c2*(1-wt)+r[0][lb]*wt, s2*(1-wt)+r[1][lb]*wt
+            wt = np.where(inf, 1, np.exp(-dist/20.)); q = [carry(cv2.remap(t(2*pth).astype(np.float32), ui, vi, cv2.INTER_LINEAR), inf) for t in (np.cos, np.sin)]; c2, s2 = c2*(1-wt)+q[0]*wt, s2*(1-wt)+q[1]*wt
         m = np.hypot(c2, s2)+1e-6; cv2.imwrite(f"{s.web}/sky.png", np.vstack([np.clip(col, 0, 255).astype(np.uint8), np.dstack([np.zeros_like(s2, np.uint8), enc(s2/m, -1, 1), enc(c2/m, -1, 1)])]))
 
     # ---------- writing it all out ----------
     def export(s, quality=84, atlas_quality=84, scene=None, thumb=None):
         """Write painting.jpg, flat.jpg, strokes.webp, sprites.webp (if anything was lifted) and scene.json into web/worlds/<name>/."""
-        from PIL import Image
-        cv2.imwrite(f"{s.web}/painting.jpg", s.big, [cv2.IMWRITE_JPEG_QUALITY, quality]); whole = s.full if thumb is None else thumb; k = 1280/max(whole.shape[:2]); cv2.imwrite(f"{s.web}/flat.jpg", cv2.resize(whole, None, fx=k, fy=k, interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 85])
+        save_jpg(f"{s.web}/painting.jpg", s.big, quality); whole = s.full if thumb is None else thumb; k = 1280/max(whole.shape[:2]); save_jpg(f"{s.web}/flat.jpg", scaled(whole, k), 85)
         out = dict(horizon=s.hor, height=s.H, hw=s.hw, eye=s.eye, **(scene or {}))
         if hasattr(s, "hid"): out["behind"] = s.hid
-        if hasattr(s, "atlas"): Image.fromarray(cv2.cvtColor(s.atlas_img, cv2.COLOR_BGRA2RGBA)).save(f"{s.web}/strokes.webp", quality=atlas_quality, method=5, exact=True); out["atlas"] = s.atlas
+        if hasattr(s, "atlas"): save_webp(f"{s.web}/strokes.webp", s.atlas_img, atlas_quality); out["atlas"] = s.atlas
         if s.sprites:                                          # pack the cut-outs into one sheet; scene.sprites gives each one's place in the painting and in the sheet
             order = sorted(range(len(s.sprites)), key=lambda i: -s.sprites[i]["img"].shape[0]); SW = max(1024, max(q["img"].shape[1] for q in s.sprites)+4); area = sum((q["img"].shape[0]+4)*(q["img"].shape[1]+4) for q in s.sprites)
             while SW < 4096 and SW*SW < area*1.15: SW *= 2
@@ -289,7 +316,7 @@ class Painting:
                 pos[i] = (x+2, y+2); x += w+4; row = max(row, h+4)
             SH = -(-(y+row)//4)*4; sheet = np.zeros((SH, SW, 4), np.uint8); out["sprites"] = []
             for i, q in enumerate(s.sprites): (px, py), (h, w) = pos[i], q["img"].shape[:2]; sheet[py:py+h, px:px+w] = q["img"]; out["sprites"].append(dict(box=[round(v, 1) for v in q["box"]], uv=[round(v, 6) for v in (px/SW, py/SH, (px+w)/SW, (py+h)/SH)]))
-            Image.fromarray(cv2.cvtColor(sheet, cv2.COLOR_BGRA2RGBA)).save(f"{s.web}/sprites.webp", quality=92, method=5, exact=True); print("sprite sheet", sheet.shape)
+            save_webp(f"{s.web}/sprites.webp", sheet, 92); print("sprite sheet", sheet.shape)
         json.dump(out, open(f"{s.web}/scene.json", "w"), separators=(",", ":")); total = 0
         for f in sorted(os.listdir(s.web)): n = os.path.getsize(f"{s.web}/{f}")/1e6; total += n; print(f"{n:6.2f} MB  {f}")
         print(f"{total:6.2f} MB  in all")
