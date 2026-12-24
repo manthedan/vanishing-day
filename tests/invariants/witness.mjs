@@ -35,7 +35,7 @@ export const WITNESSES = [
   ['life', 'who has lost the card is told so', [MAIN, 'lost = true; clearTimeout(waiting); waiting = setTimeout(', 'lost = true; clearTimeout(waiting); waiting = (() => {})(']],
   ['desk', 'the visitor is somewhere', [VISITOR, 'Math.max(1, Math.hypot(want.x, want.z))', 'Math.hypot(want.x, want.z)']],
   ['desk', 'a guided walk never jumps', [MAIN, 'const before = (w, back = 4.1) => { stopTour();', 'const before = (w, back = 4.1) => {']],
-  ['desk', 'the page shows whether a walk is on', [VISITOR, 'Math.cos(S.yaw)); on.tour(null); }', 'Math.cos(S.yaw)); }']],
+  ['desk', 'the page shows whether a walk is on', [VISITOR, 'S.yaw = turned(S.yaw); on.tour(null); }', 'S.yaw = turned(S.yaw); }']],
   ['desk', 'you get where you chose to go', [MAIN, "$('plan').close(); blink(() => before(w)); }", "$('plan').close(); blink(() => before(outer(w))); }"]],
   ['desk', 'sound that is off cannot be heard', [MAIN, "setAttribute('aria-pressed', x); listen(); }", "setAttribute('aria-pressed', x); }"]],
   ['desk', 'sound that is on is as loud as the place you are in', [MAIN, 'stock(); caption(); listen(); }', 'stock(); caption(); }']],

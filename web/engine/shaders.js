@@ -35,6 +35,9 @@ export const skyAt = 'vec3 skyAt(vec3 d) { vec2 a = vec2(atan(d.x, d.z) / 6.2831
 // What the depth buffer holds for something z metres in front of the viewer.
 export const depthOf = (near = f(NEAR), far = f(FAR)) => `float depthOf(float z) { const float n = ${near}, f = ${far}; z /= uK; return clamp(.5 + .5 * ((f + n) / (f - n) - 2. * f * n / (f - n) / max(z, n)), 0., 1.); }`;
 
+// A shader text with some of its words changed, [what it says, what it shall say], ...: how a world makes one of the engine's its own. It must hear of it when the engine no longer says that.
+export const swap = (text, ...pairs) => pairs.reduce((t, [old, own]) => { if (!t.includes(old)) throw new Error('the engine has changed: ' + old); return t.replace(old, () => own); }, text);
+
 // D: frame dimensions. terrain: GLSL body of `float terrain(vec2 p)` where p is (x, z).
 // With D = null the frame's size comes from a uniform instead, in hung metres: used for the frames and flat pictures.
 export const common = (D, terrain = 'return 0.;') => `#version 300 es

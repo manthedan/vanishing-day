@@ -6,6 +6,8 @@ export function fail(m) { $('note').textContent = m; $('note').hidden = false; $
 if (!gl) fail('This page draws with WebGL 2, which this browser has switched off or doesn’t support. A current version of Chrome, Edge, Firefox or Safari should work.');
 
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
+// Between two lists of numbers, one by one; and an angle by the short way round, -PI to PI.
+export const lerp = (a, b, t) => a.map((v, i) => mix(v, b[i], t)), turned = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const ease = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const random = (seed) => { const next = new Int32Array([seed + 0x6D2B79F5]); return () => { const s = next[0]; next[0] = s + 0x6D2B79F5; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 

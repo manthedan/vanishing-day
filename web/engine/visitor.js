@@ -1,5 +1,5 @@
 // The visitor: where they stand, how they move, what stops them, and the guided walks.
-import { clamp, mix, inward, outward } from './gl.js';
+import { clamp, mix, turned, inward, outward } from './gl.js';
 import { scene } from './scene.js';
 
 export const S = { world: null, x: 0, y: 1.6, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, tour: null, frozen: false };
@@ -47,13 +47,13 @@ function roundBenches([x0, z0], [x1, z1]) {
   return out;
 }
 export function startTour(w, { lead = true } = {}) {
-  const keys = tourOf(w), [hx, hz, ha] = toHall(S.world, S.x, S.z, S.yaw); w.reset(); const first = keys[0], way = [[hx, hz], ...(lead && !S.world.parent ? roundBenches([hx, hz], [first[1], first[2]]) : []), [first[1], first[2]]], far = way.map(([x, z], i) => (i ? Math.hypot(x - way[i - 1][0], z - way[i - 1][1]) : 0)), gap = far.reduce((a, b) => a + b), turnBy = Math.atan2(Math.sin(first[3] - ha), Math.cos(first[3] - ha)), t0 = lead ? clamp(gap / 1.6 + Math.abs(turnBy) * .8, .6, 9) : 0;
+  const keys = tourOf(w), [hx, hz, ha] = toHall(S.world, S.x, S.z, S.yaw); w.reset(); const first = keys[0], way = [[hx, hz], ...(lead && !S.world.parent ? roundBenches([hx, hz], [first[1], first[2]]) : []), [first[1], first[2]]], far = way.map(([x, z], i) => (i ? Math.hypot(x - way[i - 1][0], z - way[i - 1][1]) : 0)), gap = far.reduce((a, b) => a + b), turnBy = turned(first[3] - ha), t0 = lead ? clamp(gap / 1.6 + Math.abs(turnBy) * .8, .6, 9) : 0;
   let gone = 0; const all = lead ? [...way.slice(0, -1).map(([x, z], i) => { const k = (gone += far[i]) / (gap || 1); return [t0 * k, x, z, first[3] - turnBy * (1 - k), S.pitch * (1 - k), S.world]; }), ...keys.map(([t, ...r]) => [t + t0, ...r])] : keys;
   if (!lead) { const [, x, z, yaw, pitch] = keys[0], [lx, lz, la] = fromHall(w.parent, x, z, yaw); place(w.parent, lx, lz, la, pitch); } S.vx = S.vz = 0; S.tour = { world: w, keys: all, t: 0, length: all[all.length - 1][0], goals: [...new Set(keys.map((k) => k[5]))] }; on.tour(S.tour);
 }
 // Start a walk as soon as the world has said where it leads, unless the visitor has done something else meanwhile.
 export async function askTour(w, o) { const mine = ++wish; await w.learn().catch(() => {}); if (mine === wish) startTour(w, o); }
-let wish = 0; export function stopTour() { wish++; if (!S.tour) return; S.tour = null; S.yaw = Math.atan2(Math.sin(S.yaw), Math.cos(S.yaw)); on.tour(null); }
+let wish = 0; export function stopTour() { wish++; if (!S.tour) return; S.tour = null; S.yaw = turned(S.yaw); on.tour(null); }
 export function tourAt(keys, t) {
   let i = 0; while (i < keys.length - 2 && keys[i + 1][0] <= t) i++;
   const p = (k) => keys[clamp(k, 0, keys.length - 1)], a = p(i - 1), b = p(i), c = p(i + 1), d = p(i + 2), h = c[0] - b[0], u = clamp((t - b[0]) / h, 0, 1), u2 = u * u, u3 = u2 * u;
