@@ -1,6 +1,6 @@
 # The Sun — Edvard Munch, 1910–11
 
-Build: `nice $PY paintings/sun/build.py` (after `. paintings/sun/env.sh`; one to two minutes, needs `source/sun.jpg`). `land.py` is the coast as a height map, `tour.sh` takes stills from the tour. The page part is `web/worlds/sun/world.js` and `shaders.js`; both are written by hand, everything else there comes from the build.
+Build: `nice $PY paintings/sun/build.py` (one to two minutes, needs `source/sun.jpg`). `land.py` is the coast as a height map, `tools/look.sh tour` takes stills from the tour. The page part is `web/worlds/sun/world.js` and `shaders.js`; both are written by hand, everything else there comes from the build.
 
 ## What is his
 - The view from the frame: every stroke of his canvas, cut out and set at its depth. `compare` from the painter's spot: 5.2/255.

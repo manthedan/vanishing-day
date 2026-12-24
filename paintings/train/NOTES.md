@@ -1,6 +1,6 @@
 # train: J. M. W. Turner, Rain, Steam and Speed, The Great Western Railway (1844)
 
-Rebuild: `. env.sh`, then `python build.py` (the storm, the train, the strokes) and `python build_sunset.py` (the Temeraire). `build.py labels` stops after the labels. `panorama.py` paints both skies all the way round, `look.py` makes labelled enlargements of the scan.
+Rebuild: `$PY build.py` (the storm, the train, the strokes) and `$PY build_sunset.py` (the Temeraire). `build.py labels` stops after the labels. `panorama.py` paints both skies all the way round.
 Served code: `world.js` (what happens when), `place.js` (heights, where one can stand), `build.js` (everything that stands still), `train.js`, `weather.js` (rain, steam, smoke, veils), `paint.js` (soft edges, the painted train), `sunset.js`.
 
 ## His, and mine

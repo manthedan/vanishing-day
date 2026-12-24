@@ -37,7 +37,7 @@
 - The Paris houses repeat along the street.
 
 ## Files and sources
-`. env.sh` first (Python, port, world), then `build.py` (it uses `pieces.py` and `paris.py`). `open.sh` loads the world, `lairs.sh` shows the tiger's places, `film.sh` the tour, `part.sh` the leaves, `walkers.js` and `tour.js` do the measuring.
+`$PY build.py` (it uses `pieces.py` and `paris.py`). `tools/look.sh tour` shows the tour, `walkers.js` and `tour.js` do the measuring.
 - *Surprised!*: National Gallery, London. Scan: Wikimedia Commons, "Henri Rousseau - Surprise!.jpg", public domain.
 - *Myself: Portrait – Landscape*: National Gallery Prague. Scan: Wikimedia Commons, "Henri Rousseau - Myself- Portrait – Landscape - Google Art Project.jpg", public domain.
 - `source/dream.jpg` (*The Dream*, public domain) was only looked at. Nothing from it is in the world.

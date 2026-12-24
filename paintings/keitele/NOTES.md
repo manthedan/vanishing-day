@@ -1,8 +1,8 @@
 # keitele: Akseli Gallen-Kallela, Lake Keitele (1905)
 
-Rebuild, from the project folder, after `. paintings/keitele/env.sh` (sets WORLD, PORT and the Python; the Python path in it is this machine's):
+Rebuild, from the project folder (`$PY` as in ENGINE.md):
 `nice $PY paintings/keitele/build.py` (canvas strokes, library, sky; 15 s with its caches), then `nice $PY paintings/keitele/lake.py` (the ribbons of wind and the rower's course).
-Compare: shoot `a` at "0,0,0,0", then `$PY paintings/keitele/check.py`. `plan.py` says what each part of the picture is, `sky.py` paints the sky map. `go` in `env.sh` walks for some seconds and takes a picture.
+Compare: shoot `a` at "0,0,0,0", then `$PY paintings/keitele/check.py`. `plan.py` says what each part of the picture is, `sky.py` paints the sky map.
 Served code: `web/worlds/keitele/world.js`.
 
 ## His, and mine

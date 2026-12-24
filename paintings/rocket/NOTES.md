@@ -23,7 +23,7 @@ James McNeill Whistler, London, 1875. Detroit Institute of Arts.
 | pavilion | `2,-6,2.8,.1` (`away:true`) |
 
 ## Making it again
-`. paintings/rocket/env.sh`, then with `nice $PY`: `build.py` (healing, cutting), `bridge.py` (second painting), `finish.py` (crowd, library, ground, export). `sheet.py` holds the stroke and speck sheets. `ride.sh OUT t1 .. t16` puts 16 moments of the guided walk on one sheet. `SHORE` in `plan.js` is read by `finish.py`: change it there and run `finish.py`.
+With `nice $PY`: `build.py` (healing, cutting), `bridge.py` (second painting), `finish.py` (crowd, library, ground, export). `sheet.py` holds the stroke and speck sheets. `tools/look.sh tour t1 t2 ..` takes stills of the guided walk. `SHORE` in `plan.js` is read by `finish.py`: change it there and run `finish.py`.
 
 `draw()` in `world.js` sets its own order: canvas, sky, bridge, reflections, figures and smoke from back to front, figures again into the depth only (so no lamp shines through them), gold.
 

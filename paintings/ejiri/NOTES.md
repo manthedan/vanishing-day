@@ -24,7 +24,7 @@ At the milestone (14.5, 56.5), eight sheets come down one by one, over about 13 
 - Eight other views: The Cleveland Museum of Art, CC0. 1930.189 (red Fuji), 1940.1002, 1985.325, 1940.999, 1940.997, 1940.998, 1940.1000, 1924.964. Details in `source/views/cma.json`.
 
 ## Building
-`. ./env.sh`, then masks.py, plate.py, maps.py, reeds.py, cards.py (uses figures.py), export.py. `cmp.py` compares `look/c0.png` with the scan.
+With `$PY` and WORLD=ejiri (see ENGINE.md): masks.py, plate.py, maps.py, reeds.py, cards.py (uses figures.py), export.py. `cmp.py` compares `look/c0.png` with the scan.
 
 ## Weak spots
 - People are flat cut-outs that turn to the visitor. They sway and flutter but take no steps.

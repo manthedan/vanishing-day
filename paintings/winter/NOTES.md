@@ -26,4 +26,4 @@ Front view against the scan: mean difference 3.5/255. Sixty walks from random pl
 - Far hills have a thin stair-stepped edge on some ridges when looked at closely.
 
 ## Files and sources
-Run `build.py` (it calls `picture.py`, `land.py` and `trees.py`; `env.sh` sets the Python and port). Scan: Wikimedia Commons, "Harald Sohlberg - Winter Night in the Mountains - Google Art Project.jpg", public domain. No other pictures used.
+Run `build.py` (it calls `picture.py`, `land.py` and `trees.py`). Scan: Wikimedia Commons, "Harald Sohlberg - Winter Night in the Mountains - Google Art Project.jpg", public domain. No other pictures used.

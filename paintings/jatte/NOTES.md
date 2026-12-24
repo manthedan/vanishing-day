@@ -38,7 +38,7 @@
 - On the last 3 m to the Bathers' spot the river goes through a blurry in-between state. From a few metres off that spot the bathers are thin reliefs too.
 
 ## Files and sources
-`env.sh` sets the Python and port; `l.sh` is `tools/look.sh` for this world only, use it instead. Rebuild with `build.py` (about 50 s). It reads what two earlier steps left in `build/`: run `stage1.py` again only if outlines in `figures.py` or `masks.py` change, and `bathers.py` only if the outlines of the Bathers change. People, trees and paths that are invented are lists in `island.py`. The shore is written twice, in `land.py` and `web/worlds/jatte/plan.js`: change both. Checks: `cmp.py` (after a shot `e` at "0,0,0,0"), `walktest.js`, `tourtest.js`, `tourshots.sh`.
+Rebuild with `$PY build.py` (about 50 s). It reads what two earlier steps left in `build/`: run `stage1.py` again only if outlines in `figures.py` or `masks.py` change, and `bathers.py` only if the outlines of the Bathers change. People, trees and paths that are invented are lists in `island.py`. The shore is written twice, in `land.py` and `web/worlds/jatte/plan.js`: change both. Checks: `cmp.py` (after a shot `e` at "0,0,0,0"), `walktest.js`, `tourtest.js` (both through `tools/look.sh eval`), `tools/look.sh tour`.
 
 Both scans are from Wikimedia Commons, marked public domain:
 - "Georges Seurat - A Sunday on La Grande Jatte -- 1884 - Google Art Project.jpg" (Art Institute of Chicago)
