@@ -26,6 +26,7 @@ float wave(vec2 p) { float a = .5 + .5 * sin(dot(p, vec2(.42, .17)) - uWind.y * 
 float bendAt(vec2 p) { return uWind.x * (.22 + .78 * wave(p)) + uWind.x * .10 * sin(dot(p, vec2(2.3, 1.7)) + uWind.y * 1.9); }
 vec3 treeSway(vec3 X) { float h = max(X.y - .5, 0.) / 6.; return vec3(1., -.12, .25) * (h * h * (.16 * bendAt(vec2(-1.6, 7.6)) + uWind.x * (.05 * sin(uWind.y * .8 + X.x) + .018 * sin(uWind.y * 3.1 + X.x * 3. + X.y * 2.)))); }
 `;
+const turn = 'vec3 turn(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }';
 const solidAlpha = `float edge(float a) { float w = max(fwidth(a) * .7, .05); return smoothstep(.45 - w, .45 + w, a); }`;
 
 // ---------- paper, sky and ground ----------
@@ -127,6 +128,7 @@ void main() {
 }`;
   const cardHead = `
 vec3 towards(vec3 X, vec3 P, float mv) { vec3 v = normalize(X - P); return normalize(mix(vec3(0., 0., 1.), v, smoothstep(.01, .35, mv))); }`;
+  const cutOut = head + solidAlpha + `uniform sampler2D uSprites; in vec2 vUV; in float vG; out vec4 o; void main() { vec4 c = texture(uSprites, vUV); float a = edge(c.a) * vG; if (a < .08) discard; o = vec4(c.rgb, a); }`;
   return {
     traced: [head + `${inputs(2)} uniform int uSeg; uniform sampler2D uGround; float hashOf;` + blade + `
 void main() {                                                         // the reeds he drew, each standing where its foot met the ground
@@ -172,7 +174,7 @@ ${inputs(3)} out vec2 vUV; out float vG;     // place, half width | direction, s
 void main() {
   vec3 P = deepEye(), X = a0.xyz, N = normalize(cross(a1.xyz, X - P)); float mv = shift(P, X); vG = a2.z > 0. ? smoothstep(a2.z, a2.z + .15, mv) * stepIn(P) : 1.;
   gl_Position = vG < .02 || gone(X) ? vec4(2., 2., 2., 1.) : stand(X + N * a0.w * a1.w + treeSway(X)); vUV = a2.xy;
-}`, head + solidAlpha + `uniform sampler2D uSprites; in vec2 vUV; in float vG; out vec4 o; void main() { vec4 c = texture(uSprites, vUV); float a = edge(c.a) * vG; if (a < .08) discard; o = vec4(c.rgb, a); }`],
+}`, cutOut],
     // ---------- the little shrine and the milestone: flat faces with inked edges ----------
     built: [head + `
 ${inputs(4)} out vec4 vF; out vec3 vC; out float vG, vN; flat out float vL;
@@ -189,7 +191,7 @@ void main() {
     // ---------- sheets of paper in the air ----------
     sheets: [head + `
 ${inputs(3)} out vec2 vQ; out vec3 vN, vX; flat out vec4 vI;       // place, size | turn | bend, twist, picture (or -1), here
-vec3 turn(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+${turn}
 vec3 leaf(vec2 p) { float a = p.x * .8 + p.y * .6, b = p.x * -.55 + p.y * .85; return vec3(p.x, p.y, a2.x * (a * a - .35) + a2.y * a * b + a2.x * .35 * sin(b * 4. + a2.y * 5.)); }
 void main() {
   int c = gl_VertexID / 6, i = gl_VertexID % 6; vec2 p = (vec2(c % 8, c / 8) + vec2(i == 1 || i == 3 || i == 4, i == 2 || i == 3 || i == 5)) / vec2(8., 4.) * 2. - 1.; vQ = p; p *= vec2(1., a2.z < 0. ? .72 : .672); const float h = .05;
@@ -211,10 +213,10 @@ void main() {
   vec3 ed = min(X - c + B * .5, c + B * .5 - X); float d = distance(X, P); vG = smoothstep(0., 1.5, min(ed.x, ed.z)) * smoothstep(0., .5, ed.y) * smoothstep(1., 3.5, uWind.w); float near = smoothstep(1.2, 2.6, d); if (k.y > .35 + .65 * exp(-dot(X.xz - vec2(0., 8.), X.xz - vec2(0., 8.)) / 700.)) vG = 0.;
   float a = uWind.y * (1.2 + k.z * 2.) + k.x * 6.3, b = uWind.y * .9 + h.y * 6.3; vec3 v = normalize(X - P), r = normalize(vec3(v.z, 0., -v.x)), u = cross(v, r); vec2 o = q * near * vec2(.040, .028) * (.7 + .7 * k.x); o.x *= .35 + .65 * abs(cos(b)); o = mat2(cos(a), sin(a), -sin(a), cos(a)) * o;
   vec4 R = uLeaf[gl_InstanceID % 18]; vUV = mix(R.xy, R.zw, q * .5 + .5); gl_Position = vG < .02 || gone(X) ? vec4(2., 2., 2., 1.) : stand(X + r * o.x + u * o.y);
-}`, head + solidAlpha + `uniform sampler2D uSprites; in vec2 vUV; in float vG; out vec4 o; void main() { vec4 c = texture(uSprites, vUV); float a = edge(c.a) * vG; if (a < .08) discard; o = vec4(c.rgb, a); }`],
+}`, cutOut],
     // ---------- the hat that never lands ----------
     hat: [head + `
-uniform vec4 uHat, uHatQ; out vec3 vL, vX; out vec3 vN; vec3 turn(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+uniform vec4 uHat, uHatQ; out vec3 vL, vX; out vec3 vN; ${turn}
 void main() { int i = gl_VertexID / 3, c = gl_VertexID % 3; float a = float(i + (c == 2 ? 1 : 0)) / 40. * 6.28318; vec3 p = c == 0 ? vec3(0., .19, 0.) : vec3(cos(a) * .30, 0., sin(a) * .30); vL = p; vec3 n = normalize(vec3(cos(a), 1.5, sin(a))); vN = turn(uHatQ, n); vec3 X = uHat.xyz + turn(uHatQ, p); vX = X; gl_Position = uHat.w < .02 || gone(uHat.xyz) ? vec4(2., 2., 2., 1.) : stand(X); }`, head + `
 uniform vec4 uHat; uniform sampler2D uExtra; in vec3 vL, vX, vN; out vec4 o;
 void main() {
