@@ -105,6 +105,68 @@ export default {
 
 **In the page**: `await portal.pose(x, z, yaw, pitch, { away: true, time: 20, steps: 0 })`. `z ≤ ZC` counts as outside looking in; `away: true` puts you behind or beside the frame inside the world. `time` sets the world's clock, `steps` runs that many seconds with you inside. `portal.worlds.get(name)`, `portal.quality`.
 
+## One thing at a time
+
+Things that happen by themselves are kept as one value that says what is going on and carries what belongs to it, never as flags side by side that could contradict each other: `s.storm = { is: 'flash', t, az }`, not `flashing`, `flashT` and `flashAz`. What follows from it is worked out (`glow(w)`), not kept. A single yes or no, a counter or a clock stays what it is. `reset()` puts the whole value back. In `tests/invariants/page/stories.js` there is a place for what must hold about it; try it just on either side of every distance and every number of seconds.
+
+How much of a world is on the graphics card (`w.card` in world.js; `w.ready`, `w.building` and `w.failed` are read from it):
+
+```mermaid
+stateDiagram-v2
+    [*] --> off
+    off --> hanging: build()
+    off --> failed: its files can't be had
+    hanging --> ready: all of it is there
+    hanging --> failed: it can't be built
+    hanging --> off: the card went
+    hanging --> dropped: free(), stop()
+    dropped --> off: it has stopped, and given everything back
+    dropped --> hanging: build(), which waits for that
+    ready --> off: free(), stop()
+    failed --> hanging: build()
+```
+
+The sound (`is` in sound.js; what is asked is whether the browser lets the page be heard):
+
+```mermaid
+stateDiagram-v2
+    [*] --> off
+    off --> asked: click
+    asked --> on: yes
+    asked --> off: click, or no
+    on --> off: click
+```
+
+The cat in the garden (`does` in cat.js). On its way home, or not, goes with all three:
+
+```mermaid
+stateDiagram-v2
+    [*] --> going
+    going --> sitting: it is there, or stuck for 4 s
+    sitting --> going: it has sat long enough, or shows you the way home
+    going --> fleeing: you are nearer than 1.45 m
+    sitting --> fleeing: you are nearer than 1.45 m
+    fleeing --> going: you are further than 3.4 m
+    fleeing --> sitting: it has reached its own door
+```
+
+The storm in the jungle (`storm`), and the painter in the harbour (`painter`, null until she comes):
+
+```mermaid
+stateDiagram-v2
+    [*] --> calm
+    calm --> flash: its time has come, and you are inside
+    flash --> calm: after 3.2 s, or you leave
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> null
+    null --> there: you are more than 13 m from where you came in
+    there --> there: you look again after more than 1.1 s (one stroke more)
+    there --> null: reset()
+```
+
 ## Before you say it is done
 
 - [ ] `compare` from "0,0,0,0" under ~6/255, no visible seams or specks; the view from the hall ("0.6,-4,-.05,0") looks like the painting.

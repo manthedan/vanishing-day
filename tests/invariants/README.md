@@ -2,12 +2,12 @@
 
 `tests/bugs/` holds what has gone wrong before. This holds what must be true of the museum in general: about worlds coming and going, walking, guided walks, drawing pictures inside pictures, files, and the buttons. Everything runs the real code in `web/`; nothing of it is copied here.
 
-    node tests/invariants/run.mjs                    everything, about three minutes
+    node tests/invariants/run.mjs                    everything, about four minutes
     node tests/invariants/run.mjs life wiring        these families
     node tests/invariants/run.mjs wiring --world sun one world (families that run in the page)
     node tests/invariants/run.mjs life --replay '…'  one case, as printed by a failure
     EVERY=1 node tests/invariants/run.mjs            every case there is, about forty minutes
-    node tests/invariants/witness.mjs                does every law notice when it is broken? about ten minutes
+    node tests/invariants/witness.mjs                does every law notice when it is broken? about a quarter of an hour
 
 A failure is made as small as it goes, and printed with the command that repeats it. The same seed gives the same cases.
 
