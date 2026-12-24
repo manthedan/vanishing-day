@@ -29,7 +29,7 @@ export const DEPTH = `${depthOf('.05')}
 // The flat ground counts as a little farther than it is, so that strokes standing on it are never cut off at the foot. h: height of the eye above it.
 float sunk(float k, float h) { float a = max(h, .05) / k; return max(h, .05) / max(a - .022, a * .22); }
 `;
-const vs = (D, mirror) => `
+const vs = (mirror) => `
 ${inputs(5)}
 ${MOVE}
 out vec3 vX; out vec2 vM; flat out vec2 vS; flat out vec3 vC; flat out vec2 vR;
@@ -44,7 +44,7 @@ void main() {
   vX = X; vM = q * a4.xy; vS = a4.xy; vec3 C = X; if (uMode == 0) C = E + (X - E) * flatten(max(X.z, ZC * .5));
   vec3 v = toView(C); vec4 c = proj(v); if (v.z > .1) { vec4 b = proj(vec3(v.xy, v.z * 1.0025 + .02)); c.z = b.z / b.w * c.w; } gl_Position = c;
 }`;
-export const washMain = (D, sh) => [sh.common(D) + vs(D, false), sh.common(D) + GUARD + `
+export const washMain = (D, sh) => [sh.common(D) + vs(false), sh.common(D) + GUARD + `
 in vec3 vX; in vec2 vM; flat in vec2 vS; flat in vec3 vC; flat in vec2 vR; out vec4 o;
 // One layer of flat dabs in the plane of the wash. Returns how light the uppermost one here is, and how warm.
 vec2 dab(vec2 m, vec2 g, float s, int n) {
@@ -68,7 +68,7 @@ void main() {
   }
   o = vec4(c, 1.);
 }`];
-export const washMirror = (D, sh) => [sh.common(D) + vs(D, true), sh.common(D) + `
+export const washMirror = (D, sh) => [sh.common(D) + vs(true), sh.common(D) + `
 in vec3 vX; in vec2 vM; flat in vec2 vS; flat in vec3 vC; flat in vec2 vR; out vec4 o;
 void main() { if (vX.y < ${f(SEA + .01)}) discard; float s = max(.4, 60. * fwidth(vM.x) + 60. * fwidth(vM.y)); o = vec4(vC * (.86 + .2 * vnoise(vM / vec2(s, s * .6) + vR.y * 57.)), 1.); }`];
 export const skyMirror = (D, sh) => [sh.common(D) + full, sh.common(D) + sh.rays + AIR + `

@@ -1,18 +1,16 @@
 // Berthe Morisot, The Harbor at Lorient. A still harbour in morning light, her sister Edma in white on the parapet, thin masts and their reflections.
 // The water is painted from what really stands above it, wherever you look from. Walk far enough, look back, and someone is painting where you came in.
-import { clamp, mix, ease, breathe } from '../../engine/gl.js';
-import { emptyArray } from '../../engine/world.js';
+import { clamp, mix, ease, breathe, UNIT, seenAt, cards, triangles, mirror } from '../../engine/gl.js';
+import { rings } from '../../engine/world.js';
 import { makePlan, keep, floor, MAP, MAPU, AIR, SEA, THICK, N } from './plan.js';
-import { Wash, washMain, washMirror, skyMirror, MOVE, GUARD, TURNED, DEPTH, MOVERS } from './wash.js';
-import { pool, touches, mirrorTarget } from './water.js';
+import { Wash, washMain, washMirror, skyMirror, MOVE, GUARD, TURNED, DEPTH } from './wash.js';
+import { pool, touches } from './water.js';
 import { town } from './town.js';
 import { makeMoving, stepMoving, EASEL } from './moving.js';
 import { pictures } from '../../museum.js';
-import { bristles, corner, edge, fromHall, full, inputs, through } from '../../engine/shaders.js';
+import { bristles, corner, edge, fromHall, full, inputs, swap, through } from '../../engine/shaders.js';
 
 let W = null;                                                              // this world, once it is laid out
-const swap = (s, a, b) => { if (!s.includes(a)) console.warn('harbour: the engine changed, look at', a); return s.replace(a, b); };
-const ROCKS = [21, 22, 23, 24, 25, 26, 27, 28, 29], F = 1600 * 3.2 / 3.6, { HOR } = pictures.harbour.frame;
 const fromFrame = (x, z) => Math.hypot(Math.max(Math.abs(x) - .5, 0), z - 2);
 
 // The bare ground between the strokes, and what grows or lies where.
@@ -46,6 +44,8 @@ async function screen(w) {
     return true;
   };
 }
+
+const dice = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 export default {
   ...pictures.harbour,
@@ -100,20 +100,20 @@ void main() {
   }`,
 
   programs(D, def, sh, R) {
-    const [vs, fs] = sh.canvasStrokes(D, def), [sv, sf] = sh.solidStrokes(D, def);
-    let c = swap(vs, 'uniform float uShow;', 'uniform vec4 uRock[9]; uniform float uShow;');
-    c = swap(c, 'vec3 h = hash3(ivec3(gl_InstanceID, 3, 9));', `float roll = 0.; int boat = int(a1.z) - 21; if (boat >= 0 && boat < 9) { vec4 r = uRock[boat]; roll = r.y * smoothstep(.5, 1., uT); vec2 p = X.xy - vec2(r.x, ${SEA}.); X.xy = vec2(r.x, ${SEA}. + r.z * smoothstep(.5, 1., uT)) + p + vec2(-p.y, p.x) * roll; }   // her boats rock at their moorings
-  vec3 h = hash3(ivec3(gl_InstanceID, 3, 9));`);
-    c = swap(c, 'g *= smoothstep(0., .15, uShow * 1.15 - h.y);', `if (a1.z == 7. || a1.z == 8.) g = 1. - smoothstep(-.08, .08, turned(X) + (h.x - .5) * .2 - .56); g *= smoothstep(0., .15, uShow * 1.15 - h.y);`); c = swap(c, 'void main() {', TURNED + 'void main() {');
-    c = swap(c, 'float cs = cos(sway)', 'if (a1.z == 3.) { float off = -13. - 7. * h.y * h.y - dot(X.xz - vec2(1.364, 4.), vec2(.819, -.574)); g *= mix(1., smoothstep(-.6, .6, off), smoothstep(.01, .06, moved(X)) * (1. - smoothstep(22., 32., dot(X.xz - vec2(1.364, 4.), vec2(.574, .819))))); } if (a1.z == 3.) slide = vec2(sin(uTime * .8 * uCalm + X.z * .21 + h.x * 5.) * len * .045, 0.) * live; sway -= roll; float cs = cos(sway)');
+    const [vs, fs] = sh.canvasStrokes(D, def), [sv, sf] = sh.solidStrokes(D, def), [gv, gf] = sh.groundStrokes(D, def, R);
+    const canvas = swap(vs, ['uniform float uShow;', 'uniform vec4 uRock[9]; uniform float uShow;'],
+      ['vec3 h = hash3(ivec3(gl_InstanceID, 3, 9));', `float roll = 0.; int boat = int(a1.z) - 21; if (boat >= 0 && boat < 9) { vec4 r = uRock[boat]; roll = r.y * smoothstep(.5, 1., uT); vec2 p = X.xy - vec2(r.x, ${SEA}.); X.xy = vec2(r.x, ${SEA}. + r.z * smoothstep(.5, 1., uT)) + p + vec2(-p.y, p.x) * roll; }   // her boats rock at their moorings
+  vec3 h = hash3(ivec3(gl_InstanceID, 3, 9));`],
+      ['g *= smoothstep(0., .15, uShow * 1.15 - h.y);', 'if (a1.z == 7. || a1.z == 8.) g = 1. - smoothstep(-.08, .08, turned(X) + (h.x - .5) * .2 - .56); g *= smoothstep(0., .15, uShow * 1.15 - h.y);'], ['void main() {', TURNED + 'void main() {'],
+      ['float cs = cos(sway)', 'if (a1.z == 3.) { float off = -13. - 7. * h.y * h.y - dot(X.xz - vec2(1.364, 4.), vec2(.819, -.574)); g *= mix(1., smoothstep(-.6, .6, off), smoothstep(.01, .06, moved(X)) * (1. - smoothstep(22., 32., dot(X.xz - vec2(1.364, 4.), vec2(.574, .819))))); } if (a1.z == 3.) slide = vec2(sin(uTime * .8 * uCalm + X.z * .21 + h.x * 5.) * len * .045, 0.) * live; sway -= roll; float cs = cos(sway)']);
     // the same strokes as the engine's solids, but every one belongs to a thing that moves
-    let m = swap(sv, 'uniform sampler2D uTab; uniform float uFull;', MOVE + GUARD.replace('float guard(', 'float guard2(') + TURNED + GUARD.replace('float guard(', 'float guard3(').replace('moved(X)', 'turned(X)') + 'uniform sampler2D uTab; uniform float uFull;'), cut = m.indexOf('void main() {'), head = m.slice(0, cut), body = m.slice(cut);
-    body = swap(body, 'vec3 X = a0.xyz;', `int mv = int(a3.w * .5 + .01); vec3 X = place(mv, a0.xyz); vec4 A1 = vec4(swing(mv, a1.xyz), a1.w), A2 = vec4(swing(mv, a2.xyz), a2.w); if (X.y < -900.) return; if (mv > 1 && dot(A2.xyz, A2.xyz) > .25 && dot(A2.xyz, uP - X) < 0.) return;`);
-    body = swap(body, 'if (a3.w < .5) g *= guard(X, L, seed);', 'if (mod(a3.w, 2.) < .5) g *= mv == 1 || mv == 2 ? guard3(X, L, seed, .40, .56) : guard2(X, L, seed, .15, .5);').replaceAll('a1.', 'A1.').replaceAll('a2.', 'A2.').replaceAll('swing(mv, A1.', 'swing(mv, a1.').replaceAll('swing(mv, A2.', 'swing(mv, a2.').replaceAll(', A1.w), A2 = vec4', ', a1.w), A2 = vec4').replace(', A2.w); if (X.y', ', a2.w); if (X.y');
-    body = swap(body, 'vTint = solidTint(', 'if (mv == 2) { float s = max(0., dot(normalize(A2.xyz), vec3(-.451, .621, -.641))); vSeed = seed; } vTint = (mv == 2 ? .80 + .30 * max(0., dot(normalize(A2.xyz), vec3(-.451, .621, -.641))) : 1.) * solidTint(');
-    const [gv, gf] = sh.groundStrokes(D, def, R), soft = swap(gf, 'o = vec4(t.rgb', 't.rgb = mix(t.rgb, textureLod(uAtlas, vUV, 4.).rgb, .8); o = vec4(t.rgb');
+    const guards = GUARD.replace('float guard(', 'float guard2(') + TURNED + GUARD.replace('float guard(', 'float guard3(').replace('moved(X)', 'turned(X)'), all = swap(sv, ['uniform sampler2D uTab; uniform float uFull;', MOVE + guards + 'uniform sampler2D uTab; uniform float uFull;']), cut = all.indexOf('void main() {');
+    const movers = all.slice(0, cut) + swap(all.slice(cut).replaceAll('a1.', 'A1.').replaceAll('a2.', 'A2.'),
+      ['vec3 X = a0.xyz;', 'int mv = int(a3.w * .5 + .01); vec3 X = place(mv, a0.xyz); vec4 A1 = vec4(swing(mv, a1.xyz), a1.w), A2 = vec4(swing(mv, a2.xyz), a2.w); if (X.y < -900.) return; if (mv > 1 && dot(A2.xyz, A2.xyz) > .25 && dot(A2.xyz, uP - X) < 0.) return;'],
+      ['if (a3.w < .5) g *= guard(X, L, seed);', 'if (mod(a3.w, 2.) < .5) g *= mv == 1 || mv == 2 ? guard3(X, L, seed, .40, .56) : guard2(X, L, seed, .15, .5);'],
+      ['vTint = solidTint(', 'if (mv == 2) { float s = max(0., dot(normalize(A2.xyz), vec3(-.451, .621, -.641))); vSeed = seed; } vTint = (mv == 2 ? .80 + .30 * max(0., dot(normalize(A2.xyz), vec3(-.451, .621, -.641))) : 1.) * solidTint(']);
     return {
-      canvas: [c, fs], ground: [gv, soft], movers: [head + body, sf], washMain: washMain(D, sh), washMirror: washMirror(D, sh), skyMirror: skyMirror(D, sh), pool: pool(D, sh), touches: touches(D, sh, R),
+      canvas: [canvas, fs], ground: [gv, swap(gf, ['o = vec4(t.rgb', 't.rgb = mix(t.rgb, textureLod(uAtlas, vUV, 4.).rgb, .8); o = vec4(t.rgb'])], movers: [movers, sf], washMain: washMain(D, sh), washMirror: washMirror(D, sh), skyMirror: skyMirror(D, sh), pool: pool(D, sh), touches: touches(D, sh, R),
       // the picture on her easel: this one, stroke by stroke
       easel: [sh.common(D) + `${inputs(2)}    // place on the picture, angle, length | width, number, shape, 1 = Edma herself
 uniform vec2 uCount; out vec2 vUV, vQ; out float vG, vSeed, vAsp; flat out float vHer;
@@ -137,43 +137,39 @@ void main() {
   },
 
   async setup(w) {
-    const s = w.state; W = w; s.solid = []; s.plan = await makePlan(w.scene); s.wash = new Wash(((q) => () => (q = (q * 16807) % 2147483647) / 2147483647)(7)); s.behind = w.scene.behind; delete w.scene.behind; await screen(w); await makeMoving(w, s.wash);
+    const s = w.state; W = w; s.solid = []; s.plan = await makePlan(w.scene); s.wash = new Wash(dice(7)); s.behind = w.scene.behind; delete w.scene.behind; await screen(w); await makeMoving(w, s.wash);
     const solid = s.solid; solid.push({ x: 1.72, z: 3.72, r: .52 }, { x: -.1, z: .3, r: .74, when: (q) => q.painter });
     // her canvas: a few hundred broad touches first, then the finer ones, Edma last of all
-    const C = w.canvasData, rnd = ((q) => () => (q = (q * 16807) % 2147483647) / 2147483647)(31), list = [], order = (k) => (k === 1 ? 0 : k === 19 || k === 20 ? 1 : k === 11 || k === 9 || k === 17 || k === 15 ? 1.6 : k === 10 ? 2 : k === 3 ? 1.2 : k === 4 ? 2.4 : k === 6 ? 2.8 : k >= 21 ? 3.4 : k === 8 ? 5 : k === 7 ? 4.6 : 3);
-    for (let i = 0; i < C.length / 8; i++) { if (!(i & 2047)) await breathe(); const o = i * 8, k = C[o + 6], p = k === 1 ? .008 : k === 3 ? .012 : k === 7 || k === 8 ? .075 : k >= 21 ? .075 : k === 10 || k === 11 ? .05 : k === 4 || k === 6 ? .022 : .05; if (rnd() > p) continue; const g = (k === 1 || k === 3 ? .62 : k === 7 || k === 8 ? .56 : k >= 21 ? .42 : .55) / Math.sqrt(p); const her = k === 7 || k === 8; list.push([her ? 4.6 + (k === 7 && C[o + 1] < 405 ? .3 + .3 * rnd() : .9 * (1 - Math.min(1, C[o + 3] * C[o + 4] / 900)) + .12 * rnd()) : order(k) + rnd() * .9, C[o], C[o + 1], -C[o + 2] * -1, C[o + 3] * g * (k >= 21 ? 1.2 : 1), C[o + 4] * g * (k >= 21 ? .5 : 1), her ? 1 : 0]); }
+    const C = w.canvasData, rnd = dice(31), list = [], order = (k) => (k === 1 ? 0 : k === 19 || k === 20 ? 1 : k === 11 || k === 9 || k === 17 || k === 15 ? 1.6 : k === 10 ? 2 : k === 3 ? 1.2 : k === 4 ? 2.4 : k === 6 ? 2.8 : k >= 21 ? 3.4 : k === 8 ? 5 : k === 7 ? 4.6 : 3);
+    for (let i = 0; i < C.length / 8; i++) { if (!(i & 2047)) await breathe(); const o = i * 8, k = C[o + 6], p = k === 1 ? .008 : k === 3 ? .012 : k === 7 || k === 8 ? .075 : k >= 21 ? .075 : k === 10 || k === 11 ? .05 : k === 4 || k === 6 ? .022 : .05; if (rnd() > p) continue; const g = (k === 1 || k === 3 ? .62 : k === 7 || k === 8 ? .56 : k >= 21 ? .42 : .55) / Math.sqrt(p); const her = k === 7 || k === 8; list.push([her ? 4.6 + (k === 7 && C[o + 1] < 405 ? .3 + .3 * rnd() : .9 * (1 - Math.min(1, C[o + 3] * C[o + 4] / 900)) + .12 * rnd()) : order(k) + rnd() * .9, C[o], C[o + 1], C[o + 2], C[o + 3] * g * (k >= 21 ? 1.2 : 1), C[o + 4] * g * (k >= 21 ? .5 : 1), her ? 1 : 0]); }
     list.sort((a, b) => a[0] - b[0]); s.easel = new Float32Array(list.length * 8); list.forEach(([, x, y, a, l, wd, her], i) => s.easel.set([x, y, a, Math.min(l, 260), Math.min(wd, 80), i, rnd(), her], i * 8)); s.easel0 = list.findIndex((r) => r[6]) + 3; s.easelMax = list.length - s.easel0; s.easelAt = (n) => { const i = Math.min(s.easel0 + n - 1, list.length - 1) * 8; return [s.easel[i] / 1600, s.easel[i + 1] / 937]; };
   },
   *solids(b, w) {
     // what stands hidden behind boats, roofs and Edma. The engine draws far strokes fewer and larger; these are made to come out at just the size they were given
-    const { rows, groups } = w.state.behind, { D } = w; for (const [i, [x, y, a, l, z, r, g, bl, kind]] of rows.entries()) { if (!(i & 255)) yield; const keep = clamp(26 / z, .2, 1); b.stroke([(x - D.W / 2) / D.F * z, D.EYE + (D.HOR - y) / D.F * z, z], [Math.cos(a), -Math.sin(a), 0], l / D.F * z * Math.sqrt(keep), { rgb: [r, g, bl], groups: groups[kind], pull: .85, hidden: true, rank: b.rnd() * keep * .95 }); }
+    const { rows, groups } = w.state.behind, { D } = w; for (const [i, [x, y, a, l, z, r, g, bl, kind]] of rows.entries()) { if (!(i & 255)) yield; const keep = clamp(26 / z, .2, 1); b.stroke(seenAt(D, x, y, z), [Math.cos(a), -Math.sin(a), 0], l / D.F * z * Math.sqrt(keep), { rgb: [r, g, bl], groups: groups[kind], pull: .85, hidden: true, rank: b.rnd() * keep * .95 }); }
     yield* town(b, w.state.wash, w);
   },
-  async build(w, { buffer, gl, UNIT, addTexture }) {
-    const s = w.state, t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, N, N, 0, gl.RGBA, gl.FLOAT, s.plan.map); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); addTexture(UNIT.uGround, t);
+  build(w, { buffer, gl, texture, addTexture }) {
+    const s = w.state; addTexture(UNIT.uGround, texture(s.plan.map, { data: [N, N], inner: gl.RGBA16F, near: false }));
     w.B.movers = buffer(s.moverData, [4, 4, 4, 4], true); w.B.wash = buffer(s.washData ??= s.wash.data, [4, 4, 4, 4, 4], true); w.B.easel = buffer(s.easel, [4, 4], true);
   },
   free({ state: s }) { s.mirror?.free(); s.mirror = null; },
-  uniforms(u, w, V, gl) {
-    const s = w.state; if (u['uMv[0]']) gl.uniform4fv(u['uMv[0]'], s.mv); if (u['uRock[0]']) { const r = s.rock ??= new Float32Array(36); for (const b of s.boats) if (b.kind) { const i = b.kind - 21; r[i * 4] = b.at[0]; r[i * 4 + 1] = b.a ?? 0; r[i * 4 + 2] = b.y ?? 0; } gl.uniform4fv(u['uRock[0]'], r); }
-  },
+  uniforms(u, { state: s }) { const r = s.rock ??= new Float32Array(36); if (u.uRock) for (const b of s.boats) if (b.kind) r.set([b.at[0], b.a ?? 0, b.y ?? 0], (b.kind - 21) * 4); return { uMv: s.mv, uRock: r }; },
   draw(w, V, gl) {
-    const s = w.state, { P, B } = w, inst = (b, n = b.n) => { gl.bindVertexArray(b.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); }, tri = (p) => { gl.bindVertexArray(emptyArray()); gl.drawArrays(gl.TRIANGLES, 0, 3); };
-    const live = V.mode === 1 || (V.t > .9 && V.pos[2] > .2);               // in the picture, or at its sill
+    const s = w.state, { P, B } = w, live = V.mode === 1 || (V.t > .9 && V.pos[2] > .2);                 // in the picture, or at its sill
     if (live) {                                                            // first the world upside down, small
-      const mw = Math.min(800, Math.max(320, Math.round(V.res[0] * .5))), mh = Math.max(2, Math.round(mw * V.res[1] / V.res[0])); if (!s.mirror || s.mirror.w !== mw || s.mirror.h !== mh || !gl.isTexture(s.mirror.t)) { s.mirror?.free(); s.mirror = mirrorTarget(gl, mw, mh); }
-      const fb = gl.getParameter(gl.FRAMEBUFFER_BINDING), down = (v) => [v[0], -v[1], v[2]], M = { ...V, mode: 1, pos: [V.pos[0], 2 * SEA - V.pos[1], V.pos[2]], r: down(V.r), u: down(V.u), f: down(V.f), res: [mw, mh], clip: [0, 0, 0, 1] };
-      gl.bindFramebuffer(gl.FRAMEBUFFER, s.mirror.fb); gl.viewport(0, 0, mw, mh); gl.disable(gl.STENCIL_TEST); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.clear(gl.DEPTH_BUFFER_BIT); gl.depthFunc(gl.ALWAYS); w.use(P.skyMirror, M); tri(); gl.clear(gl.DEPTH_BUFFER_BIT); gl.depthFunc(gl.LEQUAL); w.use(P.washMirror, M); inst(B.wash);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, V.res[0], V.res[1]); gl.enable(gl.STENCIL_TEST); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, s.mirror.t); gl.generateMipmap(gl.TEXTURE_2D);
+      const mw = Math.min(800, Math.max(320, Math.round(V.res[0] * .5))), mh = Math.max(2, Math.round(mw * V.res[1] / V.res[0])); if (!s.mirror || s.mirror.w !== mw || s.mirror.h !== mh || !gl.isTexture(s.mirror.t)) { s.mirror?.free(); s.mirror = mirror(UNIT.uExtra, mw, mh); }
+      const down = (v) => [v[0], -v[1], v[2]], M = { ...V, mode: 1, pos: [V.pos[0], 2 * SEA - V.pos[1], V.pos[2]], r: down(V.r), u: down(V.u), f: down(V.f), res: [mw, mh], clip: [0, 0, 0, 1] };
+      s.mirror.paint(() => { gl.depthFunc(gl.ALWAYS); w.use(P.skyMirror, M); triangles(); gl.clear(gl.DEPTH_BUFFER_BIT); gl.depthFunc(gl.LEQUAL); w.use(P.washMirror, M); cards(B.wash); });
     }
     if (V.t <= .3) return;
-    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); w.use(P.pool, V); tri(); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); w.use(P.washMain, V); inst(B.wash);
-    if (live) { const u = w.use(P.touches, V), C = 34; gl.bindVertexArray(emptyArray()); gl.uniform1i(u.uN, 2 * C + 2); gl.uniform1f(u.uCov, 7.5); for (let l = 0, R = 8; l < 7; l++, R *= 2) { gl.uniform1i(u.uLevel, l); gl.uniform1f(u.uCell, R / C); gl.uniform1f(u.uR0, R / 2); gl.uniform1f(u.uR1, R); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, (2 * C + 2) ** 2); } }
-    { const u = w.use(P.movers, V); gl.uniform1f(u.uFull, 26); inst(B.movers); }
-    if (V.mode === 1 && s.painter && Math.hypot(V.pos[0], V.pos[2]) < 60) { const u = w.use(P.easel, V), { grow: g, strokes: n } = s.painter; gl.uniform2f(u.uCount, s.easel0 + n - (g < 1 ? 1 : 0), g < 1 ? ease(0, 1, g) : 0); inst(B.easel, Math.min(B.easel.n, s.easel0 + n + 1)); }
+    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); w.use(P.pool, V); triangles(); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); w.use(P.washMain, V); cards(B.wash);
+    if (live) { w.use(P.touches, V, { uCov: 7.5 }); rings(P.touches, 7, 8, 34); }
+    w.use(P.movers, V, { uFull: 26 }); cards(B.movers);
+    if (V.mode === 1 && s.painter && Math.hypot(V.pos[0], V.pos[2]) < 60) { const { grow: g, strokes: n } = s.painter; w.use(P.easel, V, { uCount: [s.easel0 + n - (g < 1 ? 1 : 0), g < 1 ? ease(0, 1, g) : 0] }); cards(B.easel, Math.min(B.easel.n, s.easel0 + n + 1)); }
   },
   reset(w) { w.state.painter = null; },
-  step(w, dt, me, calm) { stepMoving(w, dt, me, calm); },
+  step: stepMoving,
 
   // in past Edma, round the frame, along the parapet, onto the bridge; there a look back; over to the town and its quay
   tour: [[0, .3, -2.56, -.06, 0], [3.4, 0, 0, 0, 0], [5.3, 0, 0, 0, 0], [8.2, .52, 1.95, .05, -.01], [10.6, .98, 2.6, .28, -.07], [13.6, 2.15, 2.35, -.35, -.1], [16.4, 2.95, 2.45, -.92, -.08], [19.4, 2.5, 1.1, -1.35, -.02], [22.6, .85, -.5, -1.9, 0], [27, -2.2, -3.9, -2.25, 0], [32, -5.9, -8.7, -2.0, .02], [34.8, -8.1, -10.55, -1.25, .02], [37.4, -10.5, -9.05, -.8, .01], [39.6, -11.9, -8.07, .0, -.02], [42.4, -12.7, -7.51, .74, -.05], [45.6, -13.0, -7.3, .76, -.05], [49.4, -15.8, -5.34, -.5, .01], [56, -23.6, .13, -.98, .05], [61.4, -30.4, 4.87, -.7, .05], [65, -32.7, 8, -.05, .01], [69, -32.0, 10.2, .46, -.03], [71.5, -31.8, 10.7, .52, -.04]],

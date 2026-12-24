@@ -51,7 +51,7 @@ function room(w, x, z) {
   let edge = .4; if (t > -46 && t < .9 && Math.abs(d) < 3) edge = Math.abs(t - T_BRIDGE) < BW ? .05 : mix(.76, .3, Math.exp(-(((z - 2) / 1.2) ** 4)));
   else if (wide > .3) edge = Math.max(edge, .8 * wide * (1 - ease(2.5, 4, wide)));      // a narrow bank is as steep as a wall: stay on top of it
   let f = sh - edge; if (z > 78 && x < -20) f = Math.min(f, sh - 1);
-  f = Math.max(f, Math.min(b + 1.2, BLEN + 1.2 - b, BW - .28 - Math.abs(c)), rect(x, z, STAIR, .3), Math.min(rect(x, z, STAGE, .32)), rect(x, z, { x0: -30.9, x1: -26, z0: 23.1, z1: 25.1 }, .3));
+  f = Math.max(f, Math.min(b + 1.2, BLEN + 1.2 - b, BW - .28 - Math.abs(c)), rect(x, z, STAIR, .3), rect(x, z, STAGE, .32), rect(x, z, { x0: -30.9, x1: -26, z0: 23.1, z1: 25.1 }, .3));
   f = Math.min(f, x + 88, 62 - x, z + 44, 152 - z);
   for (const q of s.solid) { const e = q.r !== undefined ? Math.hypot(x - q.x, z - q.z) - q.r - .28 : Math.max(Math.abs(x - q.x) - q.w, Math.abs(z - q.z) - q.d) - .3; if (e < f && !(q.when && !q.when(s))) f = e; }
   return f;

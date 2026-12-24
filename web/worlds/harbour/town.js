@@ -1,5 +1,5 @@
 // Everything that stands still round the harbour: the parapet and quays, the plank bridge, the town, the limes, the sheds and the far woods.
-import { clamp, mix, ease } from '../../engine/gl.js';
+import { clamp, mix, ease, lerp } from '../../engine/gl.js';
 import { vec } from '../../engine/brush.js';
 import { SEA, U, NN, THICK, onWall, top, T_BRIDGE, B0, BDIR, BLEN, BW, deckY, STAIR, STAGE, LAND0 } from './plan.js';
 const { add, unit, cross, dot, len } = vec, SUN = unit([-.45, .62, -.64]), UP = [0, 1, 0];
@@ -97,7 +97,7 @@ export function* town(b, q, w) {
   const k = new Kit(b, q), r = k.r, G = (x, z) => w.height(x, z), W = w.scene.water, plan = w.state.plan; let mark = b.out.length; const pause = () => { if (b.out.length - mark > 5600) { mark = b.out.length; return true; } return false; };
 
   // ---------- quay walls ----------
-  (w.state.tally ??= []).push(['quay walls', b.count]);
+  const count = (part) => w.state.tally.push([part, b.count]); w.state.tally = []; count('quay walls');
   const STONE = { groups: ['stone', 'ochre', 'dress'], vary: .16, up: .12, jitter: .12 };
   for (let i = 1; i < W.length; i++) {
     const [ax, az, s] = W[i], [bx, bz, s2] = W[(i + 1) % W.length], l = Math.hypot(bx - ax, bz - az); if (Math.abs(ax) > 130 || Math.abs(bx) > 130 || Math.max(az, bz) > 340 || Math.min(az, bz) < -90) continue;
@@ -118,7 +118,7 @@ export function* town(b, q, w) {
   for (const z of [-20, -8, 18, 34, 47, 84, 97, 110, 124, 138]) { const x = plan.at(-31, z)[0] < .6 ? -32.2 : -31.2, g = G(x, z); for (let i = 0; i < 16; i++) { const a = r() * 6.283; b.stroke([x + Math.sin(a) * .13, g + r() * .5, z + Math.cos(a) * .13], [0, 1, 0], .26, { groups: ['dark'], rgb: k.vary([74, 66, 56], .25) }); } for (let i = 0; i < 5; i++) b.stroke([x + (r() - .5) * .3, g + .52, z + (r() - .5) * .3], [1, 0, r() - .5], .26, { groups: ['dark', 'stone'], rgb: [112, 100, 82] }); }
 
   // ---------- the parapet ----------
-  (w.state.tally ??= []).push(['the parapet', b.count]);
+  count('the parapet');
   for (let t = -45, step; t < .3; t += step) {
     const near = t >= -9; step = near ? .5 : Math.min(3, Math.max(.3, (t < T_BRIDGE - BW - .2 ? T_BRIDGE - BW - .2 : -9) - t)); if (t >= T_BRIDGE - BW - .3 && t < T_BRIDGE + BW + .2) step = T_BRIDGE + BW + .2 - t; const e = Math.min(t + step, .32); if (Math.abs(t + step / 2 - T_BRIDGE) < BW + .2) { const [x, z] = onWall(t, 0); k.face([x, SEA - .1, z], [U[0] * step, 0, U[1] * step], [0, deckY(0) - SEA - .1, 0], [-NN[0], 0, -NN[1]], [150, 130, 98], { ...STONE, L: .8, per: 6.2, courses: .42, rag: 0 }); continue; }
     const p = (s, d, y) => { const [x, z] = onWall(s, d); return [x, y ?? top(z), z]; }, l = e - t, u = [U[0] * l, 0, U[1] * l], size = near ? .2 : .36, g = Math.min(plan.at(...onWall(t, 1))[1], plan.at(...onWall(e, 1))[1]) - .05, n = [NN[0], 0, NN[1]], N = n.map((v) => -v), ya = p(t, 0)[1], yb = p(e, 0)[1], y = Math.min(ya, yb), low = (q) => { q[1] -= .012; return q; };
@@ -134,7 +134,7 @@ export function* town(b, q, w) {
   { const { x0, x1, z0, z1, y } = LAND0, c = [146, 126, 96]; k.face([x0, y, z0], [x1 - x0, 0, 0], [0, 0, z1 - z0], UP, c, { ...STONE, L: .4, per: 30, rag: 0 }); k.face([x0, SEA - .1, z1], [x1 - x0 - .4, 0, 0], [0, y - SEA + .1, 0], [0, 0, 1], c, { ...STONE, L: .7, per: 7, rag: 0 }); k.face([x0, SEA - .1, z0], [x1 - x0, 0, 0], [0, y - SEA + .1, 0], [0, 0, -1], c, { ...STONE, L: .7, per: 7, rag: 0 }); k.face([x0, SEA - .1, z0], [0, 0, z1 - z0], [0, y - SEA + .1, 0], [-1, 0, 0], c, { ...STONE, L: .7, per: 7, rag: 0 }); }
 
   // ---------- the plank bridge ----------
-  (w.state.tally ??= []).push(['the plank bridge', b.count]);
+  count('the plank bridge');
   {
     const side = [BDIR[1], 0, -BDIR[0]], P = (s, c, y) => [B0[0] + BDIR[0] * s + side[0] * c, y, B0[1] + BDIR[1] * s + side[2] * c], D = [BDIR[0], 0, BDIR[1]], step = BLEN / 20;
     for (let i = 0; i < 20; i++) { const s = i * step, e = s + step, a = deckY(s), c = deckY(e); q.quad(P(s, -BW, a - .02), P(e, -BW, c - .02), P(e, BW, c - .02), P(s, BW, a - .02), lit([168, 144, 104], UP), { rag: 0 }); for (const v of [-1, 1]) { q.quad(P(s, v * BW, a - .34), P(e, v * BW, c - .34), P(e, v * BW, c), P(s, v * BW, a), lit([128, 104, 74], side.map((x) => x * v)), { rag: 0 }); for (let j = 0; j < 4; j++) k.dab(P(s + r() * step, v * (BW + .01), mix(a, c, .5) - .05 - r() * .26), [D[0], (c - a) / step, D[2]], 1.1, .13, side.map((x) => x * v), k.vary([126, 102, 72], .2), ['earth', 'ochre']); } }
@@ -143,7 +143,7 @@ export function* town(b, q, w) {
     for (const v of [-1, 1]) for (const [h, t] of [[.96, .04], [.5, .025]]) for (let i = 0; i < 12; i++) { const s = i * BLEN / 12, e = s + BLEN / 12; k.rod(P(s, v * BW * 1.02, deckY(s) + h), P(e, v * BW * 1.02, deckY(e) + h), t, [166, 142, 104], { L: 1.1 }); } yield;
   }
   // ---------- the steps and the landing stage ----------
-  (w.state.tally ??= []).push(['the steps and the landing stage', b.count]);
+  count('the steps and the landing stage');
   {
     const { x0, x1, z0, z1 } = STAIR, n = 11, g = plan.at(-32, 24)[1];
     for (let i = 0; i < n; i++) { const a = mix(x0, x1, i / n), c = mix(x0, x1, (i + 1) / n), y = mix(g, STAGE.y + .1, i / (n - 1)), o = { ...STONE, L: .55, per: 12, rag: 0 }; k.face([a, y, z0], [c - a + .04, 0, 0], [0, 0, z1 - z0], UP, [198, 176, 134], { ...o, dir: () => [0, 1] }); k.face([c, y - .24, z0], [0, 0, z1 - z0], [0, .24, 0], [1, 0, 0], [146, 126, 92], { ...o, up: 0, per: 9 }); for (const [z, s] of [[z0, -1], [z1, 1]]) k.face([a, SEA - .1, z], [c - a + .02, 0, 0], [0, y - SEA + .1, 0], [0, 0, s], [170, 148, 108], { ...STONE, L: .5, per: 7, rag: 0 }); }
@@ -154,7 +154,7 @@ export function* town(b, q, w) {
   }
 
   // ---------- the town ----------
-  (w.state.tally ??= []).push(['the town', b.count]);
+  count('the town');
   const list = [], side = (o) => list.push(o), X = -48, walls = [C.cream, C.grey, C.white, C.pink, C.tan, C.cream, [226, 214, 190], [208, 200, 186]], tiles = [C.slate, C.slate2, C.slate, C.mauve, C.slate2, C.tile], shut = [[150, 162, 166], [122, 138, 128], [226, 220, 204], [138, 150, 168], [168, 150, 128]];
   const row = [[-39.5, -30.5], [-30.5, -21.5], [-21.5, -12], [-12, -3.6], [-3.6, 4.5], [11.5, 20.2], [20.2, 29], [29, 36.8], [36.8, 46], [50, 58.6], [58.6, 67.4], [67.4, 76], [76, 86]];
   row.forEach(([a, c], i) => side({ x: X + (i % 3 === 1 ? .15 : i % 4 === 3 ? -.35 : 0), z: (a + c) / 2, w: c - a, d: 8.6 + (i % 3), h: 6.4 + [1.3, 0, 2.3, .6, 1.6, .9, 2.6, .2, 1.8, .4, 2.1, 0, 1.2][i], rh: 2.6 + [.4, 1, 0, .8, .5, .2, .9, .4, .7, 1, .3, .8, .2][i], y: G(X, (a + c) / 2), wall: walls[(i * 3 + 1) % 8], tile: tiles[(i * 2 + 1) % 6], roof: ['long', 'gable', 'long', 'hip', 'long', 'hip', 'long', 'gable', 'long', 'long', 'hip', 'gable', 'long'][i], floors: i % 3 === 2 ? 3 : 2, bays: c - a > 8.8 ? 4 : 3, shop: [4, 6, 8].includes(i) ? 1 + (i % 4 === 0) : 0, shutter: shut[i % 5], sides: [1, (i === 4 || i === 8 || i === 12) ? 2 : 1, 1, (i === 5 || i === 9 || i === 0) ? 2 : 1], detail: 1, chimney: 1 + (i % 2) }));
@@ -178,12 +178,12 @@ export function* town(b, q, w) {
   // the view at the end of the street: a chapel
   { const y = G(-90, 8); house(k, { x: -91.5, z: 8, w: 9, d: 14, h: 6.4, rh: 4.2, y, wall: [238, 230, 206], tile: C.slate, roof: 'gable', bays: 0, chimney: 0 }); for (let i = 0; i < 12; i++) k.dab([-91.4, y + 1.5 + r() * .7, 8 + (r() - .5) * 1.2], UP, 1.8, .5, [1, 0, 0], k.vary([92, 78, 62], .2), ['earth', 'dark']); for (let i = 0; i < 14; i++) { const a = r() * 6.28; k.dab([-91.4, y + 6.6 + Math.sin(a) * .62, 8 + Math.cos(a) * .62], [0, Math.cos(a), -Math.sin(a)], .5, .2, [1, 0, 0], k.vary([104, 116, 142], .2), ['roof', 'water_blue']); } k.rod([-93, y + 10, 8], [-93, y + 14.5, 8], .5, [226, 216, 190], { groups: ['white', 'dress'], L: 1 }); k.rod([-93, y + 14.2, 8], [-93, y + 18.5, 8], .16, [96, 100, 112], { groups: ['roof'], L: 1 }); }
   yield;
-  w.state.tally.push(['limes', b.count]);
+  count('limes');
   // the limes along the quay
   for (let z = -26; z < 70; z += 32.4) { if (z > 0 && z < 12) continue; for (let i = 0; i < 6; i++) { const zz = z + i * 5.4; if (zz > 1.4 && zz < 14.6) continue; limes(k, w, -41.4, zz, zz + 1, {}); if (pause()) yield; } } for (let z = 71.2; z < 235; z += 5.4) { limes(k, w, -41.4, z, z + 1, { dense: z < 120 ? .9 : .5 }); if (pause()) yield; }
 
   // ---------- small things on the quays ----------
-  (w.state.tally ??= []).push(['small things on the quays', b.count]);
+  count('small things on the quays');
   const barrel = (x, z, s = 1, y = G(x, z)) => { for (let i = 0; i < 7; i++) { const p = (j, h) => { const a = j / 7 * 6.283; return [x + Math.sin(a) * .26 * s, y + h * .85 * s, z + Math.cos(a) * .26 * s]; }, a = (i + .5) / 7 * 6.283; q.quad(p(i, 0), p(i + 1, 0), p(i + 1, 1), p(i, 1), lit([146, 112, 74], [Math.sin(a), 0, Math.cos(a)]), { rag: 0 }); } const out = (a, t, R = .27 + .05 * Math.sin(t * Math.PI)) => [x + Math.sin(a) * R * s, y + t * .85 * s, z + Math.cos(a) * R * s], N = (a) => [Math.sin(a), 0, Math.cos(a)];
     for (let i = 0; i < 48; i++) { const a = (i + .4 * r()) / 16 * 6.283, t = [.2, .5, .8][i / 16 | 0], bend = (.5 - t) * .30; k.dab(out(a, t), [Math.sin(a) * bend, 1, Math.cos(a) * bend], .42 * s, .15 * s, N(a), k.vary(lit([176, 138, 94], N(a)), .13), ['ochre', 'earth']); }
     for (const t of [.14, .36, .66, .88]) for (let i = 0; i < 10; i++) { const a = (i + .3 * r()) / 10 * 6.283; k.dab(out(a, t, .315 + .04 * Math.sin(t * Math.PI)), [Math.cos(a), 0, -Math.sin(a)], .25 * s, .05 * s, N(a), k.vary(lit([98, 86, 70], N(a)), .14), ['earth', 'dark']); }
@@ -197,7 +197,7 @@ export function* town(b, q, w) {
   for (const [x, z, o] of [[-37.6, 19.5, { head: [238, 234, 224] }], [-37, 20.1, { dress: [150, 156, 172], head: [214, 186, 128] }], [-43.6, 31, { man: true, dress: [84, 78, 70], head: [60, 58, 62] }], [-39.4, -14, { apron: [206, 204, 200] }], [-38.4, 57, { man: true, dress: [104, 96, 82], head: [70, 66, 66] }], [-37.8, 57.5, { dress: [112, 84, 78] }], [-46.4, 24.4, { dress: [90, 100, 130], apron: [226, 222, 210] }], [-60, 7.2, { dress: [74, 70, 80] }], [-39, 79, {}], [-38, 88, { man: true, dress: [80, 74, 66], head: [60, 58, 60] }], [-37.4, 88.6, { dress: [120, 110, 110] }], [-38.5, 101, { dress: [66, 90, 82] }], [-39, 118, {}], [20, 96, { man: true, dress: [90, 84, 76], head: [70, 66, 62] }], [22.4, 97, { dress: [90, 98, 128] }]]) { folk(k, w.scene.walker, x, G(x, z), z, o); w.state.solid.push({ x, z, r: .22 }); } yield;
 
   // ---------- the near bank: grass, gorse and a few trees ----------
-  (w.state.tally ??= []).push(['the near bank: grass, gorse and a few trees', b.count]);
+  count('the near bank: grass, gorse and a few trees');
   for (const [cx, cz, n, size] of [[13, -21, 3, 1.35], [-3, -33, 3, 1.2], [34, -13, 2, 1.4], [51, 14, 4, 1.4], [40, 37, 2, 1.2], [53, 58, 3, 1.4], [46, 86, 3, 1.2], [-24, -41, 2, 1.1], [31, -38, 3, 1.5], [60, -12, 2, 1.5]]) for (let i = 0; i < n; i++) {
     const a = i * 2.2 + cx, x = cx + Math.sin(a) * 2.9 * (i ? 1 : .2) * size, z = cz + Math.cos(a) * 3.3 * (i ? 1 : .2) * size, s = size * (.72 + .4 * r()); if (plan.at(x, z)[0] < 3) continue; tree(k, x, G(x, z), z, s, { trunk: 1 + .6 * r(), tall: .85 + .5 * r() }); w.state.solid.push({ x, z, r: .24 * s });
     if (i % 2 === 0) { const bx = x + 1.6 * s, bz = z + 1.2; bush(k, bx, G(bx, bz), bz, 1.5 * s, 1.1 * s, 1.2 * s); w.state.solid.push({ x: bx, z: bz, r: 1.1 * s }); } if (pause()) yield;
@@ -205,14 +205,13 @@ export function* town(b, q, w) {
   for (let i = 0; i < 56; i++) { const x = mix(4, 62, r()), z = mix(-42, 92, r()), g = plan.at(x, z); if (g[0] < 7 || Math.hypot(x - 8, z - 8) < 9 || list.some((h) => h.x !== undefined && Math.hypot(x - h.x, z - h.z) < 9)) continue; const s = .5 + 1.1 * r() * r(); bush(k, x, G(x, z), z, s * 1.2, s, s, r() < .3 ? [156, 140, 82] : [104, 106, 70]); if (s > .75) w.state.solid.push({ x, z, r: s * .8 }); if (pause()) yield; }
 
   // ---------- the distance ----------
-  (w.state.tally ??= []).push(['the distance', b.count]);
+  count('the distance');
   const far = (make) => { const own = b.stroke; b.stroke = (p, d, L, o) => own.call(b, p, d, L / 2.24, { ...o, rank: r() * .19 }); make(); delete b.stroke; };
   const deg = (a) => a * 180 / Math.PI, wood = (az) => { const a = deg(az), s = Math.abs(a); return (a > 58 && a < 108 ? 2.2 : a > -36 && a <= 40 ? 0 : a > 40 && a <= 58 ? 2 + (a - 40) * .1 : a >= 108 && a < 130 ? mix(2.2, 8, (a - 108) / 22) : 9.5) * (.8 + .22 * Math.sin(az * 17) + .16 * Math.sin(az * 41 + 1)); };
-  far(() => b.band(152, (az) => -.6, (az) => wood(az) * (.86 + .28 * r()), { L: 3.4, per: .5, groups: ['leaf', 'roof', 'grass'], dir: () => (r() < .5 ? [1, .3] : [.4, 1]), jitter: .5, skip: (az) => wood(az) < .1, colour: (az, t) => k.vary(mix3([104, 108, 88], [132, 136, 112], t * .7 + .3 * r()), .1) })); yield;
+  far(() => b.band(152, -.6, (az) => wood(az) * (.86 + .28 * r()), { L: 3.4, per: .5, groups: ['leaf', 'roof', 'grass'], dir: () => (r() < .5 ? [1, .3] : [.4, 1]), jitter: .5, skip: (az) => wood(az) < .1, colour: (az, t) => k.vary(lerp([104, 108, 88], [132, 136, 112], t * .7 + .3 * r()), .1) })); yield;
   for (let i = 0; i < 120; i++) { const a0 = i / 120 * 2 * Math.PI - Math.PI, a1 = (i + 1) / 120 * 2 * Math.PI - Math.PI, h = wood((a0 + a1) / 2); if (h > .5) q.quad([Math.sin(a0) * 156, -1, Math.cos(a0) * 156], [Math.sin(a1) * 156, -1, Math.cos(a1) * 156], [Math.sin(a1) * 156, h * .86, Math.cos(a1) * 156], [Math.sin(a0) * 156, h * .86, Math.cos(a0) * 156], [104, 106, 84], { rag: 1.4 }); }
   const hill = (az) => { const a = deg(az); return a < -62 || a > 46 ? 0 : (6.6 + 1.5 * Math.sin(az * 9 + 1) + 1.1 * Math.sin(az * 23)) * ease(-62, -40, a) * (1 - ease(20, 46, a)); };
-  far(() => b.band(334, -3.4, (az) => hill(az), { L: 9, per: .075, groups: ['roof', 'stone', 'leaf'], dir: () => [1, .12], jitter: .3, skip: (az) => hill(az) < .3, colour: (az, t) => k.vary(mix3([128, 122, 100], [124, 122, 116], t), .1) }));
+  far(() => b.band(334, -3.4, hill, { L: 9, per: .075, groups: ['roof', 'stone', 'leaf'], dir: () => [1, .12], jitter: .3, skip: (az) => hill(az) < .3, colour: (az, t) => k.vary(lerp([128, 122, 100], [124, 122, 116], t), .1) }));
   for (let i = 0; i < 60; i++) { const a0 = mix(-62, 46, i / 60) * Math.PI / 180, a1 = mix(-62, 46, (i + 1) / 60) * Math.PI / 180, h = hill((a0 + a1) / 2); if (h > .4) q.quad([Math.sin(a0) * 338, -3.2, Math.cos(a0) * 338], [Math.sin(a1) * 338, -3.2, Math.cos(a1) * 338], [Math.sin(a1) * 338, h * .9, Math.cos(a1) * 338], [Math.sin(a0) * 338, h * .9, Math.cos(a0) * 338], [124, 119, 104], { rag: 2 }); }
 }
-const mix3 = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
 function bushy(b, x, y, z, s, r) { for (let i = 0; i < 20; i++) b.stroke([x + (r() - .5) * s * 1.8, y + s * .36, z + (r() - .5) * s], [(r() - .5) * 1.1, 1, (r() - .5) * .6], s * (.6 + .6 * r()), { W: s * (.08 + .06 * r()), groups: ['grass'], rgb: [128 + 40 * r(), 116 + 26 * r(), 56], sway: .6 }); }

@@ -1,7 +1,7 @@
 // What moves: boats at their moorings, the parasol in her hand, people on the quay, gulls, and Berthe with her brush.
-import { clamp, mix, ease, random, breathe } from '../../engine/gl.js';
+import { clamp, mix, ease, breathe } from '../../engine/gl.js';
 import { Brush, vec } from '../../engine/brush.js';
-import { SEA, STAGE } from './plan.js';
+import { SEA } from './plan.js';
 import { MOVERS } from './wash.js';
 import { Kit, lit } from './town.js';
 const { add, unit, cross, dot, sub } = vec, UP = [0, 1, 0];
@@ -53,7 +53,7 @@ function boat(k, o, turn) {
     if (m === o.masts[0]) { q.rod([L * .5, rim(1), 0], on(m.h * .94), .014, [128, 116, 102]); if (L > 8) { q.rod([L * .5, rim(1), 0], on(m.h * .7), .014, [128, 116, 102]); k.rod([L * .42, rim(.92), 0], [L * .5 + 2.2 * big, rim(1) + .9 * big, 0], .07 * big, T, { L: 1 }); } } else q.rod(on(m.h * .92), add([o.masts[0].x, 0, 0], [(o.masts[0].lean ?? 0) * o.masts[0].h, 1, 0].map((x, i) => (i === 1 ? o.masts[0].h * .92 : x))), .012, [128, 116, 102]);
     for (const [y, w] of m.yards ?? []) { const c = on(y); k.rod([c[0] + .1, c[1] - .06, -w], [c[0] + .1, c[1] + .1, w], .07 * big ** .5, [156, 122, 90], { L: 1.4 }); if (w > 2.5) for (let i = 0; i < 13; i++) b.stroke([c[0] + .1, c[1] + .16 + r() * .08, (r() - .5) * 2 * w * .9], [0, .08 * (r() - .5), 1], .8, { W: .22, groups: ['dress', 'stone', 'white'], rgb: k.vary([198, 186, 160], .12) }); for (const v of [-1, 1]) q.rod([c[0], c[1], v * w], on(Math.min(y + w * .9, m.h)), .01, [140, 128, 112]); }
     if (m.boom) { const [y, w] = m.boom, a = [m.x, y0 + y - .3, 0], c = [m.x - w, y0 + y, 0], g = on(y0 + y + (m.h - y0) * .42); k.rod(a, c, .06 * big, T); k.rod(on(y0 + y + (m.h - y0) * .34), [m.x - w * .72, g[1] + 1.1 * big, 0], .045 * big, T); const S = m.sail; for (let i = 0; i < 34 * big; i++) { const t = r(); b.stroke([mix(a[0], c[0], t), mix(a[1], c[1], t) + .1 + .16 * r() * big, (r() - .5) * .2 * big], [1, .1 * (r() - .5) - .06, 0], .7 * big * (.6 + .6 * r()), { groups: S[0] > 170 ? ['white', 'dress'] : ['stone', 'earth', 'brick'], rgb: k.vary(S, .1) }); } for (let i = 0; i < 22 * big; i++) { const t = r(); b.stroke([m.x - .16 * big - r() * .3 * big, mix(a[1], g[1], t), (r() - .5) * .12], [.12 * (r() - .5) - .05, 1, 0], .9 * big, { groups: S[0] > 170 ? ['white', 'dress'] : ['stone', 'earth', 'brick'], rgb: k.vary(S, .1), sway: .15 }); } q.quad([m.x - .5 * big, a[1], 0], [m.x, a[1], 0], [m.x, g[1], 0], [m.x - .12, g[1], 0], S, { kind: 1 }); }
-    if (m.wing) { const S = m.wing, w = L * .46; for (const v of [0]) for (let i = 0; i < 90; i++) { const t = r(), u = r() * (1 - t * .8); b.stroke([m.x - .1 - u * w, 1.4 + t * (m.h - 1.9), .25 * Math.sin(u * 3)], [.1, 1, 0], 1.7, { groups: ['white', 'dress', 'ochre'], rgb: k.vary(S.map((x) => x * (.86 + .16 * u)), .08) }); } q.quad([m.x - w, 1.5, .1], [m.x - .1, 1.4, 0], [m.x - .1, m.h - .4, 0], [m.x - w * .2, m.h - .7, .05], S, { rag: .2 }); q.quad([m.x + .1, 1.2, 0], [L * .5, rim(1), 0], [m.x + .2, m.h * .86, 0], [m.x + .1, m.h * .86, 0], S.map((x) => x * .94), { rag: .1 }); for (let i = 0; i < 30; i++) { const t = r(), u = r() * (1 - t); b.stroke([m.x + .2 + u * (L * .5 - m.x), 1.2 + t * m.h * .74, 0], [.3, 1, 0], 1.3, { groups: ['white', 'dress'], rgb: k.vary(S, .08) }); } }
+    if (m.wing) { const S = m.wing, w = L * .46; for (let i = 0; i < 90; i++) { const t = r(), u = r() * (1 - t * .8); b.stroke([m.x - .1 - u * w, 1.4 + t * (m.h - 1.9), .25 * Math.sin(u * 3)], [.1, 1, 0], 1.7, { groups: ['white', 'dress', 'ochre'], rgb: k.vary(S.map((x) => x * (.86 + .16 * u)), .08) }); } q.quad([m.x - w, 1.5, .1], [m.x - .1, 1.4, 0], [m.x - .1, m.h - .4, 0], [m.x - w * .2, m.h - .7, .05], S, { rag: .2 }); q.quad([m.x + .1, 1.2, 0], [L * .5, rim(1), 0], [m.x + .2, m.h * .86, 0], [m.x + .1, m.h * .86, 0], S.map((x) => x * .94), { rag: .1 }); for (let i = 0; i < 30; i++) { const t = r(), u = r() * (1 - t); b.stroke([m.x + .2 + u * (L * .5 - m.x), 1.2 + t * m.h * .74, 0], [.3, 1, 0], 1.3, { groups: ['white', 'dress'], rgb: k.vary(S, .08) }); } }
     if (o.flag && m === o.masts[0]) for (let i = 0; i < 9; i++) b.stroke([-L * .5 - .1 - r() * .9, rim(0) + 1.2 + r() * .7, (r() - .5) * .1], [1, .2, 0], .5, { groups: ['roof', 'warm', 'brick', 'water_blue'], rgb: k.vary(r() < .4 ? o.flag : r() < .5 ? [226, 220, 206] : [104, 116, 168], .1), sway: 1 });
   }
 }
@@ -111,12 +111,12 @@ export async function makeMoving(w, wash) {
     await tag(g, () => { for (let i = 0; i < 16; i++) one([(r() - .5) * .5, (r() - .5) * .10, (r() - .5) * .12], [1, .1, 0], .28, .09, k.vary([244, 240, 226], .06)); for (let i = 0; i < 4; i++) one([-.32 - r() * .08, .01, (r() - .5) * .08], [1, 0, 0], .2, .08, [222, 220, 210]); one([.32, .0, 0], [1, -.1, 0], .12, .035, [216, 170, 80]); });
     for (const v of [-1, 1]) await tag(g + (v < 0 ? 1 : 2), () => { for (let i = 0; i < 20; i++) { const t = r(); one([.06 - t * t * .22 + (r() - .5) * .10, .02 * Math.sin(t * 3), v * (.05 + t * .72)], [-.18 - t * .3, 0, v], .3, .09, k.vary(t > .88 ? [92, 90, 92] : t > .45 ? [206, 210, 212] : [232, 230, 220], .05)); } });
   }
-  s.moverData = b.data; return b.count;
+  s.moverData = b.data;
 }
 
 // Move everything on. me: the visitor, or null.
 export function stepMoving(w, dt, me, calm) {
-  const s = w.state, M = s.mv, t = w.time, c = calm; if (!M) return;
+  const s = w.state, M = s.mv, t = w.time, c = calm;
   for (const o of s.boats) { const a = o.rock * c * (Math.sin(t * .62 + o.seed) + .5 * Math.sin(t * 1.13 + o.seed * 2.1)), y = .028 * c * Math.sin(t * .8 + o.seed * 1.3), C = Math.cos(a), D = Math.sin(a), { c: k, d } = o; o.a = a; o.y = y; mat(M, o.id, [C * k, -D, -C * d, o.at[0], D * k, C, -D * d, SEA + y, d, 0, k, o.at[1]]); }
   mat(M, ID.parasol, about(s.parasol.c, s.parasol.ax, t * .10 * c + .35 * Math.sin(t * .23) * c));
   for (const [i, q] of s.walkers.entries()) { const wait = me && Math.hypot(me.x - q.x, me.z - q.z - Math.sign(q.v) * .6) < 1.3; q.go = (q.go ?? 1) + ((wait ? 0 : 1) - (q.go ?? 1)) * Math.min(1, dt * 3); q.z += q.v * dt * q.go * c ** .5; if (q.z > q.b) q.v = -Math.abs(q.v); if (q.z < q.a) q.v = Math.abs(q.v); q.face = (q.face ?? Math.sign(q.v)) + (Math.sign(q.v) - (q.face ?? 1)) * Math.min(1, dt * 1.5); q.f = (q.f ?? i) + Math.abs(q.v) * dt * q.go * 4.4; const h = Math.PI / 2 * (1 - q.face), C = Math.cos(h), D = Math.sin(h), l = .028 * Math.sin(q.f), y = w.height(q.x, q.z) + .022 * Math.abs(Math.sin(q.f)); mat(M, ID.walker + i, [C, l, D, q.x, 0, 1, 0, y, -D, 0, C, q.z]); }
@@ -130,7 +130,7 @@ export function stepMoving(w, dt, me, calm) {
   if (!s.painter && me && Math.hypot(me.x, me.z) > 13) s.painter = { away: look ? 0 : 9, strokes: 0, grow: 1, hand: [0, 0] }; const p = s.painter; mat(M, ID.berthe, p ? SAME : AWAY);
   if (p) {
     if (!look) p.away += dt; else { if (p.away > 1.1) { p.strokes = Math.min(p.strokes + 1, s.easelMax); p.grow = 0; } p.away = 0; } p.grow = Math.min(1, p.grow + dt / 1.5);
-    const q = s.easelAt?.(p.strokes) ?? [0, 0], work = p.grow < 1 ? 1 : .35 + .35 * Math.sin(t * .45), aim = [E.c[0] + (q[0] - .5) * E.w, E.c[1] + (.5 - q[1]) * E.h], h = p.hand; h[0] += (clamp((aim[0] - .10) * .85, -.42, .26) - h[0]) * Math.min(1, dt * 2.4); h[1] += (clamp((aim[1] - .75) * 1.0, -.14, .2) * work - h[1]) * Math.min(1, dt * 2.4);
+    const q = s.easelAt(p.strokes), work = p.grow < 1 ? 1 : .35 + .35 * Math.sin(t * .45), aim = [E.c[0] + (q[0] - .5) * E.w, E.c[1] + (.5 - q[1]) * E.h], h = p.hand; h[0] += (clamp((aim[0] - .10) * .85, -.42, .26) - h[0]) * Math.min(1, dt * 2.4); h[1] += (clamp((aim[1] - .75) * 1.0, -.14, .2) * work - h[1]) * Math.min(1, dt * 2.4);
     const el = [.215, .60, .03], a = about(el, [0, 1, 0], h[0] * 1.1), m = about(el, [1, 0, 0], -h[1] * 1.15 - .02 * Math.sin(t * 2.1) * work), mul = (A, B) => [0, 1, 2].flatMap((i) => [0, 1, 2, 3].map((j) => A[i * 4] * B[j] + A[i * 4 + 1] * B[4 + j] + A[i * 4 + 2] * B[8 + j] + (j === 3 ? A[i * 4 + 3] : 0))); mat(M, ID.arm, mul(a, m));
   } else mat(M, ID.arm, AWAY);
 }

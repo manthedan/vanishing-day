@@ -67,12 +67,3 @@ void main() {                                                            // a we
   float m = min((1. - abs(x) - .30 * br) * vAsp.x, 1. - abs(y) - .34 * br2 - .35 * x * x); m = min(m, (dry + .55 - .75 * abs(x)) * 1.4); m = min(m, (vG * 1.35 - (x * .5 + .5) - .3 * br) * vAsp.x);
   float ${edge} vec2 uv = vUV; o = vec4(mix(texture(uAtlas, uv).rgb, textureLod(uAtlas, uv, 3.).rgb, .35) * vTint, a);
 }`];
-
-// The small upside-down picture the water is painted from.
-export function mirrorTarget(gl, w, h) {
-  const t = gl.createTexture(), z = gl.createRenderbuffer(), fb = gl.createFramebuffer(); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, t); const levels = 1 + Math.floor(Math.log2(Math.max(w, h)));
-  gl.texStorage2D(gl.TEXTURE_2D, levels, gl.RGBA8, w, h); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-  gl.bindRenderbuffer(gl.RENDERBUFFER, z); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h); const old = gl.getParameter(gl.FRAMEBUFFER_BINDING);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, z); gl.bindFramebuffer(gl.FRAMEBUFFER, old);
-  return { t, z, fb, w, h, free() { gl.deleteTexture(t); gl.deleteRenderbuffer(z); gl.deleteFramebuffer(fb); } };
-}
