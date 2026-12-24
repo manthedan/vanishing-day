@@ -25,7 +25,8 @@ export function compile([vs, fs], name = '') {
     busy: () => !!parallel && !gl.isContextLost() && !gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR),
     done() {
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { if (gl.isContextLost()) return null; const log = sh.map((o) => gl.getShaderInfoLog(o)).join('') + gl.getProgramInfoLog(p); console.error('SHADER', name, log); throw new Error(`shader ${name}: ${log}`); }
-      sh.forEach((o) => gl.deleteShader(o)); const u = {}, how = {}; for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const { name, type, size } = gl.getActiveUniform(p, i), n = name.replace('[0]', ''); u[n] = gl.getUniformLocation(p, name); how[n] = type === gl.FLOAT && size > 1 ? 'uniform1fv' : TOLD[type] ?? 'uniform1i'; }
+      sh.forEach((o) => gl.deleteShader(o)); const u = {}, how = {};
+      for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const { name, type, size } = gl.getActiveUniform(p, i), n = name.replace('[0]', ''); u[n] = gl.getUniformLocation(p, name); how[n] = type === gl.FLOAT && size > 1 ? 'uniform1fv' : TOLD[type] ?? 'uniform1i'; }
       // Tells the shader numbers by the names it has for them, while it is the one in use. What it doesn't ask for is passed over.
       const tell = (values) => { for (const k in values) if (u[k]) gl[how[k]](u[k], values[k]); };
       gl.useProgram(p); tell(UNIT); return { p, u, tell };
@@ -36,11 +37,15 @@ export function compile([vs, fs], name = '') {
 // src: a picture, or with data: [width, height] a list of numbers, four to a pixel. mips: smaller ones for far away. near: only ever one pixel, nothing in between.
 export function texture(src, { data, mips = !data, near = !!data, inner = data ? gl.RGBA32F : gl.RGBA8, ...wrap } = {}) {
   const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
-  if (data) gl.texImage2D(gl.TEXTURE_2D, 0, inner, ...data, 0, gl.RGBA, gl.FLOAT, src); else if (src.data) gl.texImage2D(gl.TEXTURE_2D, 0, inner, src.width, src.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, src.data); else gl.texImage2D(gl.TEXTURE_2D, 0, inner, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  if (data) gl.texImage2D(gl.TEXTURE_2D, 0, inner, ...data, 0, gl.RGBA, gl.FLOAT, src);
+  else if (src.data) gl.texImage2D(gl.TEXTURE_2D, 0, inner, src.width, src.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, src.data);
+  else gl.texImage2D(gl.TEXTURE_2D, 0, inner, gl.RGBA, gl.UNSIGNED_BYTE, src);
   return finish(t, { mips, near, ...wrap });
 }
 // How the texture bound last is read: made smaller, made larger, and past its sides.
-export function sampled(min, mag = gl.LINEAR, wrapX = gl.CLAMP_TO_EDGE, wrapY = gl.CLAMP_TO_EDGE) { for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, min], [gl.TEXTURE_MAG_FILTER, mag], [gl.TEXTURE_WRAP_S, wrapX], [gl.TEXTURE_WRAP_T, wrapY]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
+export function sampled(min, mag = gl.LINEAR, wrapX = gl.CLAMP_TO_EDGE, wrapY = gl.CLAMP_TO_EDGE) {
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, min], [gl.TEXTURE_MAG_FILTER, mag], [gl.TEXTURE_WRAP_S, wrapX], [gl.TEXTURE_WRAP_T, wrapY]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+}
 function finish(t, { mips = true, near = false, wrapX, wrapY }) {
   if (mips) gl.generateMipmap(gl.TEXTURE_2D); sampled(near ? gl.NEAREST : mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR, near ? gl.NEAREST : gl.LINEAR, wrapX, wrapY);
   const an = mips && gl.getExtension('EXT_texture_filter_anisotropic'); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 4);
@@ -51,7 +56,9 @@ export async function textureInSteps(src, how = {}) {
   const { width: w, height: h } = src, t = gl.createTexture(), rows = Math.max(64, 2 ** 20 / w | 0), bind = () => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); }; bind(); gl.texStorage2D(gl.TEXTURE_2D, how.mips === false ? 1 : 1 + Math.log2(Math.max(w, h)) | 0, gl.RGBA8, w, h);
   for (let y = 0; y < h; y += rows) {
     bind(); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); const n = Math.min(rows, h - y);
-    if (src.data) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, n, gl.RGBA, gl.UNSIGNED_BYTE, src.data, y * w * 4); else { gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, n, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); } await caughtUp(); if (gl.isContextLost()) return t;
+    if (src.data) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, n, gl.RGBA, gl.UNSIGNED_BYTE, src.data, y * w * 4);
+    else { gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, n, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); }
+    await caughtUp(); if (gl.isContextLost()) return t;
   }
   bind(); finish(t, how); await caughtUp(); return t;
 }
@@ -73,7 +80,8 @@ export function mirror(slot, w, h) {
   return {
     t, w, h, free() { gl.deleteTexture(t); gl.deleteRenderbuffer(z); gl.deleteFramebuffer(fb); },
     paint(draw) {
-      const was = gl.getParameter(gl.FRAMEBUFFER_BINDING), port = gl.getParameter(gl.VIEWPORT); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h); gl.disable(gl.STENCIL_TEST); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); draw();
+      const was = gl.getParameter(gl.FRAMEBUFFER_BINDING), port = gl.getParameter(gl.VIEWPORT);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h); gl.disable(gl.STENCIL_TEST); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); draw();
       gl.bindFramebuffer(gl.FRAMEBUFFER, was); gl.viewport(...port); gl.enable(gl.STENCIL_TEST); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); look(); gl.generateMipmap(gl.TEXTURE_2D);
     },
   };
@@ -99,7 +107,8 @@ export const file = (url) => got(url, 'blob');
 // Raw numbers ('x.bin') travel as text ('x.bin.json', packed by tools/pack_bins.py), because a hosted page may not serve raw files. Gives back the bytes of x.bin.
 export async function numbers(url) {
   const t = (await got(`${url}.json`, 'text')).trim().slice(1, -1), parts = [];
-  if (Uint8Array.fromBase64) parts.push(Uint8Array.fromBase64(t)); else for (let i = 0; i < t.length; i += 65536) { const s = atob(t.slice(i, i + 65536)), d = new Uint8Array(s.length); for (let j = 0; j < s.length; j++) d[j] = s.charCodeAt(j); parts.push(d); await breathe(3); }
+  if (Uint8Array.fromBase64) parts.push(Uint8Array.fromBase64(t));
+  else for (let i = 0; i < t.length; i += 65536) { const s = atob(t.slice(i, i + 65536)), d = new Uint8Array(s.length); for (let j = 0; j < s.length; j++) d[j] = s.charCodeAt(j); parts.push(d); await breathe(3); }
   // First how long a row is, then the first byte of every row, the second of every row, ...
   const d = new Uint8Array(await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), row = d[0], all = new Uint8Array(d.length - 1);
   for (let j = 0, at = 1; j < row; j++) for (let i = j; i < all.length; i += row) all[i] = d[at++]; return all.buffer;

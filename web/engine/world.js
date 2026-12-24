@@ -42,7 +42,11 @@ export class World {
   load(tick) {
     return this.loading ??= (async () => {
       await this.bring(tick); await Promise.all([this.on.scene, this.on.canvas]); await this.prepare(); await Promise.all(Object.keys(this.on).filter((k) => !BIG.has(k)).map((k) => this.on[k])); await this.def.setup?.(this);
-      if (this.def.solids || this.scene.behind) { const b = this.brush = new Brush(this.scene.atlas, { hidden: (p, L) => this.hidden(p, L) }); await this.layBehind(b); const job = this.def.solids?.(b, this); if (job?.next) while (!job.next().done) await breathe(); this.solidData = b.data; this.brush = null; }
+      if (this.def.solids || this.scene.behind) {
+        const b = this.brush = new Brush(this.scene.atlas, { hidden: (p, L) => this.hidden(p, L) });
+        await this.layBehind(b); const job = this.def.solids?.(b, this); if (job?.next) while (!job.next().done) await breathe();
+        this.solidData = b.data; this.brush = null;
+      }
       await this.all; this.laid = true; return this;
     })().catch((e) => { console.error('world', this.name, e); throw e; });
   }
@@ -57,7 +61,11 @@ export class World {
       for (let j = Math.max(0, j0 - r); j <= j1; j++) for (let i = Math.max(0, i0 - r); i <= i1; i++) if (z > near[j * GW + i]) near[j * GW + i] = z;
     }
     this.files.canvas = null; await breathe();
-    if (S.atlas) { const [AW, AH] = S.atlas.size, t = this.tab = new Float32Array(512 * 2 * 4); if (S.atlas.strokes.length > 512) throw new Error('at most 512 strokes in a library'); S.atlas.strokes.forEach(([x, y, w, h, r, g2, b], i) => { t.set([(x + .5) / AW, (y + .5) / AH, (w - 1) / AW, (h - 1) / AH], i * 4); t.set([r / 255, g2 / 255, b / 255, AH / AW], (512 + i) * 4); }); }
+    if (S.atlas) {
+      const [AW, AH] = S.atlas.size, t = this.tab = new Float32Array(512 * 2 * 4);
+      if (S.atlas.strokes.length > 512) throw new Error('at most 512 strokes in a library');
+      S.atlas.strokes.forEach(([x, y, w, h, r, g2, b], i) => { t.set([(x + .5) / AW, (y + .5) / AH, (w - 1) / AW, (h - 1) / AH], i * 4); t.set([r / 255, g2 / 255, b / 255, AH / AW], (512 + i) * 4); });
+    }
     await this.on.sky; if (this.files.sky && this.def.sky !== false) this.skyData = await this.makeSky(this.def.sky ?? {});
   }
   // paint.py's behind(): what is hidden behind the things in front, so that no hole opens when the visitor walks round them.
@@ -106,7 +114,9 @@ export class World {
   async #hang({ jobs, ahead, gone, over, tasks }) {
     const wait = (p) => Promise.race([p, over]), laid = this.load(); laid.catch(() => {}); await wait(this.bring()); if (gone()) return; const { D, def, files, on } = this;
     const PICTURES = [[UNIT.uPaint, 'paint'], [UNIT.uAtlas, 'atlas'], [UNIT.uSprites, 'sprites'], [UNIT.uSky, 'sky', { mips: false, wrapX: gl.REPEAT }], [UNIT.uGround, 'ground', { mips: false }]].filter(([, k]) => on[k]), room = gate(hand ? 1 : 3), pen = gate(1);      // on a phone never more than one unpacked at a time, as they are big
-    const put = async (u, i, o) => { if (gone()) return i.close?.(); await breathe(1); const t = await textureInSteps(i, o); i.close?.(); if (gone()) return gl.deleteTexture(t); this.tex[o?.first ? 'unshift' : 'push']([u, t]); return t; };
+    const put = async (u, i, o) => {
+      if (gone()) return i.close?.(); await breathe(1); const t = await textureInSteps(i, o); i.close?.(); if (gone()) return gl.deleteTexture(t); this.tex[o?.first ? 'unshift' : 'push']([u, t]); return t;
+    };
     const T = async (u, k, o) => { await wait(on[k]); if (gone()) return; await room(async () => { if (gone()) return; const i = await unpack(files[k], hand && BIG.has(k) ? 2048 : 0); await pen(() => put(u, i, o)); }); };
     tasks.push(...PICTURES.map((p) => T(...p))); for (const t of tasks) t.catch(() => {});
     const texts = (solids, sky, sprites) => {
@@ -115,13 +125,18 @@ export class World {
       return Object.assign(text, def.programs?.(D, def, sh, R));                      // a world may bring its own instead of one of these: compile only what will be used
     };
     // What the shaders will most likely say; once the strokes are laid it is certain, and what turned out differently is compiled again.
-    await wait(on.scene); if (gone()) return; let text = {}; try { text = texts(def.solids || files.scene.behind, on.sky && def.sky !== false, on.sprites); } catch { /* it needs what setup() finds out */ } for (const k in text) { jobs[k] = compile(text[k], k); await caughtUp(); if (gone()) return; }
-    await wait(laid); if (gone()) return; const own = Object.keys(def.files ?? {}).filter((k) => on[k] && !this.read.has(k) && !PICTURES.some((p) => p[1] === k) && /\.(jpg|webp)$/.test(def.files[k])); ahead.add(...own.map((k) => files[k]));
-    const sure = texts(this.solidData?.length, this.skyData, this.spriteData); for (const k in jobs) if (!sure[k] || sure[k].join() !== text[k].join()) { jobs[k].drop(); delete jobs[k]; } for (const k in sure) jobs[k] ??= compile(sure[k], k);
+    await wait(on.scene); if (gone()) return; let text = {}; try { text = texts(def.solids || files.scene.behind, on.sky && def.sky !== false, on.sprites); } catch { /* it needs what setup() finds out */ }
+    for (const k in text) { jobs[k] = compile(text[k], k); await caughtUp(); if (gone()) return; }
+    await wait(laid); if (gone()) return;
+    const own = Object.keys(def.files ?? {}).filter((k) => on[k] && !this.read.has(k) && !PICTURES.some((p) => p[1] === k) && /\.(jpg|webp)$/.test(def.files[k])); ahead.add(...own.map((k) => files[k]));
+    const sure = texts(this.solidData?.length, this.skyData, this.spriteData); for (const k in jobs) if (!sure[k] || sure[k].join() !== text[k].join()) { jobs[k].drop(); delete jobs[k]; }
+    for (const k in sure) jobs[k] ??= compile(sure[k], k);
     await Promise.all(tasks); if (gone()) return; this.tex = PICTURES.flatMap(([u]) => this.tex.filter((t) => t[0] === u)); if (this.tab) this.tex.push([UNIT.uTab, texture(this.tab, { data: [512, 2] })]);
     while (!gone() && Object.values(jobs).some((j) => j.busy())) await new Promise((r) => setTimeout(r, 12)); if (gone()) return;
     const P = {}; for (const k in jobs) { P[k] = jobs[k].done(); await caughtUp(); if (gone()) return; }
-    const B = { canvas: buffer(this.canvasData, [4, 4], true) }; if (this.solidData?.length) B.solids = buffer(this.solidData, [4, 4, 4, 4], true); if (this.skyData) B.sky = buffer(this.skyData, [4, 4, 1], true); if (this.spriteData) B.sprites = buffer(this.spriteData, [4, 4, 4], true, gl.DYNAMIC_DRAW);
+    const B = { canvas: buffer(this.canvasData, [4, 4], true) };
+    if (this.solidData?.length) B.solids = buffer(this.solidData, [4, 4, 4, 4], true); if (this.skyData) B.sky = buffer(this.skyData, [4, 4, 1], true);
+    if (this.spriteData) B.sprites = buffer(this.spriteData, [4, 4, 4], true, gl.DYNAMIC_DRAW);
     // hang: another of the world's own pictures, by its name in files, into the slot of that name or number; most: its longest side; first: this is what shows of the world from across the hall, instead of the painting; the rest as for texture(). Gives back the texture, or nothing when the world was given up meanwhile.
     this.P = P; this.B = B; await def.build?.(this, { UNIT, texture, buffer, unpack: (blob, most) => ahead.take(blob, most), addTexture: (u, t) => this.tex.push([u, t]), hang: async (slot, k, { most, ...o } = {}) => put(UNIT[slot] ?? slot, await ahead.take(files[k], most), o) });
   }
