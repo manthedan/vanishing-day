@@ -140,7 +140,7 @@ export const WITNESSES = [
   ['card', 'in a tab that nobody looks at', [GL, 'turns.push(r); bell.port2.postMessage(0);', 'setTimeout(r);']],
   ['card', 'in a tab that nobody looks at', [GL, '!document.hidden && ', '']],
   ['card', 'nothing is on the card that no world knows of', [GL, ' gl.deleteSync(s);', '']],
-  ['card', 'whoever asked for a world hears about it', [GL, ' === gl.UNSIGNALED)', ' !== gl.SIGNALED)'], [GL, '!gl.isContextLost() && gl.getSync', 'gl.getSync']],
+  ['card', 'what is under way comes to an end', [GL, ' === gl.UNSIGNALED)', ' !== gl.SIGNALED)'], [GL, '!gl.isContextLost() && gl.getSync', 'gl.getSync']],
   ['card', 'it can always be hung again', [WORLD, "if (is === 'hanging') return done;", "if (is === 'hanging' || is === 'failed') return Promise.resolve(done);"]],
   ['stories', 'the painter works behind your back', ['worlds/harbour/moving.js', 'p.away = 0; }', '}'], 'harbour', { story: 'the painter works behind your back' }],
   ['stories', 'the painter works behind your back', ['worlds/harbour/moving.js', 'if (p.away > 1.1)', 'if (p.away > 1)'], 'harbour', { story: 'the painter works behind your back' }],
