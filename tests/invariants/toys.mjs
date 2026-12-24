@@ -31,5 +31,6 @@ export const files = (url) => (url.endsWith('canvas.json') ? canvas : url.endsWi
 export function toys(kinds, inner = []) {
   const defs = {}, hall = kinds.map((k, i) => { const n = `${k}${i}`; defs[n] = KINDS[k](n); return n; }), inside = {};
   if (inner.length) inside[hall[0]] = inner.map((k, i) => { const n = `in${k}${i}`; defs[n] = KINDS[k](n); return { world: n, at: [i ? 9 : -9, 12], yaw: i ? 1.2 : -1.2 }; });
-  return { defs, museum: { hall, inside }, files };
+  const pictures = Object.fromEntries(Object.keys(defs).map((n) => [n, { frame: { H: 900, HOR: 400, HW: 1.8, EYE: 2 }, about: { who: 'who', title: n, when: '', lines: [] } }]));
+  return { defs, museum: { hall, inside, pictures }, files };
 }

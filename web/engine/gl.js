@@ -57,7 +57,9 @@ export function buffer(data, layout, instanced, usage = gl.STATIC_DRAW) {
 }
 // Long jobs call this now and then, so the picture on screen keeps moving while a new world is prepared.
 let since = performance.now(); export async function breathe(ms = 6) { if (performance.now() - since < ms) return; await new Promise((r) => setTimeout(r)); since = performance.now(); }
-const got = (url, how) => fetch(url).then((r) => { if (!r.ok) throw new Error(`${url} (${r.status})`); return r[how](); });
+// index.html has asked for the first picture already, before there was any code (window.early).
+const ask = async (url) => { const r = window.early?.[url]; if (!r) return fetch(url); delete window.early[url]; return r.catch(() => fetch(url)); };
+const got = (url, how) => ask(url).then((r) => { if (!r.ok) throw new Error(`${url} (${r.status})`); return r[how](); });
 export const file = (url) => got(url, 'blob');
 // Raw numbers ('x.bin') travel as text ('x.bin.json', see tools/pack_bins.py), because a hosted page may not serve raw files.
 export async function numbers(url) {

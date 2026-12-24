@@ -60,7 +60,7 @@ The slow steps are cached in `build/cache`, so a rerun with unchanged labels tak
 
 ## museum.js
 
-What the hall must know of a picture before its world has come. The hall opens with this and `flat.jpg` alone; the world's own module and its other files follow when you come near.
+What the hall must know of a picture before its world has come. The hall opens with this and `flat.jpg` alone; the world's own module and its other files follow when you come near. Until then a world knows only its `frame` and `about` (`w.def`); `await w.learn()` brings the rest, and `w.load()` does so by itself. The first name in `hall` is the picture visitors start in front of: the lines at the top of `index.html` ask for its files before there is any code, so change them with it.
 
 ```js
 export const pictures = {

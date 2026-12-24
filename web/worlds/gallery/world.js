@@ -1,6 +1,6 @@
 // The gallery: one long white hall under a skylight. Pictures hang low enough to step over the frame.
 // The first hangs on the end wall you start in front of, the last on the far end wall, and the rest face each other down the sides.
-import { gl, UNIT, program, texture, buffer, dims, inward, outward, clamp } from '../../engine/gl.js';
+import { gl, UNIT, texture, buffer, dims, inward, outward, clamp } from '../../engine/gl.js';
 import { common } from '../../engine/shaders.js';
 import { mesh, drawMesh } from '../../engine/frame.js';
 
@@ -13,12 +13,12 @@ export function poses(n) {                                             // where 
 }
 const benches = (rows) => rows < 2 ? [[3.6, -2.6]] : Array.from({ length: Math.floor(rows / 2) }, (_, i) => [0, FIRST - BAY * (2 * i + .5)]);
 
-function room(hung, { Z0, rows }) {
+function room(hung, { Z0, rows, list }) {
   const { v, quad, box } = mesh();
-  const wall = (i, half, floorY = 0) => {                              // the stretch of wall that belongs to picture i. u, v = place on the wall from the picture's centre line
-    const h = hung[i], p = h?.pose ?? { x: 0, z: i ? Z0 + 3.2 : 0, yaw: i ? Math.PI : 0 }, P = (x, y, z = 3.2) => outward(p, [x, y, z]), n = [-Math.sin(p.yaw), 0, -Math.cos(p.yaw)];
+  const wall = (i, half) => {                                          // the stretch of wall that belongs to picture i. u, v = place on the wall from the picture's centre line
+    const h = hung[i], p = list[i], P = (x, y, z = 3.2) => outward(p, [x, y, z]), n = [-Math.sin(p.yaw), 0, -Math.cos(p.yaw)];
     const part = (x0, y0, x1, y1) => x1 > x0 && y1 > y0 && quad(P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1), n, 100 + i, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]), [a, b] = half;
-    if (!h) return part(-a, floorY, b, H); const { HW, YB, YT } = h.D.hung; part(-a, 0, -HW, H); part(HW, 0, b, H); part(-HW, 0, HW, YB); part(-HW, YT, HW, H);
+    if (!h) return part(-a, 0, b, H); const { HW, YB, YT } = h.D.hung; part(-a, 0, -HW, H); part(HW, 0, b, H); part(-HW, 0, HW, YB); part(-HW, YT, HW, H);
     const c = i % 4, r = i >> 2, uv = [[c / 4, (r + 1) / 6], [(c + 1) / 4, (r + 1) / 6], [(c + 1) / 4, r / 6], [c / 4, r / 6]]; quad(P(HW + .52, 1.2, 3.194), P(HW + 1.12, 1.2, 3.194), P(HW + 1.12, 1.62, 3.194), P(HW + .52, 1.62, 3.194), n, 200 + i, uv);
   };
   const n = hung.length; wall(0, [X, X]); if (n > 1) wall(n - 1, [X, X]); else quad([-X, 0, Z0], [X, 0, Z0], [X, H, Z0], [-X, H, Z0], [0, 0, 1], 0);
@@ -37,7 +37,7 @@ function room(hung, { Z0, rows }) {
 }
 function labels(hung) {
   const c = document.createElement('canvas'), W = 640, L = 448; c.width = W * 4; c.height = L * 6; const x = c.getContext('2d'); x.fillStyle = '#f6f3ec'; x.fillRect(0, 0, c.width, c.height); x.textBaseline = 'alphabetic';
-  hung.forEach((h, i) => { if (!h) return; const { who, title, when, lines } = h.about, x0 = (i % 4) * W + 46; let y = (i >> 2) * L + 78; const say = (t, font, col, step) => { x.font = font; x.fillStyle = col; x.fillText(t, x0, y, W - 80); y += step; };
+  hung.forEach((h, i) => { if (!h) return; const { who, title, when, lines } = h.def.about, x0 = (i % 4) * W + 46; let y = (i >> 2) * L + 78; const say = (t, font, col, step) => { x.font = font; x.fillStyle = col; x.fillText(t, x0, y, W - 80); y += step; };
     say(who, '600 36px Georgia, serif', '#24211c', 58); say(title, 'italic 41px Georgia, serif', '#24211c', 50); say(when, '25px Georgia, serif', '#57514a', 34); lines.forEach((t) => { if (t === '') y += 22; else say(t, '25px Georgia, serif', y > (i >> 2) * L + 290 ? '#24211c' : '#57514a', 34); }); });
   return c;
 }
@@ -87,18 +87,27 @@ void main() {
 }`];
 
 export class Gallery {
-  constructor() { Object.assign(this, { name: 'gallery', ready: false, D: D0, def: {}, time: 0, kids: [], parent: null }); }
+  constructor() { Object.assign(this, { name: 'gallery', ready: false, D: D0, def: {}, time: 0, kids: [], parent: null, shader }); }
   height() { return 0; }
   eye() { return 1.6; }
-  // hung: worlds in hanging order, each with its frame size (D) and small picture (thumb, an image).
+  // hung: worlds in hanging order, each with its frame size (D), its label (def.about) and, once it has come, its small picture (thumb, an image).
   hang(hung) { this.hung = this.kids = hung; this.plan = poses(hung.length); this.plan.benches = benches(this.plan.rows); hung.forEach((w, i) => { w.parent = this; w.pose = this.plan.list[i]; }); }
-  build() {
-    const hung = this.hung.map((w) => ({ D: w.D, pose: w.pose, about: w.def.about })), n = this.hung.length; this.P = program(shader, 'gallery'); this.B = buffer(room(hung, this.plan), [3, 3, 3], false);
-    const t = gl.createTexture(), c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d', { willReadFrequently: true }); this.glow = new Float32Array(MAX * 3); this.pics = new Float32Array(MAX * 4);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 9, gl.RGBA8, 256, 256, n);
-    this.hung.forEach((w, i) => { x.drawImage(w.thumb, 0, 0, 256, 256); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, 256, 256, 1, gl.RGBA, gl.UNSIGNED_BYTE, c); const d = x.getImageData(0, 0, 256, 256).data; let s = [0, 0, 0]; for (let k = 0; k < d.length; k += 64) for (let j = 0; j < 3; j++) s[j] += d[k + j]; this.glow.set(s.map((v) => v / (d.length / 64) / 255), i * 3); this.pics.set([w.D.hung.HW, w.D.hung.YB, w.D.hung.YT, 1], i * 4); });
-    gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    this.array = t; this.label = texture(labels(hung)); return this.ready = true;
+  // One that can't be had: where it would have hung, the wall is plain.
+  without(w) { this.hung = this.hung.map((v) => (v === w ? null : v)); this.kids = this.hung.filter(Boolean); if (this.ready && !gl.isContextLost()) { for (const t of [this.array, this.label]) gl.deleteTexture(t); gl.deleteBuffer(this.B.b); gl.deleteVertexArray(this.B.a); this.build(this.P); } }
+  build(P) {
+    const n = this.hung.length, t = this.array = gl.createTexture(); this.P = P; this.B = buffer(room(this.hung, this.plan), [3, 3, 3], false); this.glow = new Float32Array(MAX * 3); this.pics = new Float32Array(MAX * 4);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 9, gl.RGBA8, 256, 256, n); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.fill(this.kids); this.label = texture(labels(this.hung)); return this.ready = true;
+  }
+  // What the floor shines with: these pictures, small, and the mean colour of each; a bare canvas for those that haven't come yet.
+  fill(list) {
+    if (!this.pad) { const c = document.createElement('canvas'); c.width = c.height = 256; this.pad = c.getContext('2d', { willReadFrequently: true }); this.pad.fillStyle = '#ccc3b0'; }
+    const x = this.pad; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.array);
+    for (const w of list) {
+      const i = this.hung.indexOf(w); if (i < 0) continue; if (w.thumb) x.drawImage(w.thumb, 0, 0, 256, 256); else x.fillRect(0, 0, 256, 256);
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, 256, 256, 1, gl.RGBA, gl.UNSIGNED_BYTE, x.canvas); const d = x.getImageData(0, 0, 256, 256).data; let s = [0, 0, 0]; for (let k = 0; k < d.length; k += 64) for (let j = 0; j < 3; j++) s[j] += d[k + j]; this.glow.set(s.map((v) => v / (d.length / 64) / 255), i * 3); this.pics.set([w.D.hung.HW, w.D.hung.YB, w.D.hung.YT, 1], i * 4);
+    }
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
   }
   draw(V) {
     const { p, u } = this.P; gl.useProgram(p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.array); gl.activeTexture(gl.TEXTURE0 + UNIT.uExtra); gl.bindTexture(gl.TEXTURE_2D, this.label);

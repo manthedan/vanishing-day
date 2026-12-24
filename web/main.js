@@ -1,7 +1,7 @@
-import { $, canvas, gl, fail, clamp, ease, inward } from './engine/gl.js';
+import { $, canvas, gl, fail, clamp, inward } from './engine/gl.js';
 import { World, quality, hand } from './engine/world.js';
-import { scene, render, rebuild, fetchThumb, openness } from './engine/scene.js';
-import { S, on, move, place, walk, startTour, stopTour, facing, front, toHall, tourOf } from './engine/visitor.js';
+import { scene, render, prepare, rebuild, fetchThumb, fill, takeDown, openness } from './engine/scene.js';
+import { S, on, move, place, walk, startTour, askTour, stopTour, facing, front, toHall, tourOf, eyeHeight } from './engine/visitor.js';
 import { Gallery } from './worlds/gallery/world.js';
 import { Sound } from './engine/sound.js';
 import * as museum from './museum.js';
@@ -15,17 +15,21 @@ canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = 
 canvas.addEventListener('webglcontextrestored', () => { clearTimeout(waiting); if (scene.root) open(); });
 
 // ---------- hanging the pictures ----------
-const wanted = [...hall, ...Object.values(inside).flat().map((c) => c.world)], bar = (x) => { $('bar').style.transform = `scaleX(${x})`; }, hanging = (x) => bar(.1 + .8 * x);
-const found = await Promise.all(wanted.map(async (name) => {
-  try { const def = (await import(`./worlds/${name}/world.js`)).default, w = new World(name, def); await fetchThumb(w); return w; } catch (e) { console.warn('not hung:', name, e); if (only) say(`${name}: ${e.message}`); }
-}));
-for (const w of found) if (w) scene.worlds.set(w.name, w);
-const W = scene.worlds, root = scene.root = new Gallery(), hung = hall.map((n) => W.get(n)).filter(Boolean); if (!hung.length) fail('The paintings didn’t load. Reload the page to try again.');
-for (const [name, list] of Object.entries(inside)) for (const { world, at: [x, z], yaw } of list) {
-  const p = W.get(name), c = W.get(world); if (!c) continue; if (!p) { W.delete(world); continue; }
-  c.parent = p; p.kids.push(c); const px = x - 3.2 * Math.sin(yaw), pz = z - 3.2 * Math.cos(yaw); c.pose = { x: px, z: pz, y: p.height(x, z), yaw };
+// To hang, a picture needs what museum.js says of it and its flat.jpg. Its world comes when you come near.
+const W = scene.worlds, root = scene.root = new Gallery(), bar = (x) => { $('bar').style.transform = `scaleX(${x})`; }, hanging = (x) => bar(.1 + .8 * x);
+for (const name of [...hall, ...Object.values(inside).flat().map((c) => c.world)]) { const known = museum.pictures[name]; if (known) W.set(name, new World(name, known, () => import(`./worlds/${name}/world.js`))); else say(`${name}: museum.js has no picture of that name.`); }
+for (const [name, list] of Object.entries(inside)) for (const { world, at, yaw } of list) {
+  const p = W.get(name), c = W.get(world); c.parent = p; p.kids.push(c); c.at = at; c.pose = { x: at[0] - 3.2 * Math.sin(yaw), z: at[1] - 3.2 * Math.cos(yaw), y: 0, yaw };      // y: once p has come, and knows how high its ground is there
 }
+if (!gl.isContextLost()) prepare(); const hung = hall.map((n) => W.get(n)).filter(Boolean), coming = new Set(W.values()), buttons = new Map(); let lines = 0;
+// Fetch one picture. One that can't be had is left off the wall, and so is what stands inside it.
+async function come(w) {
+  coming.delete(w); try { await fetchThumb(w); if (!lost) fill(w); return true; } catch (e) { console.warn('not hung:', w.name, e); if (only) say(`${w.name}: ${e.message}`); for (const v of [...w.kids, w]) { v.card = { is: 'failed', why: e }; coming.delete(v); W.delete(v.name); buttons.get(v)?.remove(); takeDown(v); } if (w.parent === root) root.without(w); else if (w.parent) w.parent.kids = w.parent.kids.filter((v) => v !== w); return false; }
+}
+while (hung.length && !await come(hung[0])) hung.shift(); if (!hung.length) fail('The paintings didn’t load. Reload the page to try again.');
 root.hang(hung); S.world = root;
+// The others come after it, nearest first: one at a time while the first world is on its way, so that most of the line is left for that, and then four.
+function fetchRest() { while (coming.size && lines < ([...W.values()].some((w) => w.ready || w.failed) ? 4 : 1)) { lines++; come([...coming].reduce((a, b) => (distance(b) < distance(a) ? b : a))).then(() => { lines--; fetchRest(); }); } }
 
 // Worlds load as you come near them, and the ones you left longest ago give their memory back.
 let busy = null; const KEEP = hand ? 3 : 5;
@@ -34,7 +38,7 @@ async function hang(w, tick) { await w.load(tick); return w.build(); }
 function stock() {
   const goals = S.tour?.goals ?? [], order = [...W.values()].filter((w) => !w.failed).map((w) => [distance(w) - (goals.includes(w) ? 30 : 0), w]).sort((a, b) => a[0] - b[0]);
   // Never hang what would be given back at once: standing still in the middle of the hall, more pictures are near than may stay.
-  if (!busy) { const next = order.slice(0, KEEP).find(([d, w], i) => !w.ready && (d < 14 || i < 2)); if (next) busy = hang(next[1], next[1] === S.world ? hanging : undefined).catch(() => {}).finally(() => { busy = null; }); }
+  if (!busy) { const next = order.slice(0, KEEP).find(([d, w], i) => !w.ready && w.thumb && (d < 14 || i < 2)); if (next) busy = hang(next[1], next[1] === S.world ? hanging : undefined).catch(() => {}).finally(() => { busy = null; }); }
   order.filter(([, w]) => w.ready).slice(KEEP).forEach(([, w]) => w.free());
 }
 
@@ -63,13 +67,13 @@ let blinking = false; function blink(then) { if (blinking) return; blinking = tr
 const before = (w, back = 4.1) => { stopTour(); const [p, x, z, yaw] = front(w, back); place(p, x, z, yaw, -.02); };
 const outer = (w) => { while (w.parent && w.parent !== root) w = w.parent; return w; };
 let last = hung[0];                                                    // the picture the visitor was with most recently
-$('walk').addEventListener('click', () => { if (S.tour) return stopTour(); if (S.world === root) startTour(facing() ?? last); else { const w = outer(S.world); blink(() => startTour(w, { lead: false })); } });
+$('walk').addEventListener('click', () => { if (S.tour) return stopTour(); if (S.world === root) askTour(facing() ?? last); else { const w = outer(S.world); blink(() => askTour(w, { lead: false })); } });
 $('back').addEventListener('click', () => { const w = outer(S.world); if (w === root) return; blink(() => { stopTour(); for (const v of W.values()) v.reset(); before(w); }); });
 $('sound').addEventListener('click', async () => { try { const x = await sound.toggle(); $('sound').textContent = x ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', x); listen(); } catch { $('sound').textContent = 'Sound unavailable'; } });
 $('list').addEventListener('click', () => { stopTour(); $('plan').showModal(); });
 $('plan').addEventListener('click', (e) => { if (e.target === $('plan')) $('plan').close(); });
 for (const w of W.values()) {
-  const b = document.createElement('button'), i = document.createElement('img'), t = document.createElement('span'), a = document.createElement('small'); b.type = 'button'; i.src = w.base + 'flat.jpg'; i.alt = ''; i.loading = 'lazy'; t.textContent = w.def.about.title; a.textContent = w.parent === root ? w.def.about.who : `${w.def.about.who}. Inside ${w.parent.def.about.title}`; b.append(i, t, a); $('pictures').append(b);
+  const b = document.createElement('button'), i = document.createElement('img'), t = document.createElement('span'), a = document.createElement('small'); b.type = 'button'; i.src = w.base + 'flat.jpg'; i.alt = ''; i.loading = 'lazy'; t.textContent = w.def.about.title; a.textContent = w.parent === root ? w.def.about.who : `${w.def.about.who}. Inside ${w.parent.def.about.title}`; b.append(i, t, a); $('pictures').append(b); buttons.set(w, b);
   b.addEventListener('click', () => { $('plan').close(); blink(() => before(w)); });
 }
 $('list').hidden = W.size < 2; 
@@ -85,41 +89,41 @@ function listen() {
 }
 let then = 0, slow = 0, tock = 0;
 // You can only walk in, and look at, a world that is ready. Until it is (chosen from the list from far away, or the card has just come back) the picture stays hidden; if it can't be had, you are back before its picture in the hall.
-function show(dt) {
-  if (S.world.failed) before(outer(S.world)); const ready = S.world.ready; canvas.classList.toggle('blink', blinking || !ready); $('loading').hidden = ready || blinking; if (ready) { move(dt, want()); render(S); }
+let shown = true; function show(dt) {
+  if (S.world.failed) before(outer(S.world)); const ready = S.world.ready; if (ready && !shown) S.y = eyeHeight(); shown = ready; canvas.classList.toggle('blink', blinking || !ready); $('loading').hidden = ready || blinking; if (ready) { move(dt, want()); render(S); }
 }
 function frame(now) {
   requestAnimationFrame(frame); const raw = (now - then) / 1000; then = now; if (S.frozen || lost || gl.isContextLost()) return;      // the page is told that the card has gone a moment after it went
-  show(Math.min(raw, .05)); if (now > tock) { tock = now + 300; stock(); caption(); listen(); }
+  show(Math.min(raw, .05)); if (now > tock) { tock = now + 300; fetchRest(); stock(); caption(); listen(); }
   // Slower machines get fewer pixels, then fewer strokes: every second or so spent below 27 frames a second takes one step down. Time spent hanging a new world doesn't count.
   slow = busy || ask.has('full') ? 0 : raw > 1 / 27 ? slow + Math.min(raw, .4) : Math.max(0, slow - raw * 2);
   if (slow > 1.1) { slow = 0; if (scene.scale > .5) scene.scale = Math.max(.5, scene.scale * .8); else if (quality.cells > 32) quality.cells -= 16; }
 }
-// Everything all worlds share goes on the card here: when the page opens, and again whenever the card comes back. The first time, the loop below waits for the first picture; after that stock() hangs the worlds again.
+// Everything all worlds share goes on the card here: when the page opens, and again whenever the card comes back. Then stock() hangs the worlds.
 // Nothing touches a new card before everything that was being built for the last one has come to its end: it would write into the wrong pictures.
 async function open() {
   const mine = ++card; try {
     await Promise.all([...W.values()].map((w) => w.stop())); if (mine !== card || gl.isContextLost() || !rebuild()) return; lost = false;
-    if (!running) { await hang(S.world === root ? facing() ?? hung[0] : S.world, hanging); if (lost || gl.isContextLost()) return; bar(1); }
   } catch (e) { if (gl.isContextLost()) return; say('Part of the painting didn’t load. Reload the page to try again.'); throw e; }   // opens again when the card comes back
   $('loading').hidden = $('note').hidden = true; document.body.classList.add('ready'); if (running) return;
-  running = true; show(0); caption(); requestAnimationFrame((t) => { then = t; frame(t); });
+  running = true; show(0); caption(); fetchRest(); stock(); requestAnimationFrame((t) => { then = t; frame(t); });
 }
 const [p0, x0, z0] = front(hung[0], 4.1); place(p0, x0 + .7, z0, -.075, -.02); on.cross(root);
 const named = W.get(location.hash.slice(1)); if (named) before(named);
 await open();
 
-// For checking the picture from fixed spots, and for recording.
+// For checking the picture from fixed spots, and for recording. Everything that is asked for here first waits until all pictures hang and all worlds know themselves.
+const all = async () => { while (coming.size || lines) { fetchRest(); await new Promise((r) => setTimeout(r, 20)); } await Promise.allSettled([...W.values()].map((w) => w.learn())); };
 window.portal = {
   S, scene, quality, worlds: W, place, walk, tourOf, step: (dt) => move(dt, { x: 0, z: 0, turn: 0 }), render: () => render(S),
   // Wait until a world (and everything around it) can be drawn.
-  async need(...names) { for (const n of names) { const w = W.get(n); if (!w) throw new Error('no world ' + n); await w.load(); await w.build(); } return true; },
+  async need(...names) { await all(); for (const n of names) { const w = W.get(n); if (!w) throw new Error('no world ' + n); await w.load(); await w.build(); } return true; },
   // Stop the clock and let whatever is being hung finish; keep just these worlds on the graphics card.
-  async still() { S.frozen = true; stopTour(); while (busy) await busy; }, async only(...names) { for (const w of W.values()) if (!names.includes(w.name)) w.free(); return this.need(...names); },
+  async still() { S.frozen = true; stopTour(); await all(); while (busy) await busy; }, async only(...names) { for (const w of W.values()) if (!names.includes(w.name)) w.free(); return this.need(...names); },
   // Stand at (x, z) in a world's own metres, facing yaw (0 = into the picture, positive = to the right), and draw one still frame.
   // z up to the canvas plane counts as outside, looking in; pass { away: true } to stand behind the frame, inside the world.
   async pose(x, z, yaw = 0, pitch = 0, { world = hung[0].name, away, time = 20, steps = 0 } = {}) {
-    S.frozen = true; stopTour(); const w = W.get(world); await this.need(world); for (let p = w.parent; p && p !== root; p = p.parent) await this.need(p.name); const { K, ZC } = w.D, inn = away ?? z > ZC;
+    S.frozen = true; stopTour(); await all(); const w = W.get(world); await this.need(world); for (let p = w.parent; p && p !== root; p = p.parent) await this.need(p.name); const { K, ZC } = w.D, inn = away ?? z > ZC;
     if (inn) place(w, x, z, yaw, pitch); else { const [px, pz] = ((q) => q)(toParent(w, x / K, z / K)); place(w.parent, px, pz, yaw + w.pose.yaw, pitch); }
     for (const v of W.values()) { v.reset(); v.time = time; } render(S); for (const v of W.values()) if (v.ready) v.step(0, null); for (let i = 0; i < steps * 10; i++) this.step(.1); render(S); return true;
   },

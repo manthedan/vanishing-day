@@ -1,11 +1,12 @@
 // Worlds inside worlds. Each picture hangs in a parent (the gallery, or another painted world) at a pose, and is drawn through its frame with the stencil buffer.
-import { gl, canvas, program, texture, file, unpack, inward, outward, turnIn, turnOut, ease, clamp } from './gl.js';
+import { gl, canvas, compile, texture, file, unpack, inward, outward, turnIn, turnOut, ease, clamp } from './gl.js';
 import { hole, flat, finish } from './shaders.js';
 import { emptyArray } from './world.js';
 import { buildFrame, frameShader, drawMesh } from './frame.js';
 
 const NOCLIP = [0, 0, 0, 1], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const scene = { root: null, worlds: new Map(), frame: 0, scale: 1 };
+const BARE = [.80, .765, .69, 2];                                     // a primed canvas: what hangs in a frame whose picture hasn't come yet
 let P = null, target = null;
 
 // ---------- the same camera, seen from another space ----------
@@ -28,7 +29,7 @@ function use({ p, u }, H, d) {
 }
 const sample = (t) => { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t); };
 function quad(w, H, alpha) {
-  const u = use(P.flat, H, w.D.hung); sample(w.ready && !w.def.whole ? w.tex[0][1] : w.small); gl.uniform4f(u.uPlain, 0, 0, 0, alpha); gl.bindVertexArray(emptyArray());
+  const u = use(P.flat, H, w.D.hung), t = w.ready && !w.def.whole ? w.tex[0][1] : w.small; if (t) sample(t); gl.uniform4f(u.uPlain, ...t ? [0, 0, 0, alpha] : BARE); gl.bindVertexArray(emptyArray());
   if (alpha < 1) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.ALWAYS); gl.depthMask(false); }
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.disable(gl.BLEND); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
 }
@@ -90,9 +91,16 @@ export function render(S) {
 // ---------- hanging ----------
 // The small picture and the frame: enough to hang a painting before its world has loaded.
 export async function fetchThumb(w) { w.thumb = await unpack(await file(w.base + 'flat.jpg')); }
-function hangOne(w) { if (!w.thumb) return; w.frame = buildFrame(w.D); w.small = texture(w.thumb); w.hung = true; }
+function hangOne(w) { w.frame = buildFrame(w.D); w.small = w.thumb ? texture(w.thumb) : null; w.hung = true; }
+// The picture of a world that hangs already has come.
+export function fill(w) { w.small = texture(w.thumb); scene.root.fill([w]); }
+// It will never come: nothing hangs there.
+export function takeDown(w) { gl.deleteTexture(w.small); for (const m of Object.values(w.frame ?? {})) { gl.deleteBuffer(m.b); gl.deleteVertexArray(m.a); } w.small = w.frame = null; w.hung = false; }
+// The card can read these while the first picture is on its way.
+let jobs = null; canvas.addEventListener('webglcontextlost', () => { jobs = null; });
+export const prepare = () => jobs ??= Object.entries({ hole, flat, frame: frameShader, finish, gallery: scene.root.shader }).map(([k, text]) => [k, compile(text, k)]);
 // (Re)build what every frame shares. Worlds build themselves.
 export function rebuild() {
-  target = null; P = { hole: program(hole, 'hole'), flat: program(flat, 'flat'), frame: program(frameShader, 'frame'), finish: program(finish, 'finish') };
-  for (const w of scene.worlds.values()) { w.stop(); w.hung = false; hangOne(w); } scene.root.build(); return !gl.isContextLost();
+  target = null; P = Object.fromEntries(prepare().map(([k, job]) => [k, job.done()])); jobs = null;
+  for (const w of scene.worlds.values()) { w.stop(); w.hung = false; hangOne(w); } scene.root.build(P.gallery); return !gl.isContextLost();
 }

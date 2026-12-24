@@ -13,7 +13,7 @@ function sizeOf(file) {
   if (b.toString('latin1', 0, 4) === 'RIFF') { const k = b.toString('latin1', 12, 16); if (k === 'VP8X') return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)]; if (k === 'VP8L') { const n = b.readUInt32LE(21); return [1 + (n & 16383), 1 + (n >> 14 & 16383)]; } return [b.readUInt16LE(26) & 16383, b.readUInt16LE(28) & 16383]; }
   for (let i = 2; i < b.length;) { const m = b[i + 1]; if (m >= 0xC0 && m <= 0xCF && ![0xC4, 0xC8, 0xCC].includes(m)) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)]; i += 2 + b.readUInt16BE(i + 2); } throw new Error('no size in ' + file);
 }
-let one = null, museum = null; async function page(over) { if (museum && one === over) return museum; const p = new Page({ files: (url) => (url.endsWith('.bin.json') ? readFileSync(find(over, url), 'utf8') : toy(url)), over }); const g = p.globals; p.globals = () => Object.assign(g.call(p), { atob, Uint8Array, Float32Array, Uint32Array, Float64Array }); await p.start(); await p.until(() => p.worlds?.size); one = over; return museum = p; }
+let one = null, museum = null; async function page(over) { if (museum && one === over) return museum; const p = new Page({ files: (url) => (url.endsWith('.bin.json') ? readFileSync(find(over, url), 'utf8') : toy(url)), over }); const g = p.globals; p.globals = () => Object.assign(g.call(p), { atob, Uint8Array, Float32Array, Uint32Array, Float64Array }); await p.start(); await p.until(() => p.worlds?.size); for (const w of p.worlds.values()) await ask(p, w.learn().then(() => true)); one = over; return museum = p; }
 const ask = async (p, job) => { let r = null, e = null; job.then((v) => { r = v; }, (x) => { e = x; }); for (let i = 0; i < 1e5 && r === null && !e; i++) { if (!(await p.step())) await new Promise((ok) => setTimeout(ok)); } if (e) throw e; return r; };
 
 const LAWS = {
@@ -28,11 +28,16 @@ const LAWS = {
 export default {
   says: 'what the build wrote is what the page reads: every file there, every size and frame as it says, packed numbers and colours the same after unpacking, whichever way the browser does it',
   async *cases(r, all) {
-    const p = await page(null); for (const n of p.worlds.keys()) { for (const law of Object.keys(LAWS)) yield { world: n, law }; for (const f of Object.values(p.worlds.get(n).def.files ?? {})) if (f?.endsWith('.bin')) for (const old of [false, true]) yield { bin: `worlds/${n}/${f}`, old }; }
+    yield { first: true }; const p = await page(null); for (const n of p.worlds.keys()) { for (const law of Object.keys(LAWS)) yield { world: n, law }; for (const f of Object.values(p.worlds.get(n).def.files ?? {})) if (f?.endsWith('.bin')) for (const old of [false, true]) yield { bin: `worlds/${n}/${f}`, old }; }
     for (let i = 0; i < (all ? 400 : 20); i++) yield { tint: r() * 1e9 | 0 }; for (let i = 0; i < (all ? 400 : 20); i++) yield { order: r() * 1e9 | 0, n: r() * 60 | 0 };
   },
-  async check({ world, law, bin, old, tint, order, n, over }) {
+  async check({ first, world, law, bin, old, tint, order, n, over }) {
     const p = await page(over ?? null), bad = (law, what) => ({ law, what: `${law}: ${what}` });
+    if (first) {                                                        // what index.html asks for before any code runs: all code that opening the hall and the first world takes, and the first picture
+      const text = readFileSync(find(over, 'index.html'), 'utf8'), asked = [...text.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]), one = [...p.worlds.keys()][0], need = new Set(), look = (f) => { if (need.has(f)) return; need.add(f); for (const [, g] of readFileSync(find(over, f), 'utf8').matchAll(/^(?:import|export) .*?from '(\.[^']+)';/gm)) look(path.join(path.dirname(f), g)); };
+      for (const f of ['main.js', `worlds/${one}/world.js`]) look(f); const odd = [...[...need].filter((f) => !asked.includes(f)), ...asked.filter((f) => !need.has(f))]; const early = [...text.matchAll(/'([^']+)': fetch\('([^']+)'\)/g)].flatMap((m) => [m[1], m[2]]);
+      return odd.length ? bad('index.html asks beforehand for the code it takes to open, and no other', odd.join(', ')) : early.length !== 2 || early.some((f) => f !== `worlds/${one}/flat.jpg`) ? bad('index.html asks beforehand for the first picture', `${early}, not that of ${one}`) : null;
+    }
     if (world) { const w = p.worlds.get(world), F = Object.fromEntries(Object.entries({ paint: 'painting.jpg', atlas: 'strokes.webp', sky: 'sky.png', ground: 'ground.png', canvas: 'canvas.json', scene: 'scene.json', ...w.def.files }).filter(([, f]) => f)), at = (f) => find(over, `worlds/${world}/${f}`), S = JSON.parse(readFileSync(at('scene.json'))), what = LAWS[law]({ w, F, S, at, p }); return what ? bad(law, `${world}: ${what}`) : null; }
     if (bin) {                                                          // old: as a browser does it that can't unpack base64 by itself
       const t = JSON.parse(readFileSync(find(over, bin + '.json'), 'utf8')), raw = Buffer.from(t, 'base64'), has = Uint8Array.fromBase64; if (raw.toString('base64') !== t) return bad('packed numbers are whole', `${bin} is not base64 from end to end`); let got; try { if (old) delete Uint8Array.fromBase64; got = new Uint8Array(await (await ask(p, p.gljs.numbers(bin))).arrayBuffer()); } catch (e) { return bad('packed numbers come out as they went in', `${bin}: ${e.message}`); } finally { Uint8Array.fromBase64 = has; }

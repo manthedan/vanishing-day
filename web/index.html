@@ -3,6 +3,20 @@
 <head>
 <meta charset="utf-8">
 <title>Step into the Paintings</title>
+<!-- What the first picture of the hall needs, asked for at once. tests/invariants (files) checks that this is still what main.js and museum.js want. -->
+<script>var early = { 'worlds/field/flat.jpg': fetch('worlds/field/flat.jpg') }; early['worlds/field/flat.jpg'].catch(() => {});   // gl.js takes it from here</script>
+<link rel="modulepreload" href="main.js">
+<link rel="modulepreload" href="engine/gl.js">
+<link rel="modulepreload" href="engine/world.js">
+<link rel="modulepreload" href="engine/scene.js">
+<link rel="modulepreload" href="engine/shaders.js">
+<link rel="modulepreload" href="engine/brush.js">
+<link rel="modulepreload" href="engine/frame.js">
+<link rel="modulepreload" href="engine/visitor.js">
+<link rel="modulepreload" href="engine/sound.js">
+<link rel="modulepreload" href="worlds/gallery/world.js">
+<link rel="modulepreload" href="museum.js">
+<link rel="modulepreload" href="worlds/field/world.js">
 <meta name="claude:search" content="A museum hall where every painting is a way in. Step over the frame and walk around inside Van Gogh's wheatfield, Monet's wheatstacks, Klimt's birch wood, Hiroshige's rain and more. Each world is built from brushstrokes cut out of the painting itself. Take the guided walks or explore with keyboard, mouse or touch. An immersive 3D gallery, walkable art, or portals into pictures.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>

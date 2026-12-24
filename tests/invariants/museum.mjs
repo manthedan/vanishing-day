@@ -58,7 +58,7 @@ class Thing {                                                          // anythi
   addEventListener(what, f, o) { (this.on[what] ??= []).push(f); }
   // An event reaches what listens here and then the window. It says what happened to it.
   fire(what, e = {}) { const ev = { type: what, target: this, key: '', code: '', pointerId: 1, pointerType: 'touch', clientX: 0, clientY: 0, prevented: false, preventDefault() { ev.prevented = true; }, ...e }; for (const f of [...this.on[what] ?? []]) this.page.guard(() => f(ev), what); return ev; }
-  append(...c) { this.children.push(...c); } setAttribute(k, v) { this.attributes[k] = String(v); } setPointerCapture() {} showModal() { this.open = true; } close() { this.open = false; }
+  append(...c) { for (const o of c) if (o instanceof Thing) o.parent = this; this.children.push(...c); } remove() { this.parent.children = this.parent.children.filter((o) => o !== this); } setAttribute(k, v) { this.attributes[k] = String(v); } setPointerCapture() {} showModal() { this.open = true; } close() { this.open = false; }
   getContext(k) { return k === 'webgl2' ? this.page.card.gl : { fillRect() {}, fillText() {}, drawImage() {}, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(128) }) }; }
 }
 // What the page plays. value: where each volume is heading, at once. It may play as soon as it asks; with page.asked = [] it waits there for a yes or a no, and with 'none' there is nothing to play on.
@@ -77,7 +77,7 @@ export const settle = () => new Promise((ok) => setImmediate(ok));
 
 export class Page {
   now = 0; seq = 0; tasks = []; frame = null; errors = []; said = []; calm = 0; steps = 0; wrongs = [];
-  // defs: { name: source text of a world.js }, or null for the worlds in web/. museum: { hall, inside }. files(url): what the server answers (null: there is no such file; 'cut': the line breaks; 'never': nothing, ever; { late, then }: this, after so many milliseconds). over: a folder whose files come before those in web/.
+  // defs: { name: source text of a world.js }, or null for the worlds in web/. museum: { hall, inside, pictures }. files(url): what the server answers (null: there is no such file; 'cut': the line breaks; 'never': nothing, ever; { late, then }: this, after so many milliseconds). over: a folder whose files come before those in web/.
   constructor({ defs = null, museum = null, files, over = null, hand = false, nulls = false, search = '?full', tick = 50, eager = false }) {
     Object.assign(this, { defs, museum, files, tick, dirs: [...over ? [path.resolve(over)] : [], path.join(ROOT, 'web')], over, hand, search, eager }); this.hung = 0; this.clock = 0;
     this.card = new Card({ nulls, onlost: () => this.later(0, () => { this.told = this.view.fire('webglcontextlost').prevented; }, 'the page hears that the card has gone') });
@@ -98,7 +98,7 @@ export class Page {
   }
   async start() {
     current = this; const c = context(); for (const k of Object.keys(c)) delete c[k]; Object.assign(c, this.globals()); c.window = c; c.globalThis = c; const made = new Map();
-    const text = (p) => (p === 'museum.js' && this.museum ? `export const hall = ${JSON.stringify(this.museum.hall)}, inside = ${JSON.stringify(this.museum.inside ?? {})};` : this.defs && /^worlds\/(?!gallery)/.test(p) ? this.defs[p.split('/')[1]] ?? (() => { throw new Error('no world ' + p); })() : source(this.dirs, p));
+    const text = (p) => (p === 'museum.js' && this.museum ? `export const hall = ${JSON.stringify(this.museum.hall)}, inside = ${JSON.stringify(this.museum.inside ?? {})}, pictures = ${JSON.stringify(this.museum.pictures)};` : this.defs && /^worlds\/(?!gallery)/.test(p) ? this.defs[p.split('/')[1]] ?? (() => { throw new Error('no world ' + p); })() : source(this.dirs, p));
     const get = (p) => { if (!made.has(p)) made.set(p, new vm.SourceTextModule(text(p), { context: c, identifier: p, importModuleDynamically: async (s) => { const m = get(path.join(path.dirname(p), s)); if (m.status === 'unlinked') await m.link(link); if (m.status === 'linked') await m.evaluate(); return m; } })); return made.get(p); }, link = (s, from) => get(path.join(path.dirname(from.identifier), s));
     const main = get('main.js'); await main.link(link); this.done = main.evaluate(); this.done.catch((e) => { this.errors.push('main.js stopped: ' + e.message); }); await settle();
     this.modules = made; this.engine = made.get('engine/scene.js').namespace; this.visitor = made.get('engine/visitor.js').namespace; this.gljs = made.get('engine/gl.js').namespace; this.quality = made.get('engine/world.js').namespace.quality; return this;

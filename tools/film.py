@@ -6,7 +6,7 @@ ff = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "image2pipe", "-c:v"
 JS = """(async () => {
   const cuts = %s, fps = %d, p = portal, S = p.S, c = document.getElementById('view'), css = document.createElement('style'); css.textContent = '.foot,#thumb{display:none!important}'; document.head.append(css); S.frozen = true; p.quality.cells = 64; p.scene.scale = 1;
   const send = (path, body) => fetch('http://127.0.0.1:%d/' + path, { method: 'POST', body }), shoot = async () => { p.render(); const b = await new Promise((r) => c.toBlob(r, 'image/jpeg', .95)); await send('f', b); };
-  try { for (const [name, a, b, path] of cuts) {
+  try { await p.still(); for (const [name, a, b, path] of cuts) {
     const w = p.worlds.get(name), own = w.def.tour; if (path) w.def.tour = path; for (const v of p.worlds.values()) if (v.ready && v !== w && v !== w.parent) v.free(); for (let q = w; q && q !== p.scene.root; q = q.parent) await p.need(q.name); for (const k of p.tourOf(w)) if (k[5] !== p.scene.root) await p.need(k[5].name);
     p.record(name); let t = 0; while (S.tour && t < b) { p.step(1 / fps); t += 1 / fps; if (t >= a) await shoot(); else if (t > a - 1) p.render(); else { p.scene.scale = .25; p.render(); p.scene.scale = 1; } } if (path) w.def.tour = own; await send('log', name + ' ' + t.toFixed(1));
   } await send('end', ''); } catch (e) { await send('log', 'FAILED ' + (e.stack || e)); await send('end', ''); }
