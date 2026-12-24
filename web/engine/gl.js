@@ -7,7 +7,7 @@ if (!gl) fail('This page draws with WebGL 2, which this browser has switched off
 
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
 export const ease = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-export const random = (seed) => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+export const random = (seed) => { const next = new Int32Array([seed + 0x6D2B79F5]); return () => { const s = next[0]; next[0] = s + 0x6D2B79F5; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
 // Texture slots, the same in every world. The uExtra slots are free for a world's own use.
 export const UNIT = { uPaint: 0, uAtlas: 1, uSprites: 2, uSky: 3, uGround: 4, uExtra: 5, uTab: 6, uImg: 7, uExtra2: 8, uExtra3: 9, uExtra4: 10 };
@@ -111,8 +111,8 @@ export class Ahead {
 }
 // Sky strokes all lie at the same depth, so the one painted later covers the one before. This puts rows of numbers (n to a row) in the order of key(row number, where it starts).
 export function inOrder(rows, key, n = 9) {
-  const m = rows.length / n, k = Float64Array.from({ length: m }, (_, i) => key(i, i * n)), order = Uint32Array.from({ length: m }, (_, i) => i).sort((a, b) => k[a] - k[b] || a - b), all = new Float32Array(rows.length);
-  for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) all[i * n + j] = rows[order[i] * n + j]; return all;
+  const m = rows.length / n, k = new Float64Array(m), same = new Uint32Array(m), all = new Float32Array(rows.length); for (let i = 0; i < m; i++) k[i] = key(i, i * n); const sorted = k.slice().sort();      // numbers sort fast by themselves; then each row looks up its place, rows with the same key one after the other
+  for (let i = 0; i < m; i++) { let a = 0, b = m; while (a < b) { const c = (a + b) >> 1; if (sorted[c] < k[i]) a = c + 1; else b = c; } const to = (a + same[a]++) * n; for (let j = 0; j < n; j++) all[to + j] = rows[i * n + j]; } return all;
 }
 export const picture = (url) => file(url).then(unpack);
 export const json = (url) => got(url, 'json');

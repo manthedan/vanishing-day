@@ -119,9 +119,9 @@ async function dome(w) {
 async function hang(w) {
   const { forms, F2, HOR2, H2 } = w.scene, rows = new Int16Array(w.files.forms), r = random(9), y0 = height(...TOP) + EYES, table = [], out = [], at = (x, y, z) => [(x - 800) / F2 * z, (HOR2 - y) / F2 * z, z], by = forms.map(() => []); const back = [];
   for (let i = 0; i < rows.length; i += 10) { const q = rows.subarray(i, i + 10); (q[0] ? by[q[0] - 1] : back).push(q); if (!(i & 1023)) await breathe(); }
-  const put = async (list, id, C, scale, keep = 1) => { let i = 0; for (const [, src, layer, X, Y, a, len, wide, z, dz] of list) {
-    if (!(i++ & 127)) await breathe(); const x = X / 10, y = Y / 10, l = len / 10, wd = wide / 10; if (keep < 1 && r() > keep) continue; const ang = a / 1000, Z = z / 100, D = dz / 100, h = l / 2, ca = Math.cos(ang), sa = Math.sin(ang), g = keep < 1 ? Math.min(1.5, Math.pow(keep, -.5)) : 1, m = at(x, y, Z), p = at(x + ca * h, y + sa * h, Z + D / 2), q = at(x - ca * h, y - sa * h, Z - D / 2), A = [0, 1, 2].map((i) => (p[i] - q[i]) / 2 * scale);
-    out.push(...m.map((v, i) => (v - C[i]) * scale), x / 1600, ...A, (y + src * H2) / (2 * H2), g * wd / 2 / F2 * Z * scale, ang, id, layer + 4 * src, l * g, wd * g, r(), g);
+  const put = async (list, id, C, scale, keep = 1) => { let i = 0; for (const o of list) {
+    if (!(i++ & 127)) await breathe(); const src = o[1], layer = o[2], x = o[3] / 10, y = o[4] / 10, l = o[6] / 10, wd = o[7] / 10; if (keep < 1 && r() > keep) continue; const ang = o[5] / 1000, Z = o[8] / 100, D = o[9] / 100, h = l / 2, ca = Math.cos(ang), sa = Math.sin(ang), g = keep < 1 ? Math.min(1.5, Math.pow(keep, -.5)) : 1, far = Z + D / 2, near = Z - D / 2;
+    out.push(((x - 800) / F2 * Z - C[0]) * scale, ((HOR2 - y) / F2 * Z - C[1]) * scale, (Z - C[2]) * scale, x / 1600, ((x + ca * h - 800) / F2 * far - (x - ca * h - 800) / F2 * near) / 2 * scale, ((HOR2 - (y + sa * h)) / F2 * far - (HOR2 - (y - sa * h)) / F2 * near) / 2 * scale, (far - near) / 2 * scale, (y + src * H2) / (2 * H2), g * wd / 2 / F2 * Z * scale, ang, id, layer + 4 * src, l * g, wd * g, r(), g);
   } };
   // the ground of the picture, far behind it all
   table.push([TOP[0], y0, TOP[1], .5], [0, 0, 0, 0], [0, 0, 0, 0], [0, 2, 0, 0]); await put(back, 0, [0, 0, 0], 1);

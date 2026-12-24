@@ -16,16 +16,19 @@ const rect = (x, z, r, m) => Math.min(x - r.x0, r.x1 - x, z - r.z0, r.z1 - z) - 
 export async function makePlan(scene) {
   const P = scene.water, n = P.length, A = scene.land, map = new Float32Array(N * N * 4), G = N / 4 + 2, lo = new Float32Array(G * G);
   for (let j = 0; j < G; j++) { await breathe(); for (let i = 0; i < G; i++) { const x = X0 + (i - .5) * 4, z = Z0 + (j - .5) * 4; let w = 0, v = 0; for (const [a, b, h] of A) { const q = ((x - a) ** 2 + (z - b) ** 2 + .6) ** -1.6; w += q; v += q * h; } lo[j * G + i] = v / w; } }
+  // For each square the nearest stretch of the water's edge. Eight by eight of them ask only the stretches that can be the nearest for one of them: those less than a tile's width further from its middle than the nearest is.
+  const edge = Float64Array.from(P.flatMap((a, k) => { const b = P[(k + 1) % n], dx = b[0] - a[0], dz = b[1] - a[1]; return [a[0], a[1], dx, dz, dx * dx + dz * dz, b[1]]; })), T = 8, few = [];
+  const share = (o, x, z) => clamp(((x - edge[o]) * edge[o + 2] + (z - edge[o + 1]) * edge[o + 3]) / edge[o + 4], 0, 1), off = (o, x, z, t) => (x - edge[o] - t * edge[o + 2]) ** 2 + (z - edge[o + 1] - t * edge[o + 3]) ** 2;
+  for (let j = 0; j < N; j += T) for (let i = 0; i < N; i += T) { const x = X0 + i + T / 2, z = Z0 + j + T / 2, d = P.map((_, k) => Math.sqrt(off(k * 6, x, z, share(k * 6, x, z)))), most = Math.min(...d) + T * 1.5; few.push(d.flatMap((v, k) => (v < most ? [k * 6] : []))); }
   for (let j = 0; j < N; j++) {
     if (!(j & 3)) await breathe();
+    const z = Z0 + j + .5, cuts = []; for (let o = 0; o < n * 6; o += 6) if ((edge[o + 1] > z) !== (edge[o + 5] > z)) cuts.push(edge[o] + (z - edge[o + 1]) / edge[o + 3] * edge[o + 2]);
     for (let i = 0; i < N; i++) {
-      const x = X0 + i + .5, z = Z0 + j + .5; let best = 1e9, wid = 0, inside = false;
-      for (let k = 0; k < n; k++) {
-        const a = P[k], b = P[(k + 1) % n], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1), d = (x - a[0] - t * dx) ** 2 + (z - a[1] - t * dz) ** 2;
-        if (d < best) { best = d; wid = a[2] > 0 && b[2] > 0 ? mix(a[2], b[2], t) : a[2]; } if ((a[1] > z) !== (b[1] > z) && x < a[0] + (z - a[1]) / dz * dx) inside = !inside;
-      }
+      const x = X0 + i + .5; let best = 1e9, at = 0, along = 0, inside = false; for (const c of cuts) if (x < c) inside = !inside;
+      for (const o of few[(j / T | 0) * (N / T) + (i / T | 0)]) { const t = share(o, x, z), d = off(o, x, z, t); if (d < best) { best = d; at = o / 6; along = t; } }
+      const a = P[at], b = P[(at + 1) % n], wid = a[2] > 0 && b[2] > 0 ? mix(a[2], b[2], along) : a[2];
       const u = (i + .5) / 4 + .5, v = (j + .5) / 4 + .5, iu = Math.min(u | 0, G - 2), iv = Math.min(v | 0, G - 2), fu = u - iu, fv = v - iv, q = iv * G + iu;
-      map.set([clamp(Math.sqrt(best), 0, 30) * (inside ? -1 : 1), mix(mix(lo[q], lo[q + 1], fu), mix(lo[q + G], lo[q + G + 1], fu), fv), wid, 0], (j * N + i) * 4);
+      const m = (j * N + i) * 4; map[m] = clamp(Math.sqrt(best), 0, 30) * (inside ? -1 : 1); map[m + 1] = mix(mix(lo[q], lo[q + 1], fu), mix(lo[q + G], lo[q + G + 1], fu), fv); map[m + 2] = wid;
     }
   }
   // [distance to the water's edge (+ on land), height of the ground there, width of the slope: 0 = a wall]

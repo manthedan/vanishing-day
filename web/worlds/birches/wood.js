@@ -60,7 +60,7 @@ export const CROWN = [0, 5.0, 4.9, 3.25];                               // middl
 export async function treeOfLife() {
   const rnd = random(1909), C = [], pts = [], hang = [], [CX, CY, CW, CH] = CROWN; let area = 0, id = 0;
   const inside = (x, y, r) => ((Math.abs(x) + r - CX) / CW) ** 2 + ((Math.abs(y - CY) + r) / CH) ** 2 < 1 && !(Math.abs(x) < .5 + r && y - r < 4.35) && y - r > 1.9;
-  const gap = (x, y, r) => C.reduce((m, c) => Math.min(m, Math.hypot(x - c.x, y - c.y) - r - c.r), 9);
+  const gap = (x, y, r) => { let m = 9; for (const c of C) { const dx = x - c.x, dy = y - c.y, far = m + r + c.r; if (dx * dx + dy * dy < far * far * 1.000001) m = Math.min(m, Math.hypot(dx, dy) - r - c.r); } return m; };      // to the nearest of them; one that is surely further off is not measured
   const sizes = [1.0, .98, .86, .84, .76, .74, .68, .66, ...Array(10).fill(.54), ...Array(14).fill(.4), ...Array(24).fill(.28), ...Array(40).fill(.19)];
   for (const r0 of sizes) {
     let best = null; const r = r0 * (.94 + .12 * rnd()); for (let t = 0; t < 1400; t++) { if (!(t & 255)) await breathe(); const x = CX + (rnd() * 2 - 1) * CW, y = CY + (rnd() * 2 - 1) * CH; if (!inside(x, y, r)) continue; const g = gap(x, y, r); if (g < .05 + .06 * r) continue; const bad = Math.hypot(x * .9, (y - 3.9) * 1.1) * (r > .5 ? 1 : .15) + g * 1.6 + (x * area > 0 ? .9 * (r > .3) : 0) + rnd() * .3; if (!best || bad < best.bad) best = { x, y, r, bad }; }

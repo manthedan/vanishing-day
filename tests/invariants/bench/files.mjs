@@ -32,10 +32,10 @@ const LAWS = {
 export default {
   says: 'what the build wrote is what the page reads: every file there, every size and frame as it says, packed numbers and colours the same after unpacking, whichever way the browser does it',
   async *cases(r, all) {
-    yield { first: true }; yield { left: true }; const p = await page(null); for (const n of p.worlds.keys()) { for (const law of Object.keys(LAWS)) yield { world: n, law }; for (const f of ['canvas.bin', ...Object.values(p.worlds.get(n).def.files ?? {})]) if (f?.endsWith('.bin')) for (const old of [false, true]) yield { bin: `worlds/${n}/${f}`, old }; }
+    yield { first: true }; yield { left: true }; for (const short of ['water', 'path']) for (let i = 0; i < 10; i++) yield { short, seed: r() * 1e9 | 0 }; const p = await page(null); for (const n of p.worlds.keys()) { for (const law of Object.keys(LAWS)) yield { world: n, law }; for (const f of ['canvas.bin', ...Object.values(p.worlds.get(n).def.files ?? {})]) if (f?.endsWith('.bin')) for (const old of [false, true]) yield { bin: `worlds/${n}/${f}`, old }; }
     for (let i = 0; i < (all ? 400 : 20); i++) yield { tint: r() * 1e9 | 0 }; for (let i = 0; i < (all ? 400 : 20); i++) yield { order: r() * 1e9 | 0, n: r() * 60 | 0 };
   },
-  async check({ first, left, world, law, bin, old, tint, order, n, over }) {
+  async check({ first, left, world, law, bin, old, tint, order, n, short, seed: from, over }) {
     const p = await page(over ?? null), bad = (law, what) => ({ law, what: `${law}: ${what}` });
     if (first) {                                                        // what index.html asks for before any code runs: all code that opening the hall and the first world takes, and the first picture
       const text = readFileSync(find(over, 'index.html'), 'utf8'), asked = [...text.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]), one = [...p.worlds.keys()][0], need = new Set(), look = (f) => { if (need.has(f)) return; need.add(f); for (const [, g] of readFileSync(find(over, f), 'utf8').matchAll(/^(?:import|export) .*?from '(\.[^']+)';/gm)) look(path.join(path.dirname(f), g)); };
@@ -49,6 +49,13 @@ export default {
       try { if (old) delete Uint8Array.fromBase64; got = await ask(p, p.gljs.numbers(bin)); } catch (e) { return bad('packed numbers come out as they went in', `${bin}: ${e.message}`); } finally { Uint8Array.fromBase64 = has; }
       if (Buffer.compare(is.raw, new Uint8Array(got))) return bad('packed numbers come out as they went in', `${bin}, ${old ? 'the old way' : 'at once'}: ${got.byteLength} bytes, not ${is.raw.length}, or others`);
       if (STROKES.includes(k)) { const want = strokesIn(is).flat(), c = p.gljs.strokes(got), i = want.findIndex((v, j) => Math.fround(v) !== c[j]); if (i >= 0 || c.length !== want.length) return bad('a stroke on the page is the one that was written', `${bin}, number ${i} of ${want.length}: ${c[i]}, not ${want[i]}`); } return null;
+    }
+    if (short) {                                                        // the nearest of many, worked out by leaving out what is surely further off, and the long way
+      const r = p.gljs.random(from), clamp = p.gljs.clamp, near = (x, z, [a, b]) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz); }, pairs = (l) => l.slice(1).map((b, i) => [l[i], b]);
+      const { makePlan, N, X0, Z0 } = p.modules.get('worlds/harbour/plan.js').namespace, { pathDist, PATH, CLEAR } = p.modules.get('worlds/jungle/grow.js').namespace; let far = 0, at = '';
+      if (short === 'water') { const S = JSON.parse(readFileSync(find(over, 'worlds/harbour/scene.json'))); p.plan ??= await ask(p, makePlan(S)); for (let i = 0; i < 2000; i++) { const x = r() * N | 0, z = r() * N | 0, d = Math.abs(Math.abs(p.plan.map[(z * N + x) * 4]) - Math.min(30, ...pairs([...S.water, S.water[0]]).map((q) => near(X0 + x + .5, Z0 + z + .5, q)))); if (d > far) { far = d; at = `${x}, ${z}`; } } }
+      else for (let i = 0; i < 2000; i++) { const x = (r() - .5) * 60, z = r() * 80 - 10, d = Math.abs(pathDist(x, z) - Math.min(...pairs(PATH).map((q) => near(x, z, q) - .55), ...CLEAR.map(([a, b, c]) => Math.hypot(x - a, z - b) - c))); if (d > far) { far = d; at = `${x}, ${z}`; } }
+      return far > 1e-5 ? bad('what is left out was not the nearest', `${short} at ${at} is ${far} m off`) : null;
     }
     const seed = p.gljs.random(tint ?? order);
     if (tint !== undefined) { const { packTint } = p.modules.get('engine/brush.js').namespace, c = [0, 1, 2].map(() => .2 + seed() * 1.8), f = new Float32Array([packTint(...c)]), b = new Uint8Array(f.buffer); for (let i = 0; i < 3; i++) if (Math.abs(b[i] / 128 - Math.min(220 / 128, Math.max(40 / 128, c[i]))) > .5 / 128 + 1e-6) return bad('a colour keeps its value on the way to the card', `${c} became ${[...b].map((x) => x / 128)}`); return b[3] ? bad('a colour keeps its value on the way to the card', 'something in the last byte, which could make it no number at all') : null; }

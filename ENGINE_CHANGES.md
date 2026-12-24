@@ -43,6 +43,7 @@
 - `breathe()` lets the page have its turn and comes back at once; it used to wait for a timer, which comes after 4 ms, and only once a second in a tab that nobody looks at. A museum opened in a tab behind the one you read is ready there now.
 - `await caughtUp()` after every large thing you ask of the card (`textureInSteps` does it for you): the card works through what it was asked in order, and the next frame waits behind all of it.
 - `stop()` forgets at once whatever a build at work has put on the card that has gone, not only when that build has come to its end.
+- Laying strokes makes no throwaway lists any more. If you pick strokes yourself, brush.js has the pieces: `looks(atlas)` (the colours of a library as flat numbers), `closest(looks, list, rnd, tries, r, g, b)` and `tinted(…)`. `b.pick` is as it was. The rule for every short cut in there: leave out only what is surely further off, and measure the rest as before, so that not a bit changes.
 
 ## One state at a time
 - world.js: how much of a world is on the card is one thing now, `w.card`: off, hanging, dropped, ready or failed. `w.ready`, `w.building` and `w.failed` still say so, but can only be read. `w.turn` is gone: your `build(w, { …, gone })` asks `gone()` after every `await` instead. `build()` on a world that is ready does nothing.

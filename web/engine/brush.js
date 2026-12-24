@@ -4,22 +4,32 @@ import { clamp, mix, random } from './gl.js';
 const word = new Float32Array(1), bits = new Uint32Array(word.buffer);
 export const packTint = (r, g, b) => { bits[0] = clamp(Math.round(r * 128), 40, 220) | clamp(Math.round(g * 128), 40, 220) << 8 | clamp(Math.round(b * 128), 40, 220) << 16; return word[0]; };
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = (a) => Math.hypot(...a), unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = (a) => Math.hypot(a[0], a[1], a[2]), unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const vec = { sub, add, cross, len, unit, dot };
+
+// For the skies: numbers of every stroke in the library side by side, [r, g, b, how unwelcome it is], and the closest to a colour among some of them taken at random.
+export const looks = (atlas, extra = () => 0) => Float64Array.from(atlas.strokes.flatMap((t) => [t[4], t[5], t[6], extra(t)]));
+export function closest(looks, list, rnd, tries, r, g, b) {
+  let best = 1e9, pick = 0; for (let k = 0; k < tries; k++) { const j = list[rnd() * list.length | 0], o = j * 4, e = Math.abs(looks[o] - r) + Math.abs(looks[o + 1] - g) + Math.abs(looks[o + 2] - b) + looks[o + 3]; if (e < best) { best = e; pick = j; } } return pick;
+}
+// How far a stroke t of the library is tinted towards a colour.
+export const tinted = (t, r, g, b, pull) => packTint(clamp(mix(1, r / Math.max(t[4], 12), pull), .39, 1.72), clamp(mix(1, g / Math.max(t[5], 12), pull), .39, 1.72), clamp(mix(1, b / Math.max(t[6], 12), pull), .39, 1.72));
 
 export class Brush {
   // atlas: scene.json's atlas. opts.hidden(p) -> true when the painter could not have seen point p from E (use World.hidden).
-  constructor(atlas, { seed = 1, hidden = () => false } = {}) { this.atlas = atlas; this.rnd = random(seed); this.out = []; this.hidden = hidden; this.lists = new Map(); }
-  // groups: names from atlas.ranges. Returns [index, tint] for a wanted colour [r,g,b] in 0..255. pull: how far to tint towards it.
-  pick(groups, rgb, pull = .7, tries = 10) {
-    const key = groups.join(); let list = this.lists.get(key); if (!list) { list = groups.flatMap((n) => { const r = this.atlas.ranges[n]; if (!r) throw new Error('no stroke group ' + n); return Array.from({ length: r[1] }, (_, i) => r[0] + i); }); this.lists.set(key, list); }
-    let best = 1e9, at = 0; for (let k = 0; k < tries; k++) { const j = list[this.rnd() * list.length | 0], t = this.atlas.strokes[j], e = Math.abs(t[4] - rgb[0]) + Math.abs(t[5] - rgb[1]) + Math.abs(t[6] - rgb[2]) + this.rnd() * 12; if (e < best) { best = e; at = j; } }
-    const t = this.atlas.strokes[at], q = [0, 1, 2].map((i) => clamp(mix(1, rgb[i] / Math.max(t[4 + i], 14), pull), .4, 1.7)); return [at, packTint(...q)];
+  constructor(atlas, { seed = 1, hidden = () => false } = {}) { this.atlas = atlas; this.rnd = random(seed); this.out = []; this.hidden = hidden; this.lists = new Map(); this.looks = Float64Array.from(atlas?.strokes.flatMap((t) => [t[4], t[5], t[6], clamp(t[3] / t[2], .14, .5)]) ?? []); }      // looks: colour and slenderness of every stroke in the library, side by side
+  #list(groups) { if (groups === this.last) return this.list; const key = groups.length === 1 ? groups[0] : groups.join(); let list = this.lists.get(key); if (!list) { list = Uint16Array.from(groups.flatMap((n) => { const r = this.atlas.ranges[n]; if (!r) throw new Error('no stroke group ' + n); return Array.from({ length: r[1] }, (_, i) => r[0] + i); })); this.lists.set(key, list); } this.last = groups; return this.list = list; }
+  // groups: names from atlas.ranges. Finds the stroke for a wanted colour [r,g,b] in 0..255 and leaves its tint in this.tint. pull: how far to tint towards the colour.
+  #pick(groups, [r, g, b], pull = .7, tries = 10) {
+    const { rnd, looks } = this, list = this.#list(groups); let best = 1e9, i = 0;
+    for (let k = 0; k < tries; k++) { const j = list[rnd() * list.length | 0], o = j * 4, e = Math.abs(looks[o] - r) + Math.abs(looks[o + 1] - g) + Math.abs(looks[o + 2] - b) + rnd() * 12; if (e < best) { best = e; i = j; } }
+    const o = i * 4; this.tint = packTint(clamp(mix(1, r / Math.max(looks[o], 14), pull), .4, 1.7), clamp(mix(1, g / Math.max(looks[o + 1], 14), pull), .4, 1.7), clamp(mix(1, b / Math.max(looks[o + 2], 14), pull), .4, 1.7)); return i;
   }
+  pick(groups, rgb, pull, tries) { return [this.#pick(groups, rgb, pull, tries), this.tint]; }      // [index, tint]
   // One stroke. p: centre. dir: direction. L: length. n: surface normal, or null for a stroke that always faces the viewer. rgb: wanted colour.
   stroke(p, dir, L, { n = null, W = 0, groups, rgb, pull, sway = 0, rank = this.rnd(), hidden } = {}) {
-    const [i, tint] = this.pick(groups, rgb, pull), t = this.atlas.strokes[i], w = W || L * clamp(t[3] / t[2], .14, .5), d = unit(dir), m = n || [0, 0, 0];
-    this.out.push(p[0], p[1], p[2], rank, d[0], d[1], d[2], L, m[0], m[1], m[2], w, i, tint, sway, (hidden ?? this.hidden(p, L)) ? 1 : 0);
+    const { out } = this, i = this.#pick(groups, rgb, pull), l = len(dir) || 1; let at = out.length;
+    out[at++] = p[0]; out[at++] = p[1]; out[at++] = p[2]; out[at++] = rank; out[at++] = dir[0] / l; out[at++] = dir[1] / l; out[at++] = dir[2] / l; out[at++] = L; out[at++] = n ? n[0] : 0; out[at++] = n ? n[1] : 0; out[at++] = n ? n[2] : 0; out[at++] = W || L * this.looks[i * 4 + 3]; out[at++] = i; out[at++] = this.tint; out[at++] = sway; out[at] = (hidden ?? this.hidden(p, L)) ? 1 : 0;
   }
   // Cover a flat four-sided face with corners o, o+u, o+u+v, o+v. dir(s, t) gives stroke direction in the plane as [along u, along v]; colour(s, t, p) gives rgb.
   // per: strokes per square metre at length L. inside(s, t) can cut shapes out (gables, arches).

@@ -7,9 +7,9 @@ export const CHUNK = 8;
 // the way through: x, z
 export const PATH = [[0, 1], [0, 3.2], [.35, 5], [.9, 7], [1.35, 10], [1.2, 13], [.2, 16.5], [-2.2, 20], [-4.6, 23], [-7.2, 26], [-8.6, 28.6], [-7.4, 32], [-6.4, 35.5], [-4.6, 38.4], [-1.4, 40.6], [2, 43], [4.6, 46.6], [4.8, 50], [3.6, 53.4], [1.8, 56.6], [.9, 60.6]];
 export const CLEAR = [[-8.4, 29.2, 2.3], [4.6, 47.2, 2.6], [.9, 59.6, 1.7], [0, 3.2, 1.2]];   // clearings: x, z, radius
-const segs = PATH.slice(1).map((b, i) => [PATH[i], b]);
+const segs = PATH.slice(1).map((b, i) => [PATH[i], b]), legs = segs.map(([[x, z], b]) => { const dx = b[0] - x, dz = b[1] - z; return { x, z, dx, dz, l: dx * dx + dz * dz }; });
 export const pathDist = (x, z) => {
-  let m = 1e9; for (const [a, b] of segs) { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1); m = Math.min(m, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) - .55); }
+  let m = 1e9; for (const s of legs) { const u = x - s.x, v = z - s.z, t = clamp((u * s.dx + v * s.dz) / s.l, 0, 1), a = u - s.dx * t, b = v - s.dz * t, far = m + .55; if (a * a + b * b < far * far * 1.000001) m = Math.min(m, Math.hypot(a, b) - .55); }      // what is surely further off than the nearest so far is not measured
   for (const [a, b, r] of CLEAR) m = Math.min(m, Math.hypot(x - a, z - b) - r); return m;
 };
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = (a) => Math.hypot(...a), unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
