@@ -304,7 +304,7 @@ export default {
     addTexture(PROF, texture(new Float32Array(w.scene.hills.flatMap((h, i) => [h, w.scene.trees[i], 0, 0])), { data: [1024, 1] }));
     for (const k of ['c1', 'c2', 'c3']) w.B[k] = buffer(new Uint16Array(w.files[k]), [4, 3], true);
   },
-  uniforms(u, w, V) { const s = now(w, V); return { uSA: s.A, uSB: s.B, uStack: s.stacks, uSun: s.light, uSeason: s.year, uGate: s.gate, uMid: s.mid, uShade: s.shade, uBare: BARE, uProf: PROF, uFig: s.figure }; },
+  uniforms(w, V) { const s = now(w, V); return { uSA: s.A, uSB: s.B, uStack: s.stacks, uSun: s.light, uSeason: s.year, uGate: s.gate, uMid: s.mid, uShade: s.shade, uBare: BARE, uProf: PROF, uFig: s.figure }; },
   show: (w) => w.state.gate[0],
   draw(w, V) {
     const { P, B } = w, s = now(w, V), each = [1, 2, 3], told = (i) => ({ uWhich: i, uPic: 7 + i, uOpen: s.open[i], uNear: s.near[i], uHide: s.hide[i] }); if (V.t > .3) { w.use(P.heart, V); triangles(null, 48 * 14 * 6, 2); } if (V.t < 1) return;       // from the hall: his easels and the dust, once you stand where he stood

@@ -1,4 +1,4 @@
-import { $, canvas, gl, fail, clamp, inward } from './engine/gl.js';
+import { $, canvas, gl, say, fail, clamp, inward, outward } from './engine/gl.js';
 import { World, quality, hand } from './engine/world.js';
 import { scene, render, prepare, rebuild, fetchThumb, fill, takeDown, openness } from './engine/scene.js';
 import { S, on, move, place, walk, startTour, askTour, stopTour, facing, front, toHall, tourOf, eyeHeight } from './engine/visitor.js';
@@ -10,7 +10,6 @@ const ask = new URLSearchParams(location.search), only = ask.get('world')?.split
 
 // Browsers can take the graphics card away (at start-up, after sleep) and give it back a moment later. Wait for it, then rebuild.
 let lost = true, waiting = 0, running = false, card = 0;                 // lost: there is no card to draw on, or not everything that all worlds share is on it yet. card: how many there have been
-const say = (m) => { $('note').textContent = m; $('note').hidden = false; $('loading').hidden = true; };
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; clearTimeout(waiting); waiting = setTimeout(() => say('The graphics card let go of the picture. Reload the page to hang it again.'), 6000); });
 canvas.addEventListener('webglcontextrestored', () => { clearTimeout(waiting); if (S.world) open(); });            // before the first picture has come there is nothing to hang yet: the page opens by itself then
 
@@ -36,7 +35,7 @@ function fetchRest(anyway = false) {
 
 // Worlds load as you come near them, and the ones you left longest ago give their memory back.
 let busy = null; const KEEP = hand ? 3 : 5;
-function distance(w) { if (w === S.world) return -2; if (w.parent === S.world || w === S.world.parent) { if (w === S.world.parent) return -1; const [x, , z] = inward(w.pose, [S.x, 0, S.z]); return Math.hypot(x, z - 3.2); } const [a, b] = toHall(w, 0, w.D.ZC), [c, d] = toHall(S.world, S.x, S.z); return 20 + Math.hypot(a - c, b - d); }
+function distance(w) { if (w === S.world) return -2; if (w === S.world.parent) return -1; if (w.parent === S.world) { const [x, , z] = inward(w.pose, [S.x, 0, S.z]); return Math.hypot(x, z - 3.2); } const [a, b] = toHall(w, 0, w.D.ZC), [c, d] = toHall(S.world, S.x, S.z); return 20 + Math.hypot(a - c, b - d); }
 function stock() {
   const goals = S.tour?.goals ?? [], order = [...W.values()].filter((w) => !w.failed).map((w) => [distance(w) - (goals.includes(w) ? 30 : 0), w]).sort((a, b) => a[0] - b[0]);
   // Never hang what would be given back at once: standing still in the middle of the hall, more pictures are near than may stay.
@@ -129,9 +128,8 @@ window.portal = {
   // z up to the canvas plane counts as outside, looking in; pass { away: true } to stand behind the frame, inside the world.
   async pose(x, z, yaw = 0, pitch = 0, { world = hung[0].name, away, time = 20, steps = 0 } = {}) {
     S.frozen = true; stopTour(); await all(); const w = W.get(world); await this.need(world); for (let p = w.parent; p && p !== root; p = p.parent) await this.need(p.name); const { K, ZC } = w.D, inn = away ?? z > ZC;
-    if (inn) place(w, x, z, yaw, pitch); else { const [px, pz] = ((q) => q)(toParent(w, x / K, z / K)); place(w.parent, px, pz, yaw + w.pose.yaw, pitch); }
+    if (inn) place(w, x, z, yaw, pitch); else { const [px, , pz] = outward(w.pose, [x / K, 0, z / K]); place(w.parent, px, pz, yaw + w.pose.yaw, pitch); }
     for (const v of W.values()) { v.reset(); v.time = time; } render(S); for (const v of W.values()) if (v.ready) v.step(0, null); for (let i = 0; i < steps * 10; i++) this.step(.1); render(S); return true;
   },
   record(world = hung[0].name) { S.frozen = true; startTour(W.get(world), { lead: false }); return S.tour.length; }, play() { S.frozen = false; },
 };
-function toParent(w, x, z) { const c = Math.cos(w.pose.yaw), s = Math.sin(w.pose.yaw); return [x * c + z * s + w.pose.x, -x * s + z * c + w.pose.z]; }

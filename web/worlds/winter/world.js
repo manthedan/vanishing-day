@@ -44,7 +44,7 @@ export default {
     const m = w.mine; for (const [k, d, l] of [['skyc', m.sky, [4, 4]], ['landc', m.land, [4, 4]], ['dome', m.dome, [4, 4, 1]], ['stars', m.stars, [4, 4]], ['sticks', m.sticks, [4, 4, 4, 4]], ['tracks', m.tracks, [4, 4]]]) { w.B[k] = buffer(d, l, true); await breathe(1); }
     w.B.prints = buffer(w.prints, [4, 4], true, gl.DYNAMIC_DRAW);
   },
-  uniforms: (u, w) => ({ uAur: w.state.aurora ?? 0 }),
+  uniforms: (w) => ({ uAur: w.state.aurora ?? 0 }),
 
   draw(w, V) {
     const { P, B } = w, deep = V.t > .3, aurora = w.state.aurora ?? 0, lit = aurora > .003;

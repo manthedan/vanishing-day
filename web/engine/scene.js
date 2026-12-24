@@ -11,7 +11,6 @@ const BARE = [.80, .765, .69, 2];                                     // a prime
 let P = null, target = null;
 
 // ---------- the same camera, seen from another space ----------
-const hungIn = (w, V) => seenIn(w.pose, V);       // parent -> hung metres
 const grow = (H, K, more) => ({ ...H, pos: H.pos.map((x) => x * K), k: H.k * K, ...more });                                                     // hung metres -> the world's own
 const hungOut = (w, V) => { const K = w.D.K; return { ...V, pos: V.pos.map((x) => x / K), k: V.k / K }; };                                         // the world's own -> hung metres
 const parentOf = (w, H, more) => ({ ...H, pos: outward(w.pose, H.pos), r: turnOut(w.pose, H.r), u: turnOut(w.pose, H.u), f: turnOut(w.pose, H.f), ...more });
@@ -50,7 +49,7 @@ function paint(w, V, ref, level, skip) {
   only(ref); w.draw(V); w.seen = scene.frame; const doors = [], outdoors = w !== scene.root;
   for (const c of w.kids) {
     if (c === skip || !c.hung) continue; const mid = outward(c.pose, [0, 1.6, 3.2]); if (dot(V.clip, mid) + V.clip[3] < .05) continue;
-    const H = hungIn(c, V); if (!inSight(H, c.D.hung)) continue; const front = H.pos[2] < 3.2; frameOf(c, H, w, outdoors, front ? null : c.frame.back); if (!front) continue;
+    const H = seenIn(c.pose, V); if (!inSight(H, c.D.hung)) continue; const front = H.pos[2] < 3.2; frameOf(c, H, w, outdoors, front ? null : c.frame.back); if (!front) continue;
     const t = openness(H.pos, c.D.hung); if (level === 0 && c.ready && t > .021) doors.push({ c, H, t, d: Math.hypot(H.pos[0], H.pos[2] - 3.2) }); else quad(c, H, 1);
   }
   if (level > 0) return;
@@ -89,7 +88,6 @@ export function render(S) {
 // ---------- hanging ----------
 // The small picture and the frame: enough to hang a painting before its world has loaded.
 export async function fetchThumb(w) { w.thumb = await unpack(await file(w.base + 'flat.jpg')); }
-function hangOne(w) { w.frame = buildFrame(w.D); w.small = w.thumb ? texture(w.thumb) : null; w.hung = true; }
 // The picture of a world that hangs already has come.
 export function fill(w) { w.small = texture(w.thumb); scene.root.fill([w]); }
 // It will never come: nothing hangs there.
@@ -100,5 +98,5 @@ export const prepare = () => jobs ??= Object.entries({ hole, flat, frame: frameS
 // (Re)build what every frame shares. Worlds build themselves.
 export function rebuild() {
   target = null; P = Object.fromEntries(prepare().map(([k, job]) => [k, job.done()])); jobs = null;
-  for (const w of scene.worlds.values()) { w.stop(); w.hung = false; hangOne(w); } scene.root.build(P.gallery); return !gl.isContextLost();
+  for (const w of scene.worlds.values()) { w.stop(); w.frame = buildFrame(w.D); w.small = w.thumb ? texture(w.thumb) : null; w.hung = true; } scene.root.build(P.gallery); return !gl.isContextLost();
 }

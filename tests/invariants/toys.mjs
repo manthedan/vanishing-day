@@ -1,7 +1,7 @@
 // Small painted worlds that do everything on the graphics card that the real ones do, in the same order and with the same pauses, but with next to nothing in them.
 // Where each habit comes from: textures put first and looked up again (jatte, rocket), programs given another name after they were made (shower, rocket), a mirror made while drawing or while building and given back in free() (harbour, keitele), files used up by the first build (garden, rocket), sprites, ground and sky (field, garden), a build that isn't async (keitele).
 import { deflateSync } from 'node:zlib';
-const head = `import { gl, UNIT, breathe, compile, textureInSteps } from '../../engine/gl.js'; import { emptyArray, laySky } from '../../engine/world.js'; import { front } from '../../engine/visitor.js';
+const head = `import { gl, UNIT, breathe, compile, textureInSteps } from '../../engine/gl.js'; import { laySky } from '../../engine/world.js'; import { front } from '../../engine/visitor.js';
 const mirror = () => { const t = gl.createTexture(), rb = gl.createRenderbuffer(), fb = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); return { t, rb, fb, free() { gl.deleteTexture(t); gl.deleteRenderbuffer(rb); gl.deleteFramebuffer(fb); } }; };
 const quads = (b) => { gl.bindVertexArray(b.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b.n); };`;
 const about = (n) => `about: { who: 'who', title: '${n}', when: '', lines: [] }`;

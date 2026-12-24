@@ -70,7 +70,7 @@ export default {
     }
     return hit ? [S.x, S.z] : [x, z];
   },
-  uniforms: (u, w) => ({ uTurn: w.state.turn ?? 0, uShow: w.state.show ?? 0 }),
+  uniforms: (w) => ({ uTurn: w.state.turn ?? 0, uShow: w.state.show ?? 0 }),
   step(w, dt, me, calm) {
     const s = w.state, A = s.steps; if (!A) return; for (let i = 0; i < 6; i++) if (A[i * 4 + 2] > 0) A[i * 4 + 2] += dt; if (!me) { s.last = null; return; }
     const to = Math.atan2(wrap(me.x - TREE[0]), wrap(me.z - TREE[1])); s.turn ??= to; s.turn += Math.atan2(Math.sin(to - s.turn), Math.cos(to - s.turn)) * (1 - Math.exp(-dt * .8));         // the tree turns to face you, in its own time

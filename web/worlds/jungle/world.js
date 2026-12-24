@@ -1,5 +1,5 @@
 // Henri Rousseau, Tiger in a Tropical Storm (Surprised!). A way through giant leaves in one wind and one rain, with a tiger who keeps moving on, and glass at the end of it.
-import { clamp, mix, ease, random, breathe, UNIT, refill, cards, triangles, glaze, solid } from '../../engine/gl.js';
+import { gl, clamp, mix, ease, random, breathe, UNIT, refill, cards, triangles, glaze, solid } from '../../engine/gl.js';
 import { hand, laySky, layStrokes } from '../../engine/world.js';
 import { packTint, vec } from '../../engine/brush.js';
 import * as L from './leaves.js';
@@ -60,7 +60,7 @@ export default {
   reset(w) { const s = w.state; Object.assign(s, { wake: [[0, -9], [0, -9], [0, -9]], cat: { at: -1, up: 1, face: 0, dx: 0, mode: 'sit', t: 0 }, shake: [0, 0, 1, 0], storm: { is: 'calm', until: 11 }, r: random(4), hush: 0 }); },
 
   programs: (D, def, sh) => { const common = sh.common(D, def.terrain), plain = sh.common(D); return { leaves: L.ribbons(common), tiger: L.tiger(common), rain: L.rain(common, plain), water: L.water(common), glass: L.glass(common), bolt: L.bolt(plain), veil: L.veil, storm: sh.skyStrokes(D, def) }; },
-  async build(w, { gl, texture, buffer, addTexture, hang }) {
+  async build(w, { texture, buffer, addTexture, hang }) {
     const table = ({ size: [W, H] }, cells) => texture(new Float32Array(cells.flatMap(([x, y, cw, ch]) => [x / W, y / H, cw / W, ch / H])), { data: [cells.length, 1] }), most = hand ? 2048 : 0, { B, scene: { leaves, paris } } = w, lay = (rows) => buffer(rows.d, [4, 4, 4, 4, 4], true);
     await hang('uExtra', 'leaves', { most }); addTexture(UNIT.uExtra2, table(leaves, [...leaves.cells, ...leaves.cells.map(([x, y, cw, ch]) => [x + cw, y, -cw, ch])])); await hang('uExtra3', 'paris', { most }); addTexture(UNIT.uExtra4, table(paris, Object.values(paris.cells))); addTexture(UNIT.uGround, texture(w.plan, { mips: false }));
     if (w.thumb) w.tex.unshift([UNIT.uImg, texture(w.thumb)]);          // from across the hall: the painting as it is, tiger and all
@@ -89,7 +89,7 @@ export default {
   glow({ state: { storm: { is, t } } }) { return is === 'calm' ? 0 : t < .45 ? ease(0, .45, t) : Math.exp(-(t - .45) * 2.1); },
   catAt(w) { const { cat: c, homeAt: h } = w.state; if (c.at < 0) return { ...h, x: h.x, flip: 0, home: true }; const [x, z, flip] = LAIRS[c.at]; return { x, z, y: L.height(x, z) + .30, w: h.w, h: h.h, flip }; },
 
-  draw(w, V, gl) {
+  draw(w, V) {
     const { P, B, state: s, D } = w, { sub, dot } = vec, open = V.t > .25, inside = V.mode === 1, [px, py, pz] = V.pos, glow = this.glow(w), flash = inside ? glow : 0;
     const cx = V.foc[0], cy = V.foc[1], ax = 1 / Math.hypot(1, cx), ay = 1 / Math.hypot(1, cy);
     const sees = (m, r) => { const v = sub(m, V.pos), z = dot(v, V.f); return z > -r && Math.abs(dot(v, V.r)) * cx * ax - z * ax < r && Math.abs(dot(v, V.u)) * cy * ay - z * ay < r; };
@@ -113,7 +113,7 @@ export default {
       const eye = [0, 1].map((k) => mix(uv[k], uv[k + 2], (e[k] - box[k]) / (box[k + 2] - box[k]))), dx = px - h.x, dy = py - (h.y + .5), dz = pz - h.z, dl = Math.hypot(dx, dy, dz) || 1, side = Math.sign(-dz) * dx / dl * (1 - face) + dot([dx, 0, dz], V.r) / dl;
       w.use(P.tiger, V, { uCat: [h.x + c.dx, h.y, h.z, face], uCat2: [h.w, h.h, h.flip ? 1 : 0, c.up], uBox: uv, uEye: [...eye, clamp(side * (h.flip ? -1 : 1), -1, 1), clamp(-dy / dl * 1.4, -1, 1)], uTilt: h.home ? 0 : .30, uStare: ease(.3, .8, mv) }); triangles(null, 24 * 8 * 6);
     }
-    { const k = inside ? 1 - ease(12, 18, pz) : 1, u = w.use(P.canvas, V, { uShow: k }); if (k > .01) layStrokes(u, B.paint); }
+    { const uShow = inside ? 1 - ease(12, 18, pz) : 1; if (uShow > .01) layStrokes(w.use(P.canvas, V, { uShow }), B.paint); }
     if (V.t > .3) { w.use(P.storm, V); laySky(B.storm); }
     if (!open) return;
     glaze();

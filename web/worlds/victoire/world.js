@@ -160,7 +160,7 @@ void main() { if (vUV.x < .002 || vUV.x > .998 || vUV.y < .003 || vUV.y > .997) 
     w.B.mount = buffer(w.state.mount, [4, 4, 4, 4, 4, 4, 4, 4], true); await breathe(1); w.B.line = buffer(new Float32Array(w.state.lines), [4, 4, 4], true); w.B.view2 = buffer(w.state.view2, [4, 4], true);
     await hang('uExtra', 'courtauld', { most: matchMedia('(pointer: coarse)').matches ? 1600 : 0 });
   },
-  uniforms: (u, w) => ({ uSkyA: w.scene.skyA, uSkyB: SKY2 }),
+  uniforms: (w) => ({ uSkyA: w.scene.skyA, uSkyB: SKY2 }),
   draw(w, V) {
     if (V.t <= .3) return; const lay = (n, corners) => { w.use(w.P[n], V); cards(w.B[n], w.B[n].n, corners); }; lay('mount');
     if (V.mode) { lay('line', 18); if (Math.hypot(V.pos[0] - E2.x, V.pos[2] - E2.z) < 11) lay('view2'); }

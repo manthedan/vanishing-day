@@ -84,7 +84,7 @@ export default {
     w.P.heaven = w.P.sky; w.B.heaven = w.B.sky; delete w.P.sky;                 // the storm is not laid by the engine but in late, as half-transparent sweeps
     if (w.thumb) w.tex.unshift([UNIT.uImg, texture(w.thumb)]);                    // painting.jpg has lost its train and its boat, so the closed picture in the hall is the untouched one
   },
-  uniforms(u, w, V) {
+  uniforms(w, V) {
     const s = w.state, z = HOME + s.dz - 1.2;
     return { uOpen: V.mode ? s.open : 0, uSun: [...SUN, 0], uFlash: V.mode ? s.flash : 0, uMove: [0, 0, 0], uFire: [MID + TX * z, RAIL + 1.5, z, s.phase === 'home' ? 0 : s.fire], uSoft: 0, uSplit: s.sunset.split, uSail: s.sunset.sail };
   },

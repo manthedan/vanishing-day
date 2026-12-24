@@ -285,7 +285,7 @@ export default {
   },
   free({ state: s }) { s.mirror?.free(); s.mirror = null; },
   programs: (D, def, sh, R) => ({ solids: solids(D, def, sh), lake: lake(D, def, sh, R), mirrorSky: mirrorSky(D, def, sh), mirrorFrame: mirrorFrame(D, def, sh), mirrorSolids: mirrorSolids(D, def, sh) }),
-  uniforms: (u, { state: s, files }) => ({ uCourse: [s.shown, files.lake.length, 0, 0], uStep: s.steps, uBoat: s.uBoat }),
+  uniforms: ({ state: s, files }) => ({ uCourse: [s.shown, files.lake.length, 0, 0], uStep: s.steps, uBoat: s.uBoat }),
   draw(w, V) {
     const { P, B, state: s } = w, near = V.mode ? s.woods.findIndex(([, , x, z, d]) => hypot(V.pos[0] - x, V.pos[2] - z) < d) : -1;
     if (V.t > .9) { w.use(P.lake, V, { uCov: 4.8 }); [410, 205, 102, 51, 25.6, 12.8, 6.4, 3.2].forEach((R, i) => circle(P.lake, 7 - i, R, [24, 28, 34, 44, 56, 68, 72, 60][i])); }

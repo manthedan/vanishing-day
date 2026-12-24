@@ -220,7 +220,7 @@ export default {
     }
   },
 
-  uniforms: (u, { state: s }) => ({ uBlue: s.blue, uGlow: s.glow, uGroups: [s.bg, ...s.glare], uBlues: s.blues, uFall: s.fall, uLast: s.last, uEmber: s.ember, uBurst: s.burst, uShot: s.shot }),
+  uniforms: ({ state: s }) => ({ uBlue: s.blue, uGlow: s.glow, uGroups: [s.bg, ...s.glare], uBlues: s.blues, uFall: s.fall, uLast: s.last, uEmber: s.ember, uBurst: s.burst, uShot: s.shot }),
   programs: (D, def, sh, R) => {
     const [v, f] = sh.canvasStrokes(dims({ H: 2134, HOR: 1383, HW: 1.13, EYE: OLD.eye }), { skyish: 0, sway: 'float swayOf(float k, vec3 X) { return 0.; }', fade: `vec2 fadeOf(float kind) { return vec2(.4, .9); } float gone(float kind, vec3 X, float h) { float dd = distance(uP, E); return kind == 12. ? dd * .45 : kind == 8. || kind == 9. ? dd / (kind == 9. ? 4.5 : 7.) + (h - .5) * .35 : moved(X) * 1.7 + (h - .5) * .16; }` });
     // his own strokes, but the rockets light them too, and the sky among them gives way slowly as you walk in

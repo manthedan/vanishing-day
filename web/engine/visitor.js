@@ -1,5 +1,5 @@
 // The visitor: where they stand, how they move, what stops them, and the guided walks.
-import { clamp, mix, turned, inward, outward } from './gl.js';
+import { clamp, mix, turned, inward, outward, turnIn, turnOut } from './gl.js';
 import { scene } from './scene.js';
 
 export const S = { world: null, x: 0, y: 1.6, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, tour: null, frozen: false };
@@ -9,17 +9,15 @@ export const on = { cross: () => {}, tour: () => {} };                  // main.
 // The gallery's floor plan is the one map everything shares. These carry a spot out to it and back.
 export function toHall(w, x, z, yaw = 0) { while (w.parent) { const K = w.D.K, q = outward(w.pose, [x / K, 0, z / K]); x = q[0]; z = q[2]; yaw += w.pose.yaw; w = w.parent; } return [x, z, yaw]; }
 export function fromHall(w, x, z, yaw = 0) { if (!w.parent) return [x, z, yaw]; [x, z, yaw] = fromHall(w.parent, x, z, yaw); const K = w.D.K, q = inward(w.pose, [x, 0, z]); return [q[0] * K, q[2] * K, yaw - w.pose.yaw]; }
-export const sizeOf = (w) => { let k = 1; while (w.parent) { k *= w.D.K; w = w.parent; } return k; };   // metres here per metre in the hall
 const nearFrame = (x, z, { HW }) => .10 * Math.exp(-(((z - 3.2) / .5) ** 2)) * (Math.abs(x) < HW ? 1 : 0);   // a small step up, over the frame
 export function eyeHeight() {
   const w = S.world, { x, z } = S; let y = w.height(x, z) + w.eye(x, z); if (w.parent) y += nearFrame(x / w.D.K, z / w.D.K, w.D.hung) * w.D.K; for (const c of w.kids) { const [a, , b] = inward(c.pose, [x, 0, z]); y += nearFrame(a, b, c.D.hung); } return y;
 }
 export function place(w, x, z, yaw = 0, pitch = 0) { const from = S.world; Object.assign(S, { world: w, x, z, yaw, pitch, vx: 0, vz: 0 }); S.y = eyeHeight(); if (from !== w) on.cross(w, from); }
-export const front = (w, back = 0) => [w.parent, ...((q) => [q[0], q[2]])(outward(w.pose, [0, 0, -back])), w.pose.yaw];      // standing before a picture
+export const front = (w, back) => { const [x, , z] = outward(w.pose, [0, 0, -back]); return [w.parent, x, z, w.pose.yaw]; };      // standing before a picture
 
-function enter(c, [x, , z]) { const K = c.D.K, from = S.world; c.def.enter?.(); Object.assign(S, { world: c, x: x * K, z: z * K, y: (S.y - (c.pose.y || 0)) * K, yaw: S.yaw - c.pose.yaw }); [S.vx, S.vz] = turn(S.vx * K, S.vz * K, c.pose.yaw); on.cross(c, from); }
-function leave(x, z) { const w = S.world, K = w.D.K, q = outward(w.pose, [x / K, 0, z / K]); Object.assign(S, { world: w.parent, x: q[0], z: q[2], y: S.y / K + (w.pose.y || 0), yaw: S.yaw + w.pose.yaw }); [S.vx, S.vz] = turn(S.vx / K, S.vz / K, -w.pose.yaw); on.cross(w.parent, w); }
-const turn = (x, z, a) => [x * Math.cos(a) - z * Math.sin(a), x * Math.sin(a) + z * Math.cos(a)];
+function enter(c, [x, , z]) { const K = c.D.K, from = S.world; c.def.enter?.(); Object.assign(S, { world: c, x: x * K, z: z * K, y: (S.y - (c.pose.y || 0)) * K, yaw: S.yaw - c.pose.yaw }); [S.vx, , S.vz] = turnIn(c.pose, [S.vx * K, 0, S.vz * K]); on.cross(c, from); }
+function leave(x, z) { const w = S.world, K = w.D.K, q = outward(w.pose, [x / K, 0, z / K]); Object.assign(S, { world: w.parent, x: q[0], z: q[2], y: S.y / K + (w.pose.y || 0), yaw: S.yaw + w.pose.yaw }); [S.vx, , S.vz] = turnOut(w.pose, [S.vx / K, 0, S.vz / K]); on.cross(w.parent, w); }
 
 export function walk(dx, dz) {
   const w = S.world; let x = S.x + dx, z = S.z + dz; if (w.keep) [x, z] = w.keep(x, z); const kept = w.def.walk?.(x, z, S, w); if (kept) [x, z] = kept;

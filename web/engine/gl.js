@@ -2,7 +2,8 @@
 export const $ = (id) => document.getElementById(id);
 export const canvas = $('view');
 export const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
-export function fail(m) { $('note').textContent = m; $('note').hidden = false; $('loading').hidden = true; throw new Error(m); }
+export const say = (m) => { $('note').textContent = m; $('note').hidden = false; $('loading').hidden = true; };
+export function fail(m) { say(m); throw new Error(m); }
 if (!gl) fail('This page draws with WebGL 2, which this browser has switched off or doesn’t support. A current version of Chrome, Edge, Firefox or Safari should work.');
 
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
@@ -24,7 +25,7 @@ export function compile([vs, fs], name = '') {
     busy: () => !!parallel && !gl.isContextLost() && !gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR),
     done() {
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { if (gl.isContextLost()) return null; const log = sh.map((o) => gl.getShaderInfoLog(o)).join('') + gl.getProgramInfoLog(p); console.error('SHADER', name, log); throw new Error(`shader ${name}: ${log}`); }
-      sh.forEach((o) => gl.deleteShader(o)); const u = {}, how = {}; for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const { name, type, size } = gl.getActiveUniform(p, i), n = name.replace('[0]', ''); u[name] = u[n] = gl.getUniformLocation(p, name); how[n] = type === gl.FLOAT && size > 1 ? 'uniform1fv' : TOLD[type] ?? 'uniform1i'; }
+      sh.forEach((o) => gl.deleteShader(o)); const u = {}, how = {}; for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const { name, type, size } = gl.getActiveUniform(p, i), n = name.replace('[0]', ''); u[n] = gl.getUniformLocation(p, name); how[n] = type === gl.FLOAT && size > 1 ? 'uniform1fv' : TOLD[type] ?? 'uniform1i'; }
       // Tells the shader numbers by the names it has for them, while it is the one in use. What it doesn't ask for is passed over.
       const tell = (values) => { for (const k in values) if (u[k]) gl[how[k]](u[k], values[k]); };
       gl.useProgram(p); tell(UNIT); return { p, u, tell };
@@ -32,7 +33,6 @@ export function compile([vs, fs], name = '') {
     drop() { for (const o of sh) gl.deleteShader(o); gl.deleteProgram(p); },
   };
 }
-export const program = (pair, name) => compile(pair, name).done();
 // src: a picture, or with data: [width, height] a list of numbers, four to a pixel. mips: smaller ones for far away. near: only ever one pixel, nothing in between.
 export function texture(src, { data, mips = !data, near = !!data, inner = data ? gl.RGBA32F : gl.RGBA8, ...wrap } = {}) {
   const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -164,9 +164,7 @@ export function inOrder(rows, key, n = 9) {
   const m = rows.length / n, k = new Float64Array(m), same = new Uint32Array(m), all = new Float32Array(rows.length); for (let i = 0; i < m; i++) k[i] = key(i, i * n); const sorted = k.slice().sort();      // numbers sort fast by themselves; then each row looks up its place, rows with the same key one after the other
   for (let i = 0; i < m; i++) { let a = 0, b = m; while (a < b) { const c = (a + b) >> 1; if (sorted[c] < k[i]) a = c + 1; else b = c; } const to = (a + same[a]++) * n; for (let j = 0; j < n; j++) all[to + j] = rows[i * n + j]; } return all;
 }
-export const picture = (url) => file(url).then(unpack);
 export const json = (url) => got(url, 'json');
-export function pixels(img, w = img.width, h = img.height) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h); return { w, h, d: x.getImageData(0, 0, w, h).data }; }
 
 // The same for a big picture, a strip at a time.
 export async function pixelsInSteps(img) {

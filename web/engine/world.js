@@ -1,17 +1,15 @@
 // A painted world: loads its files, keeps its buffers, and draws itself for any camera.
-import { gl, canvas, UNIT, compile, texture, textureInSteps, buffer, refill, cards, triangles, file, numbers, strokes, unpack, Ahead, gate, json, pixelsInSteps, inOrder, dims, seenAt, clamp, mix, random, breathe, caughtUp } from './gl.js';
+import { gl, UNIT, compile, texture, textureInSteps, buffer, refill, cards, triangles, file, numbers, strokes, unpack, Ahead, gate, json, pixelsInSteps, inOrder, dims, seenAt, clamp, mix, ease, random, breathe, caughtUp } from './gl.js';
 import * as sh from './shaders.js';
 import { Brush, looks, closest, tinted, members, overhead } from './brush.js';
-let empty = null; canvas.addEventListener('webglcontextlost', () => { empty = null; });
-export const emptyArray = () => empty ??= gl.createVertexArray();
 export const hand = matchMedia('(pointer: coarse)').matches || /[?&]hand\b/.test(location.search);            // phones and tablets: smaller pictures on the graphics card, fewer worlds at once
 export const quality = { cells: 64, cover: 15 }, calm = matchMedia('(prefers-reduced-motion: reduce)').matches ? .3 : 1;
 
 // Sky strokes all hang at one distance. No card can tell which of them is nearer, and cards round differently, so they must never be compared:
 // they are drawn without leaving their depth, and each simply lies on top of the ones before it. Land and things in front still hide them.
 export function laySky(...bs) { gl.depthMask(false); for (const b of bs) cards(b); gl.depthMask(true); }
-// Strokes of a canvas, sky and land mixed: first the sky, then the rest. u: the uniforms of a program made from canvasStrokes().
-export function layStrokes(u, b) { if (!u.uPart) return cards(b); gl.uniform1i(u.uPart, 1); laySky(b); gl.uniform1i(u.uPart, 2); cards(b); }
+// Strokes of a canvas, sky and land mixed: first the sky, then the rest. P: a program made from canvasStrokes(), or one like it that has no uPart.
+export function layStrokes(P, b) { if (P.u.uPart) { P.tell({ uPart: 1 }); laySky(b); P.tell({ uPart: 2 }); } cards(b); }
 // Where a camera stands and looks, as every shader wants to be told (uniforms in shaders.js).
 export const eyes = (V) => ({ uP: V.pos, uR: V.r, uU: V.u, uFw: V.f, uFoc: V.foc, uRes: V.res, uK: V.k });
 // Strokes on the ground round the visitor, for a program that finds its place by groundCell in shaders.js: a ring of cells out to R, M cells to a radius, and level by level rings twice as wide as the one before.
@@ -31,7 +29,7 @@ export class World {
   learn() { return this.learned ??= (async () => { if (this.more) this.def = (await this.more()).default; for (const c of this.kids) c.pose.y = this.height(...c.at); })(); }
   height(x, z) { return this.def.height?.(x, z) ?? 0; }
   // How high the visitor's eye is above the ground at (x, z): the painter's height at the frame, coming down to 1.6 further in.
-  eye(x, z) { const { D, def } = this; if (def.eye) return def.eye(x, z); if (D.K === 1) return 1.6; const t = clamp((z - D.ZC) / (D.ZC * 2.5), 0, 1), u = z < D.ZC ? 0 : t * t * (3 - 2 * t); return mix(D.EYE, 1.6, u); }
+  eye(x, z) { const { D, def } = this; return def.eye ? def.eye(x, z) : mix(D.EYE, 1.6, ease(0, 1, (z - D.ZC) / (D.ZC * 2.5))); }
   // Ask for its files, three at a time: first what the strokes are laid from, last the big pictures. on: a promise for each. all: for all of them. here: they have come.
   bring(tick = () => {}) {
     return this.brought ??= (async () => {
@@ -125,7 +123,7 @@ export class World {
     const P = {}; for (const k in jobs) { P[k] = jobs[k].done(); await caughtUp(); if (gone()) return; }
     const B = { canvas: buffer(this.canvasData, [4, 4], true) }; if (this.solidData?.length) B.solids = buffer(this.solidData, [4, 4, 4, 4], true); if (this.skyData) B.sky = buffer(this.skyData, [4, 4, 1], true); if (this.spriteData) B.sprites = buffer(this.spriteData, [4, 4, 4], true, gl.DYNAMIC_DRAW);
     // hang: another of the world's own pictures, by its name in files, into the slot of that name or number; most: its longest side; first: this is what shows of the world from across the hall, instead of the painting; the rest as for texture(). Gives back the texture, or nothing when the world was given up meanwhile.
-    this.P = P; this.B = B; await def.build?.(this, { gl, UNIT, texture, buffer, unpack: (blob, most) => ahead.take(blob, most), gone, addTexture: (u, t) => this.tex.push([u, t]), hang: async (slot, k, { most, ...o } = {}) => put(UNIT[slot] ?? slot, await ahead.take(files[k], most), o) });
+    this.P = P; this.B = B; await def.build?.(this, { UNIT, texture, buffer, unpack: (blob, most) => ahead.take(blob, most), addTexture: (u, t) => this.tex.push([u, t]), hang: async (slot, k, { most, ...o } = {}) => put(UNIT[slot] ?? slot, await ahead.take(files[k], most), o) });
   }
   // Nobody wants it there any more. True when all of it is, and can go now.
   #drop() { const { is, done, quit } = this.card; if (is === 'hanging') { this.card = { is: 'dropped', done }; quit(); } if (is === 'ready') this.card = OFF; return is === 'ready'; }
@@ -139,9 +137,7 @@ export class World {
   doors() { const d = this.doorData ??= new Float32Array(16); d.fill(0); this.kids.slice(0, 4).forEach(({ pose: p, D }, i) => d.set([p.x + 3.2 * Math.sin(p.yaw), p.z + 3.2 * Math.cos(p.yaw), D.hung.HW, p.yaw], i * 4)); return d; }
   updateSprites() { if (this.B.sprites) refill(this.B.sprites, this.spriteData); }
   // Point a program at this camera, and tell it whatever else it should know. V: { pos, r, u, f, foc, t, mode, clip, res, k }.
-  use({ p, u, tell }, V, more) {
-    gl.useProgram(p); tell({ ...eyes(V), uClip: V.clip, uT: V.t, uTime: this.time, uCalm: calm, uMode: V.mode, ...this.def.uniforms?.(u, this, V, gl), ...more }); return u;
-  }
+  use(P, V, more) { gl.useProgram(P.p); P.tell({ ...eyes(V), uClip: V.clip, uT: V.t, uTime: this.time, uCalm: calm, uMode: V.mode, ...this.def.uniforms?.(this, V), ...more }); return P; }
   bind() { for (const [u, t] of this.tex) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); } }
   drawCanvas(V, show = 1) { layStrokes(this.use(this.P.canvas, V, { uShow: show }), this.B.canvas); }
   draw(V) {
@@ -151,9 +147,9 @@ export class World {
     if (P.sprites) { this.use(P.sprites, V); cards(B.sprites, B.sprites.n, 6); }
     if (P.ground && V.t > .3) { this.use(P.ground, V, { uCov: quality.cover * (def.cover ?? 1), uDoor: this.doors() }); rings(P.ground, def.rings); }
     if (P.solids && V.t > .3) { this.use(P.solids, V, { uFull: (def.full ?? 16) * quality.cells / 64 }); cards(B.solids); }
-    def.draw?.(this, V, gl);
+    def.draw?.(this, V);
     if (P.sky && V.t > .3) { this.use(P.sky, V); laySky(B.sky); }          // before the canvas, whose own sky strokes lie on top of these
-    this.drawCanvas(V, def.show?.(this) ?? 1); def.late?.(this, V, gl);     // late: marks painted over his canvas
+    this.drawCanvas(V, def.show?.(this) ?? 1); def.late?.(this, V);     // late: marks painted over his canvas
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
   }
   // Called every frame while the world is in sight. me: { x, y, z, right } in this world's metres, or null when nobody is inside.

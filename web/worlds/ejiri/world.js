@@ -1,5 +1,5 @@
 // Katsushika Hokusai, Ejiri in Suruga Province. A gust of wind on the Tokaido: a woman's papers, a hat, and Fuji, drawn with one line.
-import { clamp, mix, lerp, ease, random, breathe, seenAt, refill, cards, triangles } from '../../engine/gl.js';
+import { gl, clamp, mix, lerp, ease, random, breathe, seenAt, refill, cards, triangles } from '../../engine/gl.js';
 import { quality, calm } from '../../engine/world.js';
 import { vec } from '../../engine/brush.js';
 import { background, programs, STONE, CLEAR } from './print.js';
@@ -107,12 +107,12 @@ export default {
     s.sheets = new Float32Array((STREAM + s.first.length + VIEWS) * 12); s.shapeUV = new Float32Array(of('shape').slice(0, 18).flatMap((c) => c.uv)); s.wind4 = new Float32Array(4); s.hatAt = new Float32Array([0, 0, 0, 0]); s.hatQ = new Float32Array([0, 0, 0, 1]);
   },
 
-  async build(w, { gl, UNIT, texture, buffer, hang, addTexture }) {
+  async build(w, { UNIT, texture, buffer, hang, addTexture }) {
     const s = w.state, cut = w.tex.find(([u]) => u === UNIT.uSprites)[1]; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cut); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LOD, 3);
     await hang('uGround', 'map'); await hang('uExtra', 'grain', { wrapX: gl.REPEAT, wrapY: gl.REPEAT }); await hang('uExtra4', 'views'); addTexture(UNIT.uTab, texture(s.shapes, { data: [s.shapes.length / 4, 1] })); await breathe();
     Object.assign(w.B, { reeds: buffer(s.reeds, [4, 4], true), cards: buffer(s.cards, [4, 4, 4, 4], true), ribbons: buffer(s.ribbons, [4, 4, 4]), built: buffer(s.built, [4, 4, 4, 4]), sheets: buffer(s.sheets, [4, 4, 4], true, gl.DYNAMIC_DRAW) });
   },
-  uniforms: (u, w) => ({ uWind: w.state.wind4 }),
+  uniforms: (w) => ({ uWind: w.state.wind4 }),
 
   reset(w) { Object.assign(w.state, { T: 0, wind: .06, blow: 0, run: 0, land: null, posed: false, hat: 14 }); },
   step(w, dt, me) {
@@ -143,7 +143,7 @@ export default {
     } else s.hatAt[3] = 0;
     s.wind4.set(still ? [.72, blow, 1, T] : [s.wind, blow, 1, T]); return n;
   },
-  draw(w, V, gl) {
+  draw(w, V) {
     const { P, B, state: s } = w; if (s.posed && V.mode === 0) s.T = 0;
     const n = this.lay_(w, V.pos, s.posed && V.mode === 1), M = Math.round(quality.cells * .56), N = 2 * M + 2;
     w.use(P.limbs, V); triangles(B.ribbons); w.use(P.cards, V); cards(B.cards); w.use(P.built, V); triangles(B.built); w.use(P.traced, V, { uSeg: 6 }); cards(B.reeds, B.reeds.n, 14);

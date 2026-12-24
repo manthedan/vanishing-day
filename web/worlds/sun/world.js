@@ -113,7 +113,7 @@ export default {
   solidTint: `uniform vec3 uSun; uniform float uNight; uniform vec4 uBeat;
   ${mine.nightly}
   vec3 solidTint(vec3 tint, vec3 X, vec3 n, float seed) { vec3 mean = max(texelFetch(uTab, ivec2(int(a3.x), 1), 0).rgb, vec3(.05)), c = mean * tint; float r = acos(clamp(dot(normalize(X - uP), uSun), -1., 1.)); vec3 e = r - uBeat.xyz; e = exp(-e * e / (.0009 + .0045 * r * r)); float b = (e.x + e.y + e.z) * uBeat.w; c = mix(c, c + (c - dot(c, vec3(.33))) * .7 + .06, b); c = mix(c, nightly(c) * vec3(.80, .82, .90), smoothstep(0., .12, uNight * 1.12 - seed)); return c / mean; }`,
-  uniforms: (u, { state: s }, V) => ({ uSun: s.sun, uNight: s.night, uBeat: [...s.rings, V.mode ? 1 : .4 * ease(.2, 1, V.t)] }),
+  uniforms: ({ state: s }, V) => ({ uSun: s.sun, uNight: s.night, uBeat: [...s.rings, V.mode ? 1 : .4 * ease(.2, 1, V.t)] }),
 
   async setup(w) {
     const g = await w.pixels('relief'), way = await w.pixels('way'); N = g.w; const h = new Float32Array(N * N), lit = new Float32Array(N * N), ok = new Float32Array(N * N); await breathe(1); for (let i = 0; i < N * N; i++) { h[i] = (g.d[i * 4] * 256 + g.d[i * 4 + 1]) / 65535 * 34 - 14; lit[i] = g.d[i * 4 + 2] / 255; ok[i] = way.d[i * 4] / 255; }

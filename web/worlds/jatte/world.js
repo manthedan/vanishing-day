@@ -1,5 +1,5 @@
 // Georges Seurat, A Sunday on La Grande Jatte. Everybody stands still, everything is dots, and across the river are the Bathers.
-import { clamp, mix, random, breathe, turned, seenAt, inward, turnIn, textureInSteps, feed, refill, cards, triangles } from '../../engine/gl.js';
+import { gl, clamp, mix, random, breathe, turned, seenAt, inward, turnIn, textureInSteps, feed, refill, cards, triangles } from '../../engine/gl.js';
 import { quality, hand, layStrokes } from '../../engine/world.js';
 import { swap } from '../../engine/shaders.js';
 import { D, D2, TWO, world2, height, eye, keep } from './plan.js';
@@ -42,7 +42,7 @@ export default {
   height, eye, walk: keep, sound: { wind: .5, water: .5, leaves: .3 }, light: [1.02, 1, .93],
   background: sky,
   programs: (D, def, sh) => ({ canvas: strokes(D, sh), second: strokes(D2, sh, true), base: base(D, sh), dots: ground(D, sh), ring: ring(D, sh), people: people(D, sh), leaves: leaves(D, sh), fringe: fringe(D, sh), built: built(D, sh), motes: motes(D, sh) }),
-  uniforms: (u, { state: s }) => ({ uLit: s.lit, uDim: s.dim, uBark: s.bark }),
+  uniforms: ({ state: s }) => ({ uLit: s.lit, uDim: s.dim, uBark: s.bark }),
 
   async setup(w) {
     const s = w.state, figs = w.scene.figs, relief = new Uint8Array(w.files.relief), B = new Bodies(figs.reduce((n, f) => n + f.nx * f.ny, 0)), by = s.by = {}; let at = 0; s.still = [];
@@ -66,7 +66,7 @@ export default {
     const L = w.scene.leaves; s.leaves = new Float32Array(L.length * 8); L.forEach(([x, y, z, a, b, c, t], i) => s.leaves.set([x, y, z, (i * .618) % 1, a, b, c, t], i * 8));
     const t4 = by.tree4.uv, t2 = by.tree2.uv; s.lit = [t4[0] + 341, t4[1] + 620, 34, 220]; s.dim = [t2[0] + 34, t2[1] + 40, 26, 230]; s.motes = new Float32Array(200 * 8);
   },
-  async build(w, { gl, UNIT, buffer, hang }) {
+  async build(w, { UNIT, buffer, hang }) {
     const s = w.state, { B } = w, most = hand ? 2560 : 0; w.tex.unshift([UNIT.uExtra3, await textureInSteps(w.thumb)]);
     await hang('uExtra', 'figures', { most }); s.tex2 = await hang('uExtra2', 'bathers', { most }); await hang('uExtra4', 'map', { most, mips: false }); s.tex1 = w.tex.find(([u]) => u === UNIT.uPaint)[1];
     B.second = buffer(s.second, [4, 4], true); await breathe(1);
@@ -83,7 +83,7 @@ export default {
     }
   },
   reset(w) { const s = w.state; s.clock = 0; s.girl.head = s.girl.body = 0; },
-  draw(w, V, gl) {
+  draw(w, V) {
     const { P, B, state: s } = w, t = s.clock, g = s.girl;
     // people
     w.use(P.people, V); gl.bindVertexArray(B.people.a); const part = ([a, n], o) => { P.people.tell({ uFrom: o.from, uTo: o.to, uHow: o.how }); gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, a * 4); };

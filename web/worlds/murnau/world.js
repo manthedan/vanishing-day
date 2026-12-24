@@ -74,7 +74,7 @@ export default {
     addTexture(UNIT.uExtra3, texture(s.parts, { data: [s.parts.length / 32, 8] })); addTexture(UNIT.uExtra4, texture(s.table, { data: [s.table.length / 16, 4] }));
     w.B.things = buffer(s.strokes, [4, 4, 4, 4, 4], true); w.B.skyA = buffer(s.skyA, [4, 4, 1], true); w.B.skyB = buffer(s.skyB, [4, 4, 1], true); w.B.forms = buffer(s.pieces, [4, 4, 4, 4], true);
   },
-  uniforms: (u, { state: s }, { mode, pos: [x, , z] }) => ({ uFar: mode === 1 ? s.far ?? far(z) : 0, uNear: mode === 1 ? s.near ?? together(x, z) : 0, uStride: s.stride }),
+  uniforms: ({ state: s }, { mode, pos: [x, , z] }) => ({ uFar: mode === 1 ? s.far ?? far(z) : 0, uNear: mode === 1 ? s.near ?? together(x, z) : 0, uStride: s.stride }),
   show: (w) => w.state.shown ?? 1,
   draw(w, V) {
     const { state: s, P, B } = w, f = V.mode === 1 ? s.far ?? far(V.pos[2]) : 0; if (V.t <= .3) { s.shown = 1; return; }

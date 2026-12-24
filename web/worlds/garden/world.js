@@ -1,6 +1,6 @@
 // Vincent van Gogh, Daubigny's Garden. A walled garden in Auvers: a round bed, lime trees, a long pink house, a black cat.
 // Stand where he stood long enough, or come back there from the far end, and his first version of the picture lays itself over the garden.
-import { clamp, mix, ease, strokes, refill, cards } from '../../engine/gl.js';
+import { gl, clamp, mix, ease, strokes, refill, cards } from '../../engine/gl.js';
 import { plant, place } from './planting.js';
 import { makeCat } from './cat.js';
 import { pictures } from '../../museum.js';
@@ -107,11 +107,11 @@ void main() {
 }`, fs.replaceAll('uPaint', 'uExtra')],
     };
   },
-  async build(w, { buffer, hang, gl }) {
+  async build(w, { buffer, hang }) {
     const s = w.state; if (!s.rows) { s.rows = strokes(w.files.study); w.files.study = null; }
     w.B.study = buffer(s.rows, [4, 4], true); w.B.cat = buffer(s.cat.data, [4, 4, 4, 4], true, gl.DYNAMIC_DRAW); await hang('uExtra', 'studyPic');
   },
-  uniforms(u, w, V) { const { cool, study } = V.mode === 1 ? w.state : { cool: 0, study: 0 }, q = w.scene.study; return { uCool: cool, uStudy: study, uLens: [q.F, q.hor, q.h, q.w] }; },
+  uniforms(w, V) { const { cool, study } = V.mode === 1 ? w.state : { cool: 0, study: 0 }, q = w.scene.study; return { uCool: cool, uStudy: study, uLens: [q.F, q.hor, q.h, q.w] }; },
   draw(w, V) {
     const { B, P, state: s } = w; if (V.mode !== 1) return;
     if (s.here) { w.use(P.solids, V, { uFull: 200 }); refill(B.cat, s.cat.data); cards(B.cat); }

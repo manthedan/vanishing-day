@@ -1,6 +1,6 @@
 // Berthe Morisot, The Harbor at Lorient. A still harbour in morning light, her sister Edma in white on the parapet, thin masts and their reflections.
 // The water is painted from what really stands above it, wherever you look from. Walk far enough, look back, and someone is painting where you came in.
-import { clamp, mix, ease, breathe, UNIT, seenAt, cards, triangles, mirror } from '../../engine/gl.js';
+import { gl, clamp, mix, ease, breathe, UNIT, seenAt, cards, triangles, mirror } from '../../engine/gl.js';
 import { rings } from '../../engine/world.js';
 import { makePlan, keep, floor, MAP, MAPU, AIR, SEA, THICK, N } from './plan.js';
 import { Wash, washMain, washMirror, skyMirror, MOVE, GUARD, TURNED, DEPTH } from './wash.js';
@@ -149,13 +149,13 @@ void main() {
     const { rows, groups } = w.state.behind, { D } = w; for (const [i, [x, y, a, l, z, r, g, bl, kind]] of rows.entries()) { if (!(i & 255)) yield; const keep = clamp(26 / z, .2, 1); b.stroke(seenAt(D, x, y, z), [Math.cos(a), -Math.sin(a), 0], l / D.F * z * Math.sqrt(keep), { rgb: [r, g, bl], groups: groups[kind], pull: .85, hidden: true, rank: b.rnd() * keep * .95 }); }
     yield* town(b, w.state.wash, w);
   },
-  build(w, { buffer, gl, texture, addTexture }) {
+  build(w, { buffer, texture, addTexture }) {
     const s = w.state; addTexture(UNIT.uGround, texture(s.plan.map, { data: [N, N], inner: gl.RGBA16F, near: false }));
     w.B.movers = buffer(s.moverData, [4, 4, 4, 4], true); w.B.wash = buffer(s.washData ??= s.wash.data, [4, 4, 4, 4, 4], true); w.B.easel = buffer(s.easel, [4, 4], true);
   },
   free({ state: s }) { s.mirror?.free(); s.mirror = null; },
-  uniforms(u, { state: s }) { const r = s.rock ??= new Float32Array(36); if (u.uRock) for (const b of s.boats) if (b.kind) r.set([b.at[0], b.a ?? 0, b.y ?? 0], (b.kind - 21) * 4); return { uMv: s.mv, uRock: r }; },
-  draw(w, V, gl) {
+  uniforms({ state: s }) { const r = s.rock ??= new Float32Array(36); for (const b of s.boats) if (b.kind) r.set([b.at[0], b.a ?? 0, b.y ?? 0], (b.kind - 21) * 4); return { uMv: s.mv, uRock: r }; },
+  draw(w, V) {
     const s = w.state, { P, B } = w, live = V.mode === 1 || (V.t > .9 && V.pos[2] > .2);                 // in the picture, or at its sill
     if (live) {                                                            // first the world upside down, small
       const mw = Math.min(800, Math.max(320, Math.round(V.res[0] * .5))), mh = Math.max(2, Math.round(mw * V.res[1] / V.res[0])); if (!s.mirror || s.mirror.w !== mw || s.mirror.h !== mh || !gl.isTexture(s.mirror.t)) { s.mirror?.free(); s.mirror = mirror(UNIT.uExtra, mw, mh); }
