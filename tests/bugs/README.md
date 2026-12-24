@@ -1,6 +1,6 @@
 # Every past bug, for every world
 
-Twenty bugs were found in this museum by walking through it. Each stood in one or two worlds, but nearly all of them could have stood in any. So none of them is replayed here: each is turned into something that must hold for **all seventeen worlds**, and for every world that is added to `web/museum.js` later.
+Twenty-two bugs were found in this museum by walking through it. Each stood in one or two worlds, but nearly all of them could have stood in any. So none of them is replayed here: each is turned into something that must hold for **all seventeen worlds**, and for every world that is added to `web/museum.js` later.
 
 ```
 node tests/bugs/run.mjs                        everything, about three minutes
@@ -33,6 +33,8 @@ It needs node, `agent-browser` and a graphics card, and nothing has to be runnin
 | `loading` | a world can be put back at any moment while it loads, and nothing holds the picture up for long | 10, 13 | `laid` ignored in reset(); pictures sent whole; loops without breathe() |
 | `labels` | painter, title, date and credit are there, and label, list, notes and code agree | 16 | an empty credit; a quotation that isn't in the notes; another painter |
 | `files` | a world asks only for its own files, of kinds that a hosted page gives to everybody | 17 | a `.bin` asked for directly |
+| `limits` | a graphics card that takes no picture over 4096 pixels gets every picture of a world, small enough | 21 | `unpack()` in gl.js that doesn't ask the card |
+| `phone` | on every touch screen the buttons are whole, large enough for a finger and clear of each other, and the ones for walking stay where they are | 22 | "Drag to look around" kept inside a painting, which makes a third row of buttons |
 
 ## Bug 20 and the other card
 
@@ -56,7 +58,7 @@ Nothing needs to be added here. Three lists hold what a program can't know:
 ## What it can't see
 
 - Whether a picture is beautiful or like the painter. It only notices what is torn, missing, doubled, stuck or restless.
-- Phones, and how fast it runs once loaded. Sound, keys and mouse, and the order in which worlds come and go, are in `tests/invariants/`.
+- Phones, other than where the buttons are and how large a picture may be, and how fast it runs once loaded. Sound, keys and mouse, and the order in which worlds come and go, are in `tests/invariants/`.
 - Known and left alone: jatte's figures are flat from the side, the people in the shower are flat close up, near leaves in the jungle cut through each other.
 - Numbers close to their limit, so that a small change may cross it: harbour in `still` on the other card (20 of 25), garden in `behind` (22 of 25), harbour in `crossing` (.95 of 1).
 - Other seeds than the default may, about once in two thousand cases, take something harmless for a fault: in `edge` leaves of the garden that happen to end along the canvas edge, in `crossing` two brush marks on Münter's wall that change places at the very rim of the screen. Look at the picture before you look for the bug.

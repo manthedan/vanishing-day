@@ -4,7 +4,7 @@ import http.server, json, os, subprocess, sys
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); out, cuts = sys.argv[1], json.load(open(sys.argv[2])); fps = int(sys.argv[3]) if len(sys.argv) > 3 else 30; PORT = 8792
 ff = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
 JS = """(async () => {
-  const cuts = %s, fps = %d, p = portal, S = p.S, c = document.getElementById('view'), css = document.createElement('style'); css.textContent = '.foot,#hold{display:none!important}'; document.head.append(css); S.frozen = true; p.quality.cells = 64; p.scene.scale = 1;
+  const cuts = %s, fps = %d, p = portal, S = p.S, c = document.getElementById('view'), css = document.createElement('style'); css.textContent = '.foot,#thumb{display:none!important}'; document.head.append(css); S.frozen = true; p.quality.cells = 64; p.scene.scale = 1;
   const send = (path, body) => fetch('http://127.0.0.1:%d/' + path, { method: 'POST', body }), shoot = async () => { p.render(); const b = await new Promise((r) => c.toBlob(r, 'image/jpeg', .95)); await send('f', b); };
   try { for (const [name, a, b, path] of cuts) {
     const w = p.worlds.get(name), own = w.def.tour; if (path) w.def.tour = path; for (const v of p.worlds.values()) if (v.ready && v !== w && v !== w.parent) v.free(); for (let q = w; q && q !== p.scene.root; q = q.parent) await p.need(q.name); for (const k of p.tourOf(w)) if (k[5] !== p.scene.root) await p.need(k[5].name);

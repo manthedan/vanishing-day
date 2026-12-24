@@ -22,6 +22,10 @@
 - A guided walk that starts behind a bench now goes round it (`roundBenches` in visitor.js).
 - `free()` gives back everything a world had on the card, programs and vertex arrays too, also when it is freed half way through loading.
 
+## On a phone
+- Two round buttons for a thumb, `#hold` and `#step`: forward and back, in `#thumb`. They stay where they are, so the foot of the page has two rows at most on a phone: `tests/bugs` family `phone`.
+- `unpack()` never gives a picture larger than the card takes (4096 on many phones), whatever `most` says; it halves it. Read places in a picture as parts of its size, not as pixels: family `limits`.
+
 ## Laws nobody had written down
 - `tests/invariants/`: what must be true of the museum in general, tried out in every order. `node tests/invariants/run.mjs wiring --world <name>` tells you whether your world gives its shaders all they ask for (and no NaN) and leaves the graphics card as it found it.
 - `build()` (world.js): one build of a world at a time. One that was overtaken, because the world was freed or the card went, stops at its next pause, gives back what it made, and is no failure; the next one waits for it. `free()` during a build leaves the clearing up to that build, so `w.tex`, `w.B` and `w.P` stay what they are until your `build()` has ended. New: `stop()`.

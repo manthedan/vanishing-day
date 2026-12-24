@@ -45,8 +45,13 @@ dialog h2 { margin: 0; font-weight: 600; font-size: 26px; }
 #pictures span { font-style: italic; } #pictures small { color: #6a6256; font-size: 14px; } dialog button:focus-visible { outline-color: #8a5a10; }
 #shut { color: #2a261f; background: none; border-color: #b9b1a0; } #shut:hover { border-color: #2a261f; } details { margin: 24px 0 0; font-size: 13px; color: #6a6256; } summary { cursor: pointer; padding: 6px 0; } #credits p { margin: 8px 0 0; max-width: 90ch; }
 @media (max-width: 720px) { #where { display: none; } #pictures { grid-template-columns: repeat(2, 1fr); gap: 18px 14px; } #pictures img { height: 110px; } }
-#hold { display: none; position: fixed; right: 18px; bottom: 132px; width: 84px; height: 84px; border-radius: 50%; padding: 0; user-select: none; -webkit-user-select: none; touch-action: none; }
-@media (pointer: coarse) { #hold { display: block; } .touring #hold { display: none; } .hint.out, .away .hint.in { display: none; } .hint.touch { display: block; } }
+/* For a thumb: forward above, backward below, always in the same place, clear of the two rows of buttons under them. */
+#thumb { display: none; position: fixed; right: 18px; bottom: 124px; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
+#thumb button { width: 84px; height: 84px; border-radius: 50%; padding: 0; pointer-events: auto; user-select: none; -webkit-user-select: none; touch-action: none; } #thumb #step { width: 64px; height: 64px; padding: 0 12px; font-size: 14px; line-height: 1.2; }
+@media (max-height: 340px) { #thumb { flex-direction: row-reverse; align-items: flex-end; } }
+@media (pointer: coarse) { #thumb { display: flex; } .touring #thumb { display: none; } .hint.out, .away .hint.in { display: none; } .hint.touch { display: block; } .away .hint.touch { display: none; } }     /* inside a painting its place is taken by the way back */
+@media (pointer: coarse) and (max-width: 560px) { .foot { column-gap: 8px; } .foot button { padding: 9px 11px; } .hint { padding: 9px 11px; font-size: 14px; } }
+@media (pointer: coarse) and (max-width: 350px) { #thumb { bottom: 176px; } }     /* room for a third row */
 #loading { position: fixed; inset: auto 0 84px; margin: auto; width: 240px; text-align: center; color: #3a352c; }
 #loading i { display: block; height: 3px; margin-top: 10px; background: rgba(58, 53, 44, .2); }
 #bar { display: block; height: 100%; background: #3a352c; transform: scaleX(0); transform-origin: 0 50%; transition: transform .3s; }
@@ -65,7 +70,10 @@ dialog h2 { margin: 0; font-weight: 600; font-size: 26px; }
   <p class="hint touch">Drag to look around.</p>
   <p id="where" aria-live="polite"></p>
 </div>
-<button id="hold" type="button">Hold to walk</button>
+<div id="thumb">
+  <button id="hold" type="button">Hold to walk</button>
+  <button id="step" type="button">Step back</button>
+</div>
 <dialog id="plan" aria-labelledby="plan-title">
   <div class="top"><h2 id="plan-title">Paintings</h2><form method="dialog"><button id="shut">Close</button></form></div>
   <div id="pictures"></div>
