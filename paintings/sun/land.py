@@ -5,7 +5,7 @@ from scipy.ndimage import gaussian_filter, map_coordinates, label as components
 from numba import njit
 EYE, SEA_Y, ZC, HW = 3.2, -9.6, 6.4, 4.6
 X0, Z0, SIZE, N = -96., -84., 208., 832                           # the map: 25 cm to a cell
-ease = lambda a, b, x: (lambda t: t*t*(3-2*t))(np.clip((np.asarray(x, float)-a)/(b-a), 0, 1))
+from paint import smooth as ease
 def noise(x, z, seed):                                           # smooth value noise, about -1..1
     g = np.random.default_rng(seed).uniform(-1, 1, (64, 64)); return map_coordinates(g, [np.asarray(z) % 64, np.asarray(x) % 64], order=3, mode="grid-wrap")*1.3
 def dome(X, Z, cx, cz, rx, rz, h, turn=0., sharp=2.):            # a rounded rock, scraped smooth by ice: gentle on one side

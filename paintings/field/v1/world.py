@@ -3,7 +3,7 @@
 World: metres, x right, y up, z into the picture. The painter's eye E is at (0, 1.6, 0) and the canvas hangs at z = 3.2.
 Writes everything the page loads into web/.
 """
-import cv2, os, json, numpy as np
+import sys; sys.path.insert(0, sys.path[0]+"/../../../tools"); from paint import *
 from scipy.interpolate import splprep, splev
 from scipy.ndimage import map_coordinates, gaussian_filter
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -51,7 +51,7 @@ sd = (cv2.distanceTransform((~is_path).astype(np.uint8), cv2.DIST_L2, 5) - cv2.d
 tl = np.hypot(tx, tz); c2 = (tz*tz-tx*tx)/tl**2; s2 = 2*tx*tz/tl**2      # double angle, so opposite directions agree
 c2, s2 = gaussian_filter(c2, 3), gaussian_filter(s2, 3)
 # grass between and beside the wheel ruts; the painting decides inside the frame
-lab = cv2.cvtColor(cv2.GaussianBlur(clean, (0, 0), 5).astype(np.float32)/255, cv2.COLOR_BGR2LAB)
+lab = cv2.cvtColor(soften(clean, 5).astype(np.float32)/255, cv2.COLOR_BGR2LAB)
 green = np.clip(1.25-np.abs(lat)/.24, 0, 1) + np.clip((np.abs(lat)-.80)/.15, 0, 1)
 gp = np.zeros((N, N)); gp[inside] = np.clip((2-lab[..., 1][py[inside].astype(int), px[inside].astype(int)])/8, 0, 1)
 green = np.where(inside, gp, np.clip(green, 0, 1)*(best < .35))
@@ -91,14 +91,14 @@ cv2.imwrite(f"{B}/dbg_depth.png", cv2.applyColorMap(np.clip((dm-1.2)/(4.7-1.2)*2
 # ---------- the rest of the sky ----------
 PW, PH = 1024, 256; EL0, EL1 = -6.0, 90.0
 az = ((np.arange(PW)+.5)/PW*360-180); el = EL1-(np.arange(PH)+.5)/PH*(EL1-EL0); AZ, EL = np.meshgrid(np.radians(az), np.radians(el))
-D = np.stack([np.cos(EL)*np.sin(AZ), np.sin(EL), np.cos(EL)*np.cos(AZ)], -1)
+D = heading(AZ, EL)
 g3 = np.random.default_rng(11).normal(size=(3, 48, 48, 48)).astype(np.float32)
 def noise(p, f, k): return map_coordinates(gaussian_filter(g3[k], .8, mode="wrap")*2.2, [(p[..., i]*f*(1.0 if i != 1 else 1.35)+17.3*(i+1)) for i in range(3)], order=3, mode="grid-wrap")
 warp = np.stack([noise(D, 1.7, i) for i in range(3)], -1); P = D+.34*warp
 field = .62*noise(P, 2.6, 0)+.42*noise(P, 6.0, 1)+.26*noise(P, 13, 2); field /= field.std()
 sky = cls == 1; fill = clean.copy(); low = np.array([np.where(sky[:, x])[0].max() for x in range(W)])
 for x in range(W): fill[low[x]-9:, x] = np.median(fill[max(low[x]-34, 0):low[x]-10, max(x-14, 0):x+15].reshape(-1, 3), axis=0)
-blurred = cv2.GaussianBlur(fill, (0, 0), 7); sl = cv2.cvtColor(blurred.astype(np.float32)/255, cv2.COLOR_BGR2LAB)[..., 0]
+blurred = soften(fill, 7); sl = cv2.cvtColor(blurred.astype(np.float32)/255, cv2.COLOR_BGR2LAB)[..., 0]
 srt = np.sort(sl[sky][::7]); order = np.argsort(sl[sky]); pal = blurred[sky][order]; ns = len(pal)
 def vivid(q):                                     # the more saturated half, so averaging doesn't turn blue to grey
     sat = q.max(1).astype(int)-q.min(1); return q[sat >= np.median(sat)].mean(0)
@@ -110,26 +110,22 @@ infr = (D[..., 2] > .2) & (u >= 0) & (u < W-1) & (v >= 0) & (v < 420); ui = np.c
 prank = cv2.remap(rank.astype(np.float32), ui, vi, cv2.INTER_LINEAR)
 eld = np.degrees(EL); base = np.interp(eld, [-6, 4, 12, 30, 60, 90], [.80, .74, .50, .36, .25, .17])
 syn = base + field*np.interp(eld, [-6, 5, 25, 90], [.13, .25, .29, .25])
-dist, lb = cv2.distanceTransformWithLabels((~infr).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
-ys, xs = np.where(infr); res = np.zeros(lb.max()+1, np.float32); rs = gaussian_filter(np.where(infr, prank-syn, 0), 9)/np.maximum(gaussian_filter(infr.astype(np.float32), 9), .05)
-res[lb[ys, xs]] = rs[ys, xs]; near = res[lb]*np.exp(-(dist/42.)**1.5)
+rs = gaussian_filter(np.where(infr, prank-syn, 0), 9)/np.maximum(gaussian_filter(infr.astype(np.float32), 9), .05)
+step, dist = carry(rs.astype(np.float32), infr, far=True); near = step*np.exp(-(dist/42.)**1.5)
 R = np.clip(np.where(infr, prank, syn+gaussian_filter(near, 5)), 0, 1)
 colr = pal[(R*255).astype(int)]
 colr[infr] = np.stack([cv2.remap(blurred[..., c].astype(np.float32), ui, vi, cv2.INTER_LINEAR) for c in range(3)], -1)[infr]
 # strokes run along the bands of light and dark, as they do round his clouds
 f2 = np.hstack([field]*3); f2 = gaussian_filter(f2+.55*np.radians(np.hstack([eld]*3))*-.6, 5); gy, gxn = np.gradient(f2); gxn /= np.maximum(np.cos(np.hstack([EL]*3)), .25)
 th = np.arctan2(-gy, gxn)[:, PW:2*PW] + np.pi/2                       # angle in (azimuth, elevation), anticlockwise from level
-gray = cv2.cvtColor(clean, cv2.COLOR_BGR2GRAY).astype(np.float32); a_, b_ = cv2.Scharr(gray, cv2.CV_32F, 1, 0), cv2.Scharr(gray, cv2.CV_32F, 0, 1)
-A, Dd, O = [cv2.GaussianBlur(q, (0, 0), 12) for q in (a_*a_, b_*b_, a_*b_)]; pth = -(.5*np.arctan2(2*O, A-Dd)+np.pi/2)
-wt = np.where(infr, 1, np.exp(-dist/20.)); pc2 = cv2.remap(np.cos(2*pth).astype(np.float32), ui, vi, cv2.INTER_LINEAR); ps2 = cv2.remap(np.sin(2*pth).astype(np.float32), ui, vi, cv2.INTER_LINEAR)
-r1, r2 = np.zeros(lb.max()+1, np.float32), np.zeros(lb.max()+1, np.float32); r1[lb[ys, xs]] = pc2[ys, xs]; r2[lb[ys, xs]] = ps2[ys, xs]
-c2 = np.cos(2*th)*(1-wt)+r1[lb]*wt; s2 = np.sin(2*th)*(1-wt)+r2[lb]*wt; m = np.hypot(c2, s2)+1e-6
+pth = -lean(grey(clean), 12)
+wt = np.where(infr, 1, np.exp(-dist/20.)); pc2 = carry(cv2.remap(np.cos(2*pth).astype(np.float32), ui, vi, cv2.INTER_LINEAR), infr); ps2 = carry(cv2.remap(np.sin(2*pth).astype(np.float32), ui, vi, cv2.INTER_LINEAR), infr)
+c2 = np.cos(2*th)*(1-wt)+pc2*wt; s2 = np.sin(2*th)*(1-wt)+ps2*wt; m = np.hypot(c2, s2)+1e-6
 ori = np.dstack([np.full((PH, PW), 0, np.uint8), enc(s2/m, -1, 1), enc(c2/m, -1, 1)])
 cv2.imwrite(f"{WEB}/sky.png", np.vstack([np.clip(colr, 0, 255).astype(np.uint8), ori]))
 
 # ---------- pictures ----------
-cv2.imwrite(f"{WEB}/painting.jpg", cv2.imread(f"{B}/clean4096.png"), [cv2.IMWRITE_JPEG_QUALITY, 90])
-from PIL import Image
+save_jpg(f"{WEB}/painting.jpg", cv2.imread(f"{B}/clean4096.png"), 90)
 at = cv2.cvtColor(cv2.imread(f"{B}/atlas.png", -1), cv2.COLOR_BGRA2RGBA); Image.fromarray(at).save(f"{WEB}/strokes.webp", quality=88, method=6, exact=True)
 cr = cv2.cvtColor(cv2.imread(f"{B}/crows.png", -1), cv2.COLOR_BGRA2RGBA); Image.fromarray(cr).save(f"{WEB}/crows.webp", quality=92, method=6, exact=True)
 a = json.load(open(f"{B}/atlas.json")); crows = json.load(open(f"{B}/crows.json"))

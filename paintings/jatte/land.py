@@ -1,7 +1,7 @@
 """The lie of the land, the same in python and in world.js: lawn at 0, a bank down to the river on the left, the other bank with the bathers, and how far away everybody stands."""
 import numpy as np
 EYE, F, HOR, WATER_Y = 1.6, 1600*3.2/(2*1.38), 212., -1.25
-ss = lambda a, b, x: (lambda t: t*t*(3-2*t))(np.clip((np.asarray(x, float)-a)/(b-a), 0, 1))
+from paint import smooth as ss
 E2, YAW2, F2, HOR2 = (-20.5, .35, -8.), np.radians(-40.), 2200., 381.                            # where Seurat's Bathers lines up: the eye, which way it looks, and its lens
 def shore(z): z = np.asarray(z, float); return -4.95-2.9*(ss(14, 29, z)-ss(33, 52, z))+.075*np.maximum(z-48, 0)+.9*np.maximum(z-230, 0)+.6*ss(0, -12, z)*np.sin(z*.21)
 def local2(x, z): dx, dz = np.asarray(x, float)-E2[0], np.asarray(z, float)-E2[2]; c, s = np.cos(YAW2), np.sin(YAW2); return dx*c-dz*s, dx*s+dz*c

@@ -1,6 +1,5 @@
 """What is what in the picture. Polygons first, then the edge against the sky is settled by colour, pixel by pixel."""
-import cv2, numpy as np
-from paint import lab_of
+from paint import *
 SKY, PATH, LIGHT, TREE, DARK, FLOWERS, WALL, HOUSE, STEP, CHOIR, ROOF, GABLE, TOWER, FRONT, ORANGE, CHAPEL, NORTH = 1, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19
 WOMAN = [(255, 1530), (264, 1512), (275, 1500), (302, 1500), (318, 1520), (326, 1548), (338, 1558), (352, 1588), (361, 1600), (363, 1640), (361, 1700), (365, 1760), (378, 1800), (380, 1838), (372, 1862), (358, 1868), (361, 1890), (354, 1903), (334, 1903), (322, 1880), (315, 1868), (308, 1853), (288, 1852), (272, 1838), (258, 1812), (252, 1780), (240, 1740), (236, 1700), (222, 1672), (212, 1652), (216, 1634), (232, 1618), (240, 1590), (240, 1560), (246, 1540)]
 def label(p):
@@ -22,8 +21,8 @@ def label(p):
     P(CHAPEL, [(1140, 880), (1168, 883), (1232, 903), (1292, 943), (1342, 993), (1360, 1030), (1360, 1062), (1341, 1066), (1339, 1200), (1337, 1352), (1290, 1377), (1245, 1382), (1200, 1372), (1150, 1350), (1100, 1314), (1076, 1290), (1068, 1200), (1060, 1100), (1049, 1040), (1062, 1005), (1090, 950), (1115, 895)])
     P(STEP, [(248, 970), (232, 970), (212, 962), (198, 950), (192, 932), (212, 942), (240, 944), (256, 928), (262, 960), (300, 985), (342, 1040), (344, 1055), (334, 1060), (342, 1120), (345, 1245), (356, 1250), (362, 1338), (355, 1348), (300, 1398), (255, 1452), (240, 1454), (170, 1442), (142, 1437), (140, 1408), (152, 1398), (176, 1402), (181, 1370), (177, 1334), (155, 1334), (163, 1320), (185, 1300), (205, 1280), (203, 1270), (201, 1200), (184, 1193), (188, 1180), (214, 1144), (230, 1126), (225, 1060), (220, 1056), (200, 1054), (204, 1042), (224, 1008), (240, 984)])
     # settle the edge against the sky by colour: his sky is a blue of middling lightness; outlines are near black, stone is pale or warm
-    lab = lab_of(cv2.GaussianBlur(p.small, (0, 0), 1.3)); L, a, b = lab[..., 0], lab[..., 1], lab[..., 2]; sky = p.cls == SKY; edge = cv2.morphologyEx(sky.astype(np.uint8), cv2.MORPH_GRADIENT, np.ones((25, 25), np.uint8)) > 0
+    lab = lab_of(soften(p.small, 1.3)); L, a, b = lab[..., 0], lab[..., 1], lab[..., 2]; sky = p.cls == SKY; edge = cv2.morphologyEx(sky.astype(np.uint8), cv2.MORPH_GRADIENT, np.ones((25, 25), np.uint8)) > 0
     blue = (b < -37) & (L > 24) & (L < 60); low = np.arange(p.H)[:, None] > 1085; right = np.arange(p.W)[None] > 1540; blue &= ~(low & right)                              # the blue tiles of the house on the right are not sky
-    new = np.where(edge, blue, sky); new = cv2.morphologyEx(new.astype(np.uint8), cv2.MORPH_OPEN, cv2.getStructuringElement(2, (5, 5))); new = cv2.morphologyEx(new, cv2.MORPH_CLOSE, cv2.getStructuringElement(2, (5, 5)))
-    n, lb, st, _ = cv2.connectedComponentsWithStats(new); keep = np.zeros(n, bool); keep[1:] = st[1:, 4] > 1200; new = keep[lb]; n, lb, st, _ = cv2.connectedComponentsWithStats((~new).astype(np.uint8)); keep = np.ones(n, bool); keep[1:] = st[1:, 4] > 1200; new = ~(keep[lb] & (lb > 0))
+    new = np.where(edge, blue, sky); new = opened(new.astype(np.uint8), 5, oval=True); new = closed(new, 5, oval=True)
+    new = big_parts(new, 1200); new = ~big_parts(~new, 1200)
     _, near = cv2.distanceTransformWithLabels((sky | new).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); ys, xs = np.where(~(sky | new)); lut = np.zeros(near.max()+1, np.uint8); lut[near[ys, xs]] = p.cls[ys, xs]; p.cls[:] = np.where(new, SKY, np.where(sky, lut[near], p.cls))

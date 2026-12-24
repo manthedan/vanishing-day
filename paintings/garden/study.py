@@ -2,7 +2,7 @@
 seen from a spot just inside the frame. The page lays these strokes over the garden when the visitor stands there."""
 from labels import *
 SPOT = dict(x=.1, z=4.75, yaw=.262, eye=1.97, F=1657., hor=331.)       # F and hor for a copy 1600 px wide
-def build(main):
+def build():
     q = Painting("garden", "study.jpg", crop=(.004, .004, .996, .996), hor=SPOT["hor"], hw=1.5, eye=SPOT["eye"], longest=2048); q.build += "/study"; os.makedirs(q.build, exist_ok=True); k = 1600/2000*2000/1932*.9959; P = lambda v, pts: q.poly(v, [((a-8)*.8315, (b-8)*.8315) for a, b in pts])   # points read off a copy 1932 px wide
     q.cls[:] = LAWN; P(SKY, [(962,0),(1932,0),(1932,340),(1700,360),(1200,360),(962,330)]); P(ROOF, [(0,0),(965,0),(962,112),(0,122)]); P(WALL, [(0,118),(965,108),(965,330),(560,520),(0,560)]); P(ROUND, [(1180,0),(1550,0),(1600,60),(1500,200),(1230,180),(1180,60)]); P(CHURCH, [(965,330),(985,215),(1040,125),(1075,160),(1160,205),(1230,195),(1300,340),(965,360)], ) ; P(CHURCH, [(1640,200),(1718,190),(1720,110),(1775,115),(1780,190),(1832,220),(1830,340),(1640,340)])
     P(HEDGE, [(560,300),(950,300),(1240,300),(1660,290),(1720,330),(1800,290),(1932,260),(1932,860),(1600,900),(1420,870),(1100,760),(800,680),(560,560)]); P(LIME, [(0,265),(100,245),(260,240),(430,225),(560,250),(590,380),(540,460),(470,420),(380,460),(250,440),(60,420),(0,390)]); P(FARLAWN, [(0,400),(160,430),(470,430),(560,500),(700,650),(400,600),(0,620)])
@@ -13,7 +13,7 @@ def build(main):
     def put(v, d): m = kd == v; z[m] = np.broadcast_to(d, x.shape)[m]
     put(SKY, 200); put(ROOF, 40); put(WALL, 38.5); put(ROUND, 57); put(CHURCH, 80); put(LIME, 34.5); a, b = [float(q.ground_z(np.array([800.]), np.array([v]))[0]) for v in ((720-8)*.8315, (885-8)*.8315)]; put(TREEA, a); put(TREEB, b); hb = np.interp(x, [0, 400, 500, 665, 900, 1100, 1180, 1340, 1600], [34, 24, 16, a, a*.82, b+.6, b, b*.92, b*.8]); put(HEDGE, hb+.6); put(BORDER, hb); put(GATE, hb); put(FLAME, np.minimum(g, 5)); put(SNOW, np.minimum(np.minimum(g, 4.6), 9))
     put(PLANTS, np.asarray(q.ground_z(x, y, far=6, level=.32))); print("study: trees", round(a, 1), round(b, 1), "m; strokes", len(st)); order = np.argsort(st[:, 6], kind="stable")
-    rows = [[int(st[i, 0]*10), int(st[i, 1]*10), int((st[i, 2] % np.pi)*1000), int(st[i, 3]*10), int(st[i, 4]*10), int(z[i]*100), int(kd[i]), int(st[i, 6])] for i in order]; write_strokes(f"{q.web}/study.bin", rows); cv2.imwrite(f"{q.web}/study.jpg", q.big, [cv2.IMWRITE_JPEG_QUALITY, 78])
+    rows = [[int(st[i, 0]*10), int(st[i, 1]*10), int((st[i, 2] % np.pi)*1000), int(st[i, 3]*10), int(st[i, 4]*10), int(z[i]*100), int(kd[i]), int(st[i, 6])] for i in order]; write_strokes(f"{q.web}/study.bin", rows); save_jpg(f"{q.web}/study.jpg", q.big, 78)
     c = q.candidates(n=110000, max_wid=24, min_len=30, aspect=(1.8, 11)); L, a_, b_ = c["L"], c["a"], c["b"]; on = lambda *v: np.isin(c["kind"], v); slim = c["len"]/c["wid"] > 2.6
     q.library({"st_grass": (on(LAWN, FARLAWN) & slim & (L > 50), 30), "st_dark": (on(HEDGE, LIME) & slim & (L < 46), 8), "st_blue": (on(BORDER, FLAME) & (b_ < -8), 12)}, cell=(384, 72), cols=10); lib = (q.atlas_img, q.atlas)
     r = q.candidates(n=140000, max_wid=60, max_len=90, min_len=16, aspect=(1.0, 2.1), coherence=.04, thr=13); L, a_, b_ = r["L"], r["a"], r["b"]; on = lambda *v: np.isin(r["kind"], v) & (r["len"] > 9) & (r["wid"] > 7)

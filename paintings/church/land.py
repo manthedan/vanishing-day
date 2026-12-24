@@ -3,7 +3,7 @@ buckling are Van Gogh's own. What he couldn't see is built on the church's own a
 import numpy as np, zlib
 F, HOR, EYE = 1600*3.2/(2*1.42), 1530., 1.6
 A0 = np.radians(33.); R, A, C = np.array([np.cos(A0), -np.sin(A0)]), np.array([np.sin(A0), np.cos(A0)]), np.array([3.46, 30.7])
-ss = lambda a, b, x: (lambda t: t*t*(3-2*t))(np.clip((np.asarray(x, float)-a)/(b-a), 0, 1))
+from paint import smooth as ss
 def smax(a, b, k): h = np.maximum(k-np.abs(a-b), 0)/k; return np.maximum(a, b)+h*h*k*.25
 def smin(a, b, k): return -smax(-a, -b, k)
 def height(x, z):                                               # the same formula is in world.js, twice: keep the three alike

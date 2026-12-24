@@ -17,14 +17,14 @@ def outline(p, name, f, S=2, band=5):
         if (g == 1).sum() > 60 and (g == 0).sum() > 60:
             try: cv2.setRNGSeed(1); cv2.grabCut(im, g, None, np.zeros((1, 65)), np.zeros((1, 65)), 4, cv2.GC_INIT_WITH_MASK); r = ((g == 1) | (g == 3)).astype(np.uint8)
             except cv2.error: r = m
-            r = (cv2.GaussianBlur(r.astype(np.float32)*.65+m*.35, (0, 0), 1.6 if size > 80 else .9) > .5).astype(np.uint8); n, lb, st, _ = cv2.connectedComponentsWithStats(r); keep = np.array([True]+[st[i, 4] > .03*r.sum() for i in range(1, n)]); r = r*keep[lb]; out[y0:y1, x0:x1] = r.astype(np.uint8)
+            r = (soften(r.astype(np.float32)*.65+m*.35, 1.6 if size > 80 else .9) > .5).astype(np.uint8); n, lb, st, _ = cv2.connectedComponentsWithStats(r); keep = np.array([True]+[st[i, 4] > .03*r.sum() for i in range(1, n)]); r = r*keep[lb]; out[y0:y1, x0:x1] = r.astype(np.uint8)
     out |= raster(None, f.get("line"), sh, S, PAD); out[hole > 0] = 0; vis = out.copy(); vis[:, :(PAD+14)*S] = 0; vis[:, (PAD+1586)*S:] = 0; vis[:11*S] = 0
     full = out | raster(f.get("hide"), None, sh, S, PAD); return vis, full
 def all_masks(p, S=2):
-    p.two = cv2.GaussianBlur(cv2.resize(p.big, (1600*S, p.H*S), interpolation=cv2.INTER_AREA), (0, 0), 1.5); return {n: outline(p, n, f, S) for n, f in F.items()}
+    p.two = soften(scaled(p.big, (1600*S, p.H*S)), 1.5); return {n: outline(p, n, f, S) for n, f in F.items()}
 if __name__ == "__main__":
     p = load(); M = all_masks(p); np.savez_compressed(f"{p.build}/masks.npz", **{f"{n}_{k}": np.packbits(v) for n, (a, b) in M.items() for k, v in (("vis", a), ("full", b))})
-    S = 2; base = cv2.copyMakeBorder(cv2.resize(p.big, (3200, p.H*2), interpolation=cv2.INTER_AREA), 0, 0, PAD*2, PAD*2, cv2.BORDER_CONSTANT); v = base.copy(); rng = np.random.default_rng(3)
+    S = 2; base = cv2.copyMakeBorder(scaled(p.big, (3200, p.H*2)), 0, 0, PAD*2, PAD*2, cv2.BORDER_CONSTANT); v = base.copy(); rng = np.random.default_rng(3)
     for n, (a, b) in M.items():
         c = tuple(int(q) for q in cv2.cvtColor(np.uint8([[[rng.integers(180), 255, 255]]]), cv2.COLOR_HSV2BGR)[0, 0]); 
         for m, t in ((b, 1), (a, 2)): cs, _ = cv2.findContours(m, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE); cv2.drawContours(v, cs, -1, c, t)

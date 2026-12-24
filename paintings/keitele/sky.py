@@ -5,7 +5,7 @@ def white_in_water(p):
     """How white the painted still water is, per column: near rows (low sky) and far down (higher sky)."""
     K = p.cls; Y = np.mgrid[0:p.H, 0:p.W][0]; L = lab_of(p.small)[..., 0]; out = []
     for a, b in ((308, 600), (600, 1000)):
-        ok = ((K == STILL) | (K == FLECK)) & (Y >= a) & (Y < b); v = (L*ok).sum(0)/np.maximum(ok.sum(0), 1); out.append(cv2.GaussianBlur(v.reshape(1, -1).astype(np.float32), (0, 0), 40)[0])
+        ok = ((K == STILL) | (K == FLECK)) & (Y >= a) & (Y < b); v = (L*ok).sum(0)/np.maximum(ok.sum(0), 1); out.append(soften(v.reshape(1, -1).astype(np.float32), 40)[0])
     return [np.clip((v-68)/9, -1.3, 1.3) for v in out]
 def build(p):
     AZ, EL = p.sky_dirs(); eld = np.degrees(EL); s = np.sin(np.maximum(EL, .004)); lift = s+.10; x, z = np.cos(EL)*np.sin(AZ)/lift, np.cos(EL)*np.cos(AZ)/lift; t = .35; x, z = x*np.cos(t)+z*np.sin(t), z*np.cos(t)-x*np.sin(t)     # a flat ceiling of cloud, its rows a little aslant

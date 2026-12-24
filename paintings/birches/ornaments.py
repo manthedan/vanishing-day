@@ -2,23 +2,23 @@
 Small ones join the stroke library, where they take the place of leaves; big ones go on their own sheet, orn.webp."""
 from paint import *
 STO, KIS = [cv2.imread(f"{ROOT}/paintings/birches/source/{n}.jpg") for n in ("stoclet4", "kiss")]; BASE = {"s": (STO, STO.shape[1]/791), "k": (KIS, KIS.shape[1]/1467)}
-def piece(src, box, how, size=None, grow=0):
+def piece(src, box, how, size=None):
     """box: x0, y0, x1, y1 in small-copy pixels. how: 'o' an ellipse, 'r' the whole box, 'c' whatever differs from the paper round it, 'g' found by GrabCut, or a polygon."""
-    im, k = BASE[src]; x0, y0, x1, y1 = box; pc = im[int(y0*k):int(y1*k), int(x0*k):int(x1*k)]; f = 1 if size is None else min(1, size[0]/pc.shape[1], size[1]/pc.shape[0]); pc = cv2.resize(pc, None, fx=f, fy=f, interpolation=cv2.INTER_AREA); h, w = pc.shape[:2]; m = np.zeros((h, w), np.uint8)
+    im, k = BASE[src]; x0, y0, x1, y1 = box; pc = im[int(y0*k):int(y1*k), int(x0*k):int(x1*k)]; f = 1 if size is None else min(1, size[0]/pc.shape[1], size[1]/pc.shape[0]); pc = scaled(pc, f); h, w = pc.shape[:2]; m = np.zeros((h, w), np.uint8)
     if how == "o": cv2.ellipse(m, (w//2, h//2), (int(w*.49), int(h*.49)), 0, 0, 360, 1, -1)
     elif how == "r": m[max(1, h//40):-max(1, h//40), max(1, w//40):-max(1, w//40)] = 1
     elif how == "c":
-        l = lab_of(cv2.GaussianBlur(pc, (0, 0), 1.5)); rim = np.vstack([l[:, 0], l[:, -1], l[0]]); paper = np.median(rim[rim[:, 0] > np.percentile(rim[:, 0], 40)], axis=0); m = (np.linalg.norm(l-paper, axis=2) > 15).astype(np.uint8); m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8)); m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+        l = lab_of(soften(pc, 1.5)); rim = np.vstack([l[:, 0], l[:, -1], l[0]]); paper = np.median(rim[rim[:, 0] > np.percentile(rim[:, 0], 40)], axis=0); m = (np.linalg.norm(l-paper, axis=2) > 15).astype(np.uint8); m = closed(m, 7); m = opened(m, 3)
     elif how == "g":
-        g = np.full((h, w), cv2.GC_PR_BGD, np.uint8); cv2.ellipse(g, (w//2, h//2), (int(w*.44), int(h*.44)), 0, 0, 360, cv2.GC_PR_FGD, -1); cv2.ellipse(g, (w//2, h//2), (int(w*.2), int(h*.2)), 0, 0, 360, cv2.GC_FGD, -1); b = max(2, w//25); g[:b] = g[-b:] = g[:, :b] = g[:, -b:] = cv2.GC_BGD; cv2.setRNGSeed(1); cv2.grabCut(pc, g, None, np.zeros((1, 65)), np.zeros((1, 65)), 6, cv2.GC_INIT_WITH_MASK); m = np.isin(g, (1, 3)).astype(np.uint8); m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+        g = np.full((h, w), cv2.GC_PR_BGD, np.uint8); cv2.ellipse(g, (w//2, h//2), (int(w*.44), int(h*.44)), 0, 0, 360, cv2.GC_PR_FGD, -1); cv2.ellipse(g, (w//2, h//2), (int(w*.2), int(h*.2)), 0, 0, 360, cv2.GC_FGD, -1); b = max(2, w//25); g[:b] = g[-b:] = g[:, :b] = g[:, -b:] = cv2.GC_BGD; cv2.setRNGSeed(1); cv2.grabCut(pc, g, None, np.zeros((1, 65)), np.zeros((1, 65)), 6, cv2.GC_INIT_WITH_MASK); m = np.isin(g, (1, 3)).astype(np.uint8); m = opened(m, 5)
     elif how in ("purple", "blue", "star", "bird"):              # by colour: whatever is not gold, green or bare paper
-        l = lab_of(cv2.GaussianBlur(pc, (0, 0), 1.2)); A, B, L = l[..., 1], l[..., 2], l[..., 0]; m = {"purple": (A > 10) & (B < 2), "blue": B < -9, "star": (A > 9) & (B < 14) | (B < 3) & (A > -5) | (L > 76) & (B < 12), "bird": (B < 11) & ((L < 45) | (L > 80)) | (A > 25)}[how].astype(np.uint8); q = 2*max(2, h//(60 if how == "bird" else 30))+1; el = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n)); m = cv2.copyMakeBorder(m, 40, 40, 40, 40, cv2.BORDER_CONSTANT); m = cv2.morphologyEx(cv2.morphologyEx(m, cv2.MORPH_OPEN, el(5)), cv2.MORPH_CLOSE, el(q)); m = cv2.morphologyEx(m, cv2.MORPH_OPEN, el(max(5, w//14)))[40:-40, 40:-40]
+        l = lab_of(soften(pc, 1.2)); A, B, L = l[..., 1], l[..., 2], l[..., 0]; m = {"purple": (A > 10) & (B < 2), "blue": B < -9, "star": (A > 9) & (B < 14) | (B < 3) & (A > -5) | (L > 76) & (B < 12), "bird": (B < 11) & ((L < 45) | (L > 80)) | (A > 25)}[how].astype(np.uint8); q = 2*max(2, h//(60 if how == "bird" else 30))+1; el = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n)); m = cv2.copyMakeBorder(m, 40, 40, 40, 40, cv2.BORDER_CONSTANT); m = cv2.morphologyEx(cv2.morphologyEx(m, cv2.MORPH_OPEN, el(5)), cv2.MORPH_CLOSE, el(q)); m = cv2.morphologyEx(m, cv2.MORPH_OPEN, el(max(5, w//14)))[40:-40, 40:-40]
     elif how == "dome":
         t = np.linspace(np.pi, 0, 40); s = h*.44; cv2.fillPoly(m, [np.round(np.vstack([[0, h-2], np.c_[w/2-1+np.cos(t+0)*(w/2-1), s-np.sin(t)*(s-1)], [w-1, h-2]])).astype(np.int32)], 1)
     else: cv2.fillPoly(m, [np.round((np.array(how, float)-[x0, y0])*k*f).astype(np.int32)], 1)
     if isinstance(how, str) and how not in ("o", "r", "dome"):
-        n, lb, st, _ = cv2.connectedComponentsWithStats(m); m = (lb == 1+np.argmax(st[1:, 4])).astype(np.uint8); c, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); cv2.drawContours(m, c, -1, 1, -1)
-    er = cv2.erode(m, np.ones((3, 3), np.uint8)); _, lb = cv2.distanceTransformWithLabels(1-er, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); ys, xs = np.where(er > 0); lut = np.zeros((lb.max()+1, 3), np.uint8); lut[lb[ys, xs]] = pc[ys, xs]; rgb = np.where(er[..., None] > 0, pc, lut[lb]); return np.dstack([rgb, enc(cv2.GaussianBlur(m.astype(np.float32), (0, 0), .8))])
+        m = biggest_part(m).astype(np.uint8); c, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); cv2.drawContours(m, c, -1, 1, -1)
+    er = erode(m, 3); return np.dstack([carry(pc, er), enc(soften(m.astype(np.float32), .8))])
 
 T = lambda k, ox, oy, *b: [("s", tuple(round(v/k+o, 2) for v, o in zip(q, (ox, oy, ox, oy)))) for q in b]           # boxes read off three enlargements of the drawing
 TREE = lambda *b: T(2.375, 230, 640, *b); TOP = lambda *b: T(2.439, 240, 0, *b); MEAD = lambda *b: T(2.0228, 0, 1260, *b); how = lambda l, h: [(*q, h) for q in l]
@@ -40,7 +40,7 @@ def leafgold(p, n=26, seed=4):
     for i in rng.choice(c, min(n, c), replace=False):
         x, y, w, h = [int(v) for v in p.atlas["strokes"][a+int(i)][:4]]; al = p.atlas_img[y:y+h, x:x+w, 3]; best = None
         for _ in range(60):
-            s = spots[rng.integers(len(spots))]; W, H = w*1.1, h*1.1; X, Y = rng.uniform(s[0]*k, s[2]*k-W), rng.uniform(s[1]*k, max(s[3]*k-H, s[1]*k+1)); pc = cv2.resize(im[int(Y):int(Y+H), int(X):int(X+W)], (w, h), interpolation=cv2.INTER_AREA); l = lab_of(pc).reshape(-1, 3); q = l[:, 2].mean()-2*l.std(0).sum()*.25+l[:, 0].mean()*.4-3*abs(l[:, 1].mean())
+            s = spots[rng.integers(len(spots))]; W, H = w*1.1, h*1.1; X, Y = rng.uniform(s[0]*k, s[2]*k-W), rng.uniform(s[1]*k, max(s[3]*k-H, s[1]*k+1)); pc = scaled(im[int(Y):int(Y+H), int(X):int(X+W)], (w, h)); l = lab_of(pc).reshape(-1, 3); q = l[:, 2].mean()-2*l.std(0).sum()*.25+l[:, 0].mean()*.4-3*abs(l[:, 1].mean())
             if best is None or q > best[0]: best = (q, pc)
         out.append(np.dstack([best[1], al]))
     return out
@@ -52,13 +52,13 @@ def append(p, cell=(144, 64), cols=16):
         ranges[n] = [at, len(g)]
         for q in g:
             h, w = q.shape[:2]; r, c = divmod(at, cols); x, y = c*CW, r*CH; im[y:y+CH, x:x+CW, :3] = cv2.copyMakeBorder(q[..., :3], 0, CH-h, 0, CW-w, cv2.BORDER_REPLICATE); im[y:y+CH, x:x+CW, 3] = 0; im[y:y+h, x:x+w, 3] = q[..., 3]; info.append([x, y, w, h, *[round(float(v), 1) for v in q[..., :3][q[..., 3] > 128].mean(0)[::-1]], w, h]); at += 1
-    p.atlas_img, p.atlas = im, dict(size=[cols*CW, rows*CH], ranges=ranges, strokes=info); al = im[..., 3:]/255.; cv2.imwrite(f"{p.build}/library.png", cv2.resize((128*(1-al)+im[..., :3]*al).astype(np.uint8), None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA)); print("library with ornaments", total)
+    p.atlas_img, p.atlas = im, dict(size=[cols*CW, rows*CH], ranges=ranges, strokes=info); al = im[..., 3:]/255.; cv2.imwrite(f"{p.build}/library.png", scaled((128*(1-al)+im[..., :3]*al).astype(np.uint8), .5)); print("library with ornaments", total)
 EYES = how(TOP((32,22,217,153),(768,436,952,570),(546,1160,729,1293),(10,1472,192,1606)), "dome")
 LARGE = [*[(f"eye{i}", *q, 1.) for i, q in enumerate(EYES)], ("bird", "s", (592,660,660,896), "bird", .62), ("rowa", "s", (46,1100,200,1142), [(47,1113),(54,1106),(64,1109),(140,1107),(194,1110),(188,1131),(197,1134),(194,1139),(60,1141),(50,1130)], 1.), ("rowb", "s", (138,404,272,440), [(139,417),(146,409),(156,412),(270,414),(262,432),(268,437),(160,438),(142,430)], 1.),
  *[(f"{n}{i}", *q, 1.) for n, l in (("bell", BELLS), ("star", STARS), ("disc", DISCS), ("ring", RINGS), ("pur", PURPLE)) for i, q in enumerate(l)]]
 def sheet(sprites, SW=2048):
     """Pack the big ones, and what was lifted from the painting. Returns the picture and {name: [u0, v0, u1, v1, width / height]}."""
-    q = {n: piece(s, b, how) if f == 1 else (lambda a: cv2.resize(a, None, fx=f, fy=f, interpolation=cv2.INTER_AREA))(piece(s, b, how)) for n, s, b, how, f in LARGE}; q.update(sprites); order = sorted(q, key=lambda n: -q[n].shape[0]); x = y = row = 0; pos = {}
+    q = {n: piece(s, b, how) if f == 1 else (lambda a: scaled(a, f))(piece(s, b, how)) for n, s, b, how, f in LARGE}; q.update(sprites); order = sorted(q, key=lambda n: -q[n].shape[0]); x = y = row = 0; pos = {}
     for n in order:
         h, w = q[n].shape[:2]
         if x+w+6 > SW: x, y, row = 0, y+row, 0

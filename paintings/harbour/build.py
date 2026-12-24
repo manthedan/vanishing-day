@@ -1,4 +1,4 @@
-import sys, os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, "..", "..", "tools")); sys.path.insert(0, HERE)
+import sys; sys.path.insert(0, sys.path[0]+"/../../tools")
 from paint import *
 import plan, figures as fig
 STAGE = sys.argv[1] if len(sys.argv) > 1 else "all"
@@ -37,7 +37,7 @@ p.poly(29, [(964, 517), (975, 521), (1000, 529), (1030, 537), (1077, 533), (1080
 # Edma and her parasol: a careful outline, then let the paint decide the last few pixels
 E0 = [(1318, 388), (1315, 368), (1322, 352), (1340, 343), (1362, 340), (1377, 350), (1385, 368), (1384, 388), (1397, 397), (1408, 404), (1414, 418), (1402, 432), (1404, 444), (1424, 452), (1436, 466), (1441, 482), (1438, 500), (1441, 520), (1439, 548), (1452, 555), (1482, 580), (1512, 608), (1540, 638), (1556, 678), (1570, 715), (1586, 750), (1600, 772), (1600, 820), (1570, 819), (1530, 808), (1500, 800), (1465, 796), (1440, 796), (1440, 786), (1424, 780), (1411, 768), (1411, 735), (1420, 712), (1405, 690), (1402, 663), (1380, 655), (1350, 648), (1325, 645), (1312, 640), (1304, 640), (1290, 646), (1272, 654), (1264, 648), (1280, 634), (1288, 615), (1286, 580), (1288, 545), (1290, 508), (1298, 497), (1288, 492), (1284, 478), (1300, 468), (1320, 450), (1336, 440), (1328, 425), (1322, 408)]
 P0 = [(1350, 336), (1362, 330), (1400, 331), (1430, 337), (1455, 349), (1474, 361), (1480, 354), (1492, 353), (1492, 364), (1484, 378), (1500, 396), (1512, 425), (1520, 455), (1523, 490), (1518, 518), (1500, 514), (1484, 500), (1470, 492), (1462, 470), (1450, 466), (1446, 454), (1420, 444), (1408, 428), (1412, 412), (1402, 402), (1386, 392), (1376, 350)]
-m = np.full((p.H, p.W), cv2.GC_BGD, np.uint8); a = np.zeros_like(m); cv2.fillPoly(a, [np.array(E0, np.int32)], 1); m[cv2.dilate(a, np.ones((9, 9), np.uint8)) > 0] = cv2.GC_PR_BGD; m[a > 0] = cv2.GC_PR_FGD; m[cv2.erode(a, np.ones((9, 9), np.uint8)) > 0] = cv2.GC_FGD
+m = np.full((p.H, p.W), cv2.GC_BGD, np.uint8); a = np.zeros_like(m); cv2.fillPoly(a, [np.array(E0, np.int32)], 1); m[dilate(a, 9) > 0] = cv2.GC_PR_BGD; m[a > 0] = cv2.GC_PR_FGD; m[erode(a, 9) > 0] = cv2.GC_FGD
 p.poly(PARASOL, P0); p.poly(EDMA, E0); p.show_labels()
 near = (p.cls == WALL) | (p.cls == EDMA) | (p.cls == GROUND)
 if STAGE == "labels": sys.exit()
@@ -75,8 +75,8 @@ q0 = [*at(1448, 425, 3.98), .66, .70, -.14, .34, .2]; best = min((minimize(miss,
 CP, CU = outline(PAR); fr = CP[:, 2]; q = kind == PARASOL; dd, jj = cKDTree(CU).query(np.stack([x[q], y[q]], 1), k=6); z[q] = np.where(dd < 9, fr[jj], 9).min(1); z[q & (z > 8)] = PAR[2]; z[q] -= .012
 chk = p.small.copy(); [cv2.circle(chk, (int(a), int(b)), 1, (0, 0, 255), -1) for a, b in CU]; gx, gy = np.meshgrid(np.arange(1255, 1600, 3.), np.arange(335, 825, 3.)); gx, gy = gx.ravel(), gy.ravel(); gd = np.stack([(gx-800)/p.F, (p.hor-gy)/p.F, np.ones(len(gx))], 1); gt, gk = fig.trace(PARTS, np.array([0, p.eye, 0]), gd); [cv2.circle(chk, (int(a), int(b)), 1, (int(k*70) % 256, int(k*140) % 256, 255-int(k*40) % 256), -1) for a, b, t, k in zip(gx, gy, gt, gk) if t < 9]; p.save("model.png", np.hstack([chk[300:, 1200:], p.small[300:, 1200:]]))
 def clear_of_her(st):                                                   # a stroke of sky that runs in under her hair would carry a dark edge away with it: end it where she begins
-    her = cv2.dilate(np.isin(p.cls, (EDMA, PARASOL)).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0; st = st.copy(); n = 0
-    wall = [cv2.dilate((p.cls == WALL).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (d, d))) > 0 for d in (9, 15, 23, 35)]; ends = lambda i: wall[i*7 % 4]        # and her water ends, unevenly, before the dark edge of the parapet
+    her = dilate(np.isin(p.cls, (EDMA, PARASOL)).astype(np.uint8), 5) > 0; st = st.copy(); n = 0
+    wall = [dilate(p.cls == WALL, d, oval=True) > 0 for d in (9, 15, 23, 35)]; ends = lambda i: wall[i*7 % 4]        # and her water ends, unevenly, before the dark edge of the parapet
     wet = (kind == WATER) & (y > 540) & (x > 380) & (x < 1420)
     for i in np.where((~np.isin(kind, (EDMA, PARASOL)) & (x > 1200) & (y > 300) & (y < 840)) | wet)[0]:
         t = np.linspace(-.5, .5, 25); c, s_, L_, w_ = np.cos(st[i, 2]), np.sin(st[i, 2]), st[i, 3], st[i, 4]; bad = np.zeros(25, bool)
@@ -115,7 +115,7 @@ def tuck():                                                            # from th
 tuck()
 
 # ---------- the stroke library ----------
-full = p.full; clean = cv2.morphologyEx(full, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))); wt = np.clip((cv2.cvtColor(cv2.GaussianBlur(full, (0, 0), 6), cv2.COLOR_BGR2GRAY).astype(np.float32)-90)/60, 0, 1)[..., None]*.8; p.full = (full*(1-wt)+clean*wt).astype(np.uint8)      # cracks in the varnish and the holes of the weave stay in the painting, out of the reused strokes
+full = p.full; clean = closed(full, 7, oval=True); wt = np.clip((grey(soften(full, 6))-90)/60, 0, 1)[..., None]*.8; p.full = (full*(1-wt)+clean*wt).astype(np.uint8)      # cracks in the varnish and the holes of the weave stay in the painting, out of the reused strokes
 c = p.candidates(n=110000, min_len=30, max_len=190, max_wid=26, aspect=(2.4, 10), coherence=.25, thr=11.); k, L, a, b, cx, cy = c["kind"], c["L"], c["a"], c["b"], c["x"], c["y"]; is_ = lambda *v: np.isin(k, v); flat = (c["ang"] < 35) | (c["ang"] > 145)
 lv, wv, th_ = c["len"], c["wid"], np.radians(-c["ang"]); clear = np.ones(len(k), bool); lum0 = cv2.cvtColor(p.small, cv2.COLOR_BGR2GRAY)          # no scrap of mast or roof in a stroke of sky or water
 for t in np.linspace(-.6, .6, 9):
@@ -136,7 +136,7 @@ def lay(parts, per, L, colour, seed=3):
     P, N, K = fig.skin_points(parts, per, seed); rng = np.random.default_rng(seed); names = [parts[i][0] for i in K]; out = []
     for v, n, name in zip(P, N, names): r = colour(name, v, n, rng); down = np.array(r[2] if len(r) > 2 and r[2] is not None else (0, -1, 0), float); d = down-n*(down@n); d = d/np.linalg.norm(d) if np.linalg.norm(d) > .15 else np.cross(n, [0, 0, 1.]); ll = (L[name] if name in L else L["*"])*rng.uniform(.7, 1.35); out.append([*[round(float(q), 3) for q in v], *[round(float(q), 2) for q in n], *[round(float(q), 2) for q in d], round(float(ll), 3), *[int(np.clip(q, 0, 255)) for q in r[0]], r[1], int(name in ("arm", "palm"))])
     return out
-SUN = np.array([-.45, .62, -.64]); SUN = SUN/np.linalg.norm(SUN); soft = cv2.GaussianBlur(p.small, (0, 0), 2.5)[..., ::-1]; own = p.cls == EDMA; own = cv2.erode(own.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+SUN = np.array([-.45, .62, -.64]); SUN = SUN/np.linalg.norm(SUN); soft = soften(p.small, 2.5)[..., ::-1]; own = p.cls == EDMA; own = erode(own.astype(np.uint8), 5) > 0
 BASE = dict(face=(168, 118, 88), skin=(186, 140, 108), hair=(52, 40, 34), shawl=(196, 198, 206), dress=(214, 208, 204), sleeve=(210, 186, 178), cuff=(236, 224, 204), hand=(170, 112, 70), skirt=(226, 220, 206), flounce=(232, 226, 210), shoe=(40, 34, 32))
 GROUPS = dict(face="warm", skin="warm", hair="dark", shawl="dress", dress="dress", sleeve="dress", cuff="white", hand="warm", skirt="dress", flounce="white", shoe="dark")
 def edma_colour(name, v, n, rng):

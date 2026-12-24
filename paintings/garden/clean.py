@@ -1,5 +1,5 @@
 """The scan is a photograph of a printed page: take the halftone dots out, cool the ink a little, and give the paint its bristle marks back."""
-import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
+import sys; sys.path.insert(0, sys.path[0]+"/../../tools")
 from paint import *
 SRC = f"{ROOT}/paintings/garden/source"
 
@@ -31,9 +31,9 @@ def _lic(noise, th, n):
 
 def bristle(im, amount=.042, n=16):
     """Fine ridges along each stroke, where the print has lost them. Finer than anything the print could show, so nothing he painted is changed."""
-    g = cv2.GaussianBlur(cv2.cvtColor(im.astype(np.uint8), cv2.COLOR_BGR2GRAY).astype(np.float32), (0, 0), 1.6); a, b = cv2.Scharr(g, cv2.CV_32F, 1, 0), cv2.Scharr(g, cv2.CV_32F, 0, 1)
-    A, D, O = [cv2.GaussianBlur(q, (0, 0), 9) for q in (a*a, b*b, a*b)]; th = (.5*np.arctan2(2*O, A-D)+np.pi/2).astype(np.float32); rng = np.random.default_rng(3); k = rng.normal(size=g.shape).astype(np.float32); k = cv2.GaussianBlur(k, (0, 0), .8)
-    l = _lic(k, th, n); l -= cv2.GaussianBlur(l, (0, 0), 3.5); l /= l.std(); co = np.sqrt((A-D)**2+4*O*O)/(A+D+1e-6); return im*(1+amount*np.clip(l, -2.4, 2.4)*(.45+.55*co))[..., None]
+    g = soften(grey(im.astype(np.uint8)), 1.6); a, b = cv2.Scharr(g, cv2.CV_32F, 1, 0), cv2.Scharr(g, cv2.CV_32F, 0, 1)
+    A, D, O = [soften(q, 9) for q in (a*a, b*b, a*b)]; th = (.5*np.arctan2(2*O, A-D)+np.pi/2).astype(np.float32); rng = np.random.default_rng(3); k = rng.normal(size=g.shape).astype(np.float32); k = soften(k, .8)
+    l = _lic(k, th, n); l -= soften(l, 3.5); l /= l.std(); co = np.sqrt((A-D)**2+4*O*O)/(A+D+1e-6); return im*(1+amount*np.clip(l, -2.4, 2.4)*(.45+.55*co))[..., None]
 
 def temper(im):
     """The print runs hot. Pull the yellows and greens back towards paint, and leave the blues, lilacs and pinks nearly alone."""
@@ -43,5 +43,5 @@ def temper(im):
 def clean():
     f = f"{ROOT}/paintings/garden/build/clean.png"; os.makedirs(os.path.dirname(f), exist_ok=True)
     if not os.path.exists(f):
-        im = cv2.imread(f"{SRC}/basel.jpg"); a = descreen(im); b = np.dstack([cv2.GaussianBlur(a[..., c], (0, 0), 2.6) for c in range(3)]); a = a+.75*np.clip(a-b, -40, 40); a = temper(a); cv2.imwrite(f, np.clip(bristle(a), 0, 255).astype(np.uint8))
+        im = cv2.imread(f"{SRC}/basel.jpg"); a = descreen(im); b = np.dstack([soften(a[..., c], 2.6) for c in range(3)]); a = a+.75*np.clip(a-b, -40, 40); a = temper(a); cv2.imwrite(f, np.clip(bristle(a), 0, 255).astype(np.uint8))
     return f

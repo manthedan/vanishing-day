@@ -1,6 +1,6 @@
 """Cut whole leaves, blades, twigs and trunks out of the painting. Each is straightened along its own spine (base -> tip), so that the page can bend it again in space.
 Coordinates: the 1600-wide picture. half: about half the leaf's greatest width. Edges are found by dynamic programming: the strongest colour step near the expected outline."""
-import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
+import sys; sys.path.insert(0, sys.path[0]+"/../../tools")
 from paint import *
 from scipy.interpolate import splprep, splev
 from scipy import ndimage
@@ -86,13 +86,13 @@ def edge(img, side, U, half, kind, thr=13.):
     r = _trace((cost+(.9 if kind == "cut" else 1.6)*(20/max(8, half))**1.2*np.maximum(0, np.abs(np.arange(k)[None]-bp[:, None])-.04*half)**2).astype(np.float64), 6.); r = soft(cv2.medianBlur(r.astype(np.float32)[:, None], 5), 11)[:, 0]; return np.clip(r, bp*.72-1, bp*1.2+2)
 
 def heal(img, m, T=15.):                                                # bits of other leaves that cross a long blade: painted over with the blade's own paint from a little further along
-    n = len(img); lab = lab_of(cv2.GaussianBlur(img, (0, 0), 1.3)); core = np.zeros((n, 3), np.float32); last = None
+    n = len(img); lab = lab_of(soften(img, 1.3)); core = np.zeros((n, 3), np.float32); last = None
     for u in range(n):
         k = np.where(m[u])[0]
         if len(k) > 3: a, b = k[0], k[-1]; w = (b-a)*.22; last = np.median(lab[u, int(a+w):int(b-w)+1], 0)
         if last is not None: core[u] = last
     k = max(9, n//3)|1; core = np.stack([ndimage.median_filter(core[:, c], size=k, mode="nearest") for c in range(3)], 1); core = soft(core, max(5, n//8)|1)
-    bad = (np.sqrt((((lab-core[:, None])*[.85, 1.1, 1.])**2).sum(2)) > T) & m; bad = cv2.morphologyEx(bad.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)); bad = cv2.dilate(bad, np.ones((7, 5), np.uint8)); c, lb, st, _ = cv2.connectedComponentsWithStats(bad); out = img.astype(np.float32); done = 0
+    bad = (np.sqrt((((lab-core[:, None])*[.85, 1.1, 1.])**2).sum(2)) > T) & m; bad = opened(bad.astype(np.uint8), 3); bad = dilate(bad, (7, 5)); c, lb, st, _ = cv2.connectedComponentsWithStats(bad); out = img.astype(np.float32); done = 0
     for i in range(1, c):
         x, y, w, h, area = st[i]
         if area < 40: continue
@@ -103,26 +103,26 @@ def heal(img, m, T=15.):                                                # bits o
             j = (bad[u2, vs] > 0) | ~m[u2, vs]; q = j.mean()*100+abs(d)/n*6+np.abs(core[us]-core[u2]).mean()
             if q < best[0]: best = (q, d)
         if best[0] > 60: continue
-        d = best[1]; src = img[us+d, vs].astype(np.float32); ok = (bad[us+d, vs] == 0) & m[us+d, vs]; base = src[ok].mean(0) if ok.any() else src.mean(0); src[~ok] = base; near = cv2.dilate((lb == i).astype(np.uint8), np.ones((17, 17), np.uint8)).astype(bool) & (bad == 0) & m
+        d = best[1]; src = img[us+d, vs].astype(np.float32); ok = (bad[us+d, vs] == 0) & m[us+d, vs]; base = src[ok].mean(0) if ok.any() else src.mean(0); src[~ok] = base; near = dilate(lb == i, 17).astype(bool) & (bad == 0) & m
         if near.sum() > 20: src += (img[near].mean(0)-src.mean(0))*.8
         out[us, vs] = src; done += 1
-    a = cv2.GaussianBlur(bad.astype(np.float32), (0, 0), 1.6)[..., None]; return np.clip(img*(1-a)+out*a, 0, 255).astype(np.uint8) if done else img
+    a = soften(bad.astype(np.float32), 1.6)[..., None]; return np.clip(img*(1-a)+out*a, 0, 255).astype(np.uint8) if done else img
 
 def cut(p, q, i, px=2.1, maxu=900, maxv=250):
     fk = p.full.shape[1]/1600; c, nrm, length = spline(q["pts"], 400); pad = 1. if q.get("mask") else 1.45; hw = q["half"]*pad; e = 0 if q.get("cut") or q.get("tuft") else .03      # a little room past base and tip
     f = min(px, maxu/length, maxv/(2*hw), fk); nu, nv = int(length*(1+2*e)*f)//2*2, max(12, int(2*hw*f)//2*2); t = np.linspace(-e, 1+e, nu)*399; ti = np.clip(t, 0, 399); C = np.stack([np.interp(ti, np.arange(400), c[:, k]) for k in (0, 1)], 1); N = np.stack([np.interp(ti, np.arange(400), nrm[:, k]) for k in (0, 1)], 1); N /= np.linalg.norm(N, axis=1, keepdims=True)
     T = np.stack([N[:, 1], -N[:, 0]], 1); C = C+T*((t-ti)/399*length)[:, None]; v = ((np.arange(nv)+.5)/nv*2-1)*hw; X = (C[:, 0:1]+N[:, 0:1]*v[None])*fk; Y = (C[:, 1:2]+N[:, 1:2]*v[None])*fk
-    x0, y0 = int(max(0, X.min()-9)), int(max(0, Y.min()-9)); src = p.full[y0:int(Y.max()+10), x0:int(X.max()+10)]; src = cv2.GaussianBlur(src, (0, 0), .42*fk/f) if fk/f > 1.3 else src; img = cv2.remap(src, (X-x0).astype(np.float32), (Y-y0).astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); U = np.clip(t/399, 0, 1); lab = lab_of(cv2.GaussianBlur(img, (0, 0), 1.2))
+    x0, y0 = int(max(0, X.min()-9)), int(max(0, Y.min()-9)); src = p.full[y0:int(Y.max()+10), x0:int(X.max()+10)]; src = soften(src, .42*fk/f) if fk/f > 1.3 else src; img = cv2.remap(src, (X-x0).astype(np.float32), (Y-y0).astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); U = np.clip(t/399, 0, 1); lab = lab_of(soften(img, 1.2))
     if q.get("mask"):
         m = np.ones((nu, nv), bool)
-        if q.get("poly"): pm = np.zeros((p.H, p.W), np.uint8); cv2.fillPoly(pm, [np.array(q["poly"], np.int32)], 255); m = cv2.remap(cv2.GaussianBlur(pm, (0, 0), 1), (X/fk).astype(np.float32), (Y/fk).astype(np.float32), cv2.INTER_LINEAR) > 128
+        if q.get("poly"): pm = np.zeros((p.H, p.W), np.uint8); cv2.fillPoly(pm, [np.array(q["poly"], np.int32)], 255); m = cv2.remap(soften(pm, 1), (X/fk).astype(np.float32), (Y/fk).astype(np.float32), cv2.INTER_LINEAR) > 128
         a, b, l = lab[..., 1], lab[..., 2], lab[..., 0]; kind = q["mask"]
         if kind == "red": k = (a > 17) & (a > b*.55)
-        elif kind == "dark": bg = np.median(lab[m], 0); k = (np.hypot(a-3, b-4) > 6.5) | (l < 22)
+        elif kind == "dark": k = (np.hypot(a-3, b-4) > 6.5) | (l < 22)
         elif kind == "yellow": k = (b > 19.5) & (l > 24+0*b)
         elif kind == "plume": k = (l > 41) & (b < 24) & (b > 3)
-        elif kind == "fern": loc = cv2.GaussianBlur(l, (0, 0), 14); k = ((l > loc+1.5) & (b > 20)) | (a > 9)
-        m = (m & k).astype(np.uint8); m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)); n, lb, st, _ = cv2.connectedComponentsWithStats(m, connectivity=8); m = np.isin(lb, np.where(st[:, 4] > .0012*m.size)[0]) & (lb > 0)
+        elif kind == "fern": loc = soften(l, 14); k = ((l > loc+1.5) & (b > 20)) | (a > 9)
+        m = (m & k).astype(np.uint8); m = closed(m, 3); m = big_parts(m, .0012*m.size)
     elif q.get("tuft"):
         r = np.random.default_rng(i); m = np.zeros((nu, nv), bool); uu = np.linspace(0, 1, nu)
         for s in range(34): w = r.uniform(.035, .075); x0 = r.uniform(-.9, .9); tip = r.uniform(.45, 1.) if s > 4 else r.uniform(.85, 1.); bend = r.uniform(-.25, .25); half = w*np.clip((tip-uu)/tip, 0, 1)**.55*(.8+.2*np.sin(uu*3)); ctr = x0*(.62+.38*uu)+bend*uu**2; m |= np.abs(v[None]/hw-ctr[:, None]) < half[:, None]
@@ -134,8 +134,8 @@ def cut(p, q, i, px=2.1, maxu=900, maxv=250):
         m = (vv < a[:, None]) & (vv > -b[:, None]) & ((a+b)[:, None] > 1.4)
         if not q.get("cut"): m &= ((t/399 > -.012) & (t/399 < 1.012))[:, None]
         if kind == "blade": img = heal(heal(img, m), m, 11.)
-    m = m.astype(np.uint8); er = cv2.erode(m, np.ones((5, 5), np.uint8)) if m.mean() > .12 and not q.get("mask") else cv2.erode(m, np.ones((3, 3), np.uint8)); er = er if er.sum() > 30 else m
-    _, lb = cv2.distanceTransformWithLabels(1-er, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); ys, xs = np.where(er > 0); lut = np.zeros((lb.max()+1, 3), np.uint8); lut[lb[ys, xs]] = img[ys, xs]; rgb = np.where(er[..., None] > 0, img, lut[lb]); al = cv2.GaussianBlur(m.astype(np.float32), (0, 0), .9)
+    m = m.astype(np.uint8); er = erode(m, 5) if m.mean() > .12 and not q.get("mask") else erode(m, 3); er = er if er.sum() > 30 else m
+    rgb = carry(img, er); al = soften(m.astype(np.float32), .9)
     if q.get("cut"): al[:2] = al[2]; al[-2:] = al[-3]
     mean = img[m > 0].mean(0)[::-1]; B = fit(C); return dict(xy=((X/fk)[m > 0].astype(np.int32), (Y/fk)[m > 0].astype(np.int32)), img=np.dstack([rgb, enc(al)]), g=q["g"], half=hw, bez=np.round(B, 1).tolist(), z=q["z"], len=float(np.hypot(*np.diff(C, axis=0).T).sum()), rgb=[round(float(x), 1) for x in mean], cut=bool(q.get("cut")))
 

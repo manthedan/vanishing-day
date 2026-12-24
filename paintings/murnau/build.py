@@ -1,5 +1,5 @@
 """Murnau, Village Street (1908), and the Improvisation 26 (Rowing) (1912) it lets go into. Run: $PY paintings/murnau/build.py [look]   ("look": only the labels)"""
-import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
+import sys; sys.path.insert(0, sys.path[0]+"/../../tools")
 from paint import *
 from rowing import rowing                                                      # the second picture lives in rowing.py
 LOOK = "look" in sys.argv
@@ -31,8 +31,8 @@ def snap(p, band=7):
     """Let the borders between the labels fall into place on the nearest real edges."""
     k = np.ones((2*band+1,)*2, np.uint8); m = np.where(cv2.erode(p.cls, k) == cv2.dilate(p.cls, k), p.cls, 0).astype(np.int32)
     for v in np.unique(p.cls):
-        if (m == v).sum() < 60: q = cv2.erode((p.cls == v).astype(np.uint8), np.ones((3, 3), np.uint8)); m[q > 0] = v      # thin things keep a core
-    cv2.watershed(cv2.bilateralFilter(p.small, 7, 30, 5), m); lines = (m <= 0).astype(np.uint8); _, lb = cv2.distanceTransformWithLabels(lines, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); ys, xs = np.where(lines == 0); lut = np.zeros(lb.max()+1, np.uint8); lut[lb[ys, xs]] = m[ys, xs]; p.cls = lut[lb]
+        if (m == v).sum() < 60: q = erode(p.cls == v, 3); m[q > 0] = v      # thin things keep a core
+    cv2.watershed(cv2.bilateralFilter(p.small, 7, 30, 5), m); p.cls = carry(m.astype(np.uint8), m > 0)
 snap(p); p.show_labels()
 
 # ---------- the lie of the land: the street runs downhill, and past it rises a hill. The same as in world.js ----------
@@ -71,8 +71,8 @@ p.atlas["strokes"] += [[s[0], s[1]+h0, *s[2:]] for s in q.atlas["strokes"]]; p.a
 def heavens(): return heaven_(*p.sky_dirs())
 def heaven(AZ, EL): return heavens()
 def heaven_(AZ, EL):
-    D = np.stack([np.cos(EL)*np.sin(AZ), np.sin(EL), np.cos(EL)*np.cos(AZ)], -1); r = np.random.default_rng(12); W3 = D+.05*np.stack([p.noise3(D, 5., 60+i) for i in range(3)], -1)+.022*np.stack([p.noise3(D, 13., 70+i) for i in range(3)], -1); W3 /= np.linalg.norm(W3, axis=-1, keepdims=True); rgb = lambda *c: np.array(c[::-1], float)
-    n = [p.noise3(D+.3*np.stack([p.noise3(D, 2., 80+i) for i in range(3)], -1), f, 90+i) for i, f in enumerate((2.2, 3.1, 7., 4.))]; n = [k/k.std() for k in n]; e = np.degrees(EL)
+    D = heading(AZ, EL); r = np.random.default_rng(12); W3 = D+.05*p.wander(D, 5., 60)+.022*p.wander(D, 13., 70); W3 /= np.linalg.norm(W3, axis=-1, keepdims=True); rgb = lambda *c: np.array(c[::-1], float)
+    n = [p.noise3(D+.3*p.wander(D, 2., 80), f, 90+i) for i, f in enumerate((2.2, 3.1, 7., 4.))]; n = [k/k.std() for k in n]; e = np.degrees(EL)
     blues = np.stack([rgb(36, 42, 104), rgb(48, 78, 150), rgb(58, 122, 142), rgb(88, 116, 190), rgb(70, 128, 118)]); w = np.stack([np.exp(1.5*n[0]+.02*(e-20)), np.exp(1.5*n[1]), np.exp(-1.5*n[0]-.012*(e-20)), np.exp(1.5*n[3]-.03*(e-14)), np.exp(-1.5*n[1]-.02*e-.3)], -1); w /= w.sum(-1, keepdims=True); c = (w**1.6/(w**1.6).sum(-1, keepdims=True))@blues*(1+.09*n[2][..., None])
     lights = [rgb(244, 224, 128), rgb(246, 232, 186), rgb(236, 176, 160), rgb(226, 206, 92), rgb(190, 200, 120), rgb(240, 206, 170)]; best = np.full(AZ.shape, 9.); col = np.zeros_like(c); placed = []
     for _ in range(4000):                                                       # each cloud is a heap of round lobes, none in the painter's own piece of sky
@@ -93,7 +93,7 @@ YELLOW, ROSE, SHADOW, PALE, MEADOW, GREEN, OCHRE, VIOLET, LINE, BLUE, REDDISH = 
 ROAD = [(1.5, -32), (1.5, -18), (1.4, -6), (1.4, 4), (1.6, 10), (2.4, 17), (3.6, 24), (7.5, 29.5), (14, 33), (19, 40), (20, 50), (16, 60), (15, 70), (12, 80), (7, 90), (4, 99)]; sd, tx, tz = g.line(ROAD, 0.); wide = np.interp(Z, (20, 30, 60, 98), (4.6, 1.9, 1.35, 1.))+.22*wob(9., 1)
 # fields: strips and patches with dark lines between
 a = .5*wob(.8, 2); u, v = X*np.cos(.5+a*.3)+Z*np.sin(.5+a*.3), -X*np.sin(.5+a*.3)+Z*np.cos(.5+a*.3); cu, cv = np.floor(u/17+.35*wob(1.2, 3)), np.floor(v/9+.3*wob(1.1, 4)); h = np.modf(np.abs(np.sin(cu*127.1+cv*311.7)*43758.5453))[0]; cl = np.select([h < .30, h < .52, h < .66, h < .76, h < .86, h < .93], [MEADOW, GREEN, YELLOW, OCHRE, BLUE, VIOLET], REDDISH)
-idc = (cu*31+cv).astype(np.float32); border = cv2.dilate((cv2.morphologyEx(idc, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)) != 0).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0; cl[border & (wob(3., 5) > .1)] = LINE; th = .5+a*.3+np.where(h*7 % 1 < .5, 0, 1.2); dirx, dirz = np.cos(th), np.sin(th)
+idc = (cu*31+cv).astype(np.float32); border = dilate(cv2.morphologyEx(idc, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)) != 0, 3) > 0; cl[border & (wob(3., 5) > .1)] = LINE; th = .5+a*.3+np.where(h*7 % 1 < .5, 0, 1.2); dirx, dirz = np.cos(th), np.sin(th)
 village = (Z < 31) & (X > -16) & (X < 20); cl[village] = np.where(wob(2.5, 6) > .4, OCHRE, np.where(wob(3.5, 7) > .3, GREEN, MEADOW))[village]
 verge = np.abs(sd) < wide+.55; cl[verge & (Z > 27)] = np.where(wob(8., 8) > .2, LINE, GREEN)[verge & (Z > 27)]
 on = np.abs(sd) < wide; street = (Z < 27) & (X > -3.3+.13*np.maximum(Z-9, 0)) & (X < np.where(Z < 10.2, 6.8, 7.9)); on |= street
@@ -101,8 +101,8 @@ cl[on] = YELLOW; cl[on & (wob(7., 9) > 1.1)] = PALE; cl[on & (Z > 27) & (wob(5.,
 k = X-(3.1+.45*wob(4., 11)); cl[street & (k > 0)] = ROSE; cl[street & (np.abs(k) < .3) & (wob(11., 12) > -.4)] = PALE; cl[street & (X < -1.4+1.1*wob(1.9, 13)+1.2*np.sin(Z*.55))] = SHADOW; cl[street & (Z > 17) & (X < 2.4)] = SHADOW
 dirx[on | verge], dirz[on | verge] = tx[on | verge], tz[on | verge]
 # where the painter saw the ground, his own colours decide
-x2, y2 = p.px(X, Y, np.maximum(Z, .1)); see = (Z > 3.3) & (Z < 19) & (x2 > 1) & (x2 < 1598) & (y2 > 1) & (y2 < p.H-2); xi, yi = np.clip(x2, 0, 1599).astype(int), np.clip(y2, 0, p.H-1).astype(int); see &= p.cls[yi, xi] == STREET; soft = lab_of(cv2.GaussianBlur(p.small, (0, 0), 5))[yi, xi]
+x2, y2 = p.px(X, Y, np.maximum(Z, .1)); see = (Z > 3.3) & (Z < 19) & (x2 > 1) & (x2 < 1598) & (y2 > 1) & (y2 < p.H-2); xi, yi = np.clip(x2, 0, 1599).astype(int), np.clip(y2, 0, p.H-1).astype(int); see &= p.cls[yi, xi] == STREET; soft = lab_of(soften(p.small, 5))[yi, xi]
 ref = {YELLOW: (74, 2, 42), ROSE: (58, 24, 14), SHADOW: (18, 6, -18), PALE: (84, 2, 16), GREEN: (34, -12, 6), OCHRE: (56, 10, 36), VIOLET: (40, 10, 4), LINE: (14, 4, 2), REDDISH: (44, 34, 22)}; keys = np.array(list(ref)); near = keys[np.argmin(((soft[..., None, :]-np.array(list(ref.values()), float))**2).sum(-1), -1)]; cl = np.where(see, near, cl)
 g.write(p, [(cl*16+np.clip(np.round(np.abs(sd)*4), 0, 15))/255., np.sin(2*np.arctan2(dirz, dirx))*.5+.5, np.cos(2*np.arctan2(dirz, dirx))*.5+.5])
-cv2.imwrite(f"{p.web}/small.jpg", cv2.resize(p.small, (480, round(480*p.H/p.W)), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 90])     # for the colours of the invented bricks
+save_jpg(f"{p.web}/small.jpg", scaled(p.small, (480, round(480*p.H/p.W))), 90)     # for the colours of the invented bricks
 p.export(scene=dict(forms=extra["forms"], F2=extra["F"], HOR2=extra["hor"], H2=extra["H"]), quality=86, atlas_quality=82)

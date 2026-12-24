@@ -1,4 +1,4 @@
-import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
+import sys; sys.path.insert(0, sys.path[0]+"/../../tools")
 from paint import *
 HOR, HW = 212, 1.38
 def brighten(im):

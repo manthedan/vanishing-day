@@ -36,11 +36,11 @@ def trace(p, m, K=2):
         if name == "log": zs = z+np.linspace(-.18, .22, len(xs))
         trunks[name] = (xs, ys, zs, r); lines.append(dict(x=xs, y=ys, z=zs, r=r, r2=r*np.linspace(1, .72, len(r)), free=0, rank=0., rgb=col(xs, ys).mean(0), trunk=name))
         for i in range(len(xs)-1): c = (int(round((xs[i]+xs[i+1])/2*K)), int(round((ys[i]+ys[i+1])/2*K))); rr = int((r[i]+1.5)*K); cv2.circle(zone, c, rr, 1, -1); cv2.circle(zt, c, rr, float(zs[i]), -1)
-    thick = cv2.dilate(dt, cv2.getStructuringElement(2, (45*K//2*2+1,)*2))
+    thick = dilate(dt, 45*K//2*2+1, oval=True)
     # Crowns: the thick dark clouds that are not trunk.
-    e = cv2.getStructuringElement(2, (13*K//2*2+1,)*2); op = cv2.morphologyEx(M.astype(np.uint8), cv2.MORPH_OPEN, cv2.getStructuringElement(2, (10*K+1,)*2)); crown = op & (1-cv2.dilate(zone, np.ones((5, 5), np.uint8))); yy = np.arange(M.shape[0])[:, None]/K; crown[(yy > 1050)[:, 0]] = 0
-    n, lb, st, _ = cv2.connectedComponentsWithStats(crown); crown[(st[:, 4] < 900)[lb]] = 0; n, lb, st, cen = cv2.connectedComponentsWithStats(crown); print("crowns", n-1)
-    sk = skeletonize(M) & (zone == 0) & (cv2.erode(crown, np.ones((3, 3), np.uint8)) == 0)
+    e = cv2.getStructuringElement(2, (13*K//2*2+1,)*2); op = opened(M.astype(np.uint8), 10*K+1, oval=True); crown = op & (1-dilate(zone, 5)); yy = np.arange(M.shape[0])[:, None]/K; crown[(yy > 1050)[:, 0]] = 0
+    crown[~big_parts(crown, 899)] = 0; n, lb, st, _ = cv2.connectedComponentsWithStats(crown); print("crowns", n-1)
+    sk = skeletonize(M) & (zone == 0) & (erode(crown, 3) == 0)
     # Follow the thin black line from fork to fork.
     ys, xs = np.where(sk); at = {(y, x): i for i, (y, x) in enumerate(zip(ys.tolist(), xs.tolist()))}; nb8 = [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1)]
     def nbrs(q):
@@ -58,11 +58,11 @@ def trace(p, m, K=2):
         for side in (0, -1): ends[key(c[side])].append((i, side))
     def around(q): return [e for a in (-1, 0, 1) for b in (-1, 0, 1) for e in ends[(q[0]//5+a, q[1]//5+b)]]
     # Depth: start where a branch leaves its trunk and hand it on from branch to branch, each turning a little forwards or back.
-    solid = cv2.dilate(zone, np.ones((9, 9), np.uint8)); far = cv2.distanceTransformWithLabels(1-zone, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)[1]; zy, zx = np.where(zone > 0); lut = np.zeros(far.max()+1, np.float32); lut[far[zy, zx]] = zt[zy, zx]
+    solid = dilate(zone, 9); far = carry(zt.astype(np.float32), zone)
     done, heap = {}, []; tick = 0; loose = {}; kids = defaultdict(int)
     for i, c in enumerate(chains):
         for side in (0, -1):
-            if solid[c[side]]: heapq.heappush(heap, (0, tick, i, side, float(lut[far[c[side]]]), float(rng.normal(0, .75)), float(lut[far[c[side]]]))); tick += 1
+            if solid[c[side]]: heapq.heappush(heap, (0, tick, i, side, float(far[c[side]]), float(rng.normal(0, .75)), float(far[c[side]]))); tick += 1
     def run():
         nonlocal tick, fresh
         while heap:
@@ -74,14 +74,14 @@ def trace(p, m, K=2):
     fresh = []; run()
     for i in sorted(range(len(chains)), key=lambda i: -len(chains[i])):  # twigs that hang free in the picture: on the nearest tree, a little behind it
         if i in done: continue
-        c = chains[i]; side = 0 if c[0][0] > c[-1][0] else -1; q = c[side]; z = float(lut[far[q]]); heapq.heappush(heap, (400, tick, i, side, z+abs(rng.normal(0, .5)), float(rng.normal(0, .25)), z)); tick += 1; fresh = []; run(); size = sum(len(chains[j]) for j in fresh)/K
+        c = chains[i]; side = 0 if c[0][0] > c[-1][0] else -1; q = c[side]; z = float(far[q]); heapq.heappush(heap, (400, tick, i, side, z+abs(rng.normal(0, .5)), float(rng.normal(0, .25)), z)); tick += 1; fresh = []; run(); size = sum(len(chains[j]) for j in fresh)/K
         for j in fresh: loose[j] = size
     zfield = zt.copy(); have = zone.copy()
     for i, c in enumerate(chains):
         side, z0, z1, cost = done[i]; c = c if side == 0 else c[::-1]; a = np.array(c, float)/K; n2 = max(2, int(round(len(c)/K/7))+1); sm = np.stack([gaussian_filter(a[:, j], 2., mode="nearest") for j in (1, 0)], -1); sm[0], sm[-1] = a[0, ::-1], a[-1, ::-1]; idx = np.linspace(0, len(c)-1, n2).round().astype(int); u = np.linspace(0, 1, n2); z = np.linspace(z0, z1, n2)+np.sin(u*np.pi)*rng.normal(0, .10)*len(c)/K*z0/F+np.sin(u*2*np.pi)*rng.normal(0, .05)*len(c)/K*z0/F
         rr = np.array([dt[q] for q in c]); rr = gaussian_filter(rr, 2., mode="nearest")[idx]/K; rgb = col(a[:, 1], a[:, 0]); tip = .22 if not kids[i] else .8; lines.append(dict(x=sm[idx, 0], y=sm[idx, 1], z=z, r=np.maximum(rr*.92, .45), r2=np.maximum(np.minimum(rr, np.median(rr)*1.15)*.88, .4)*np.linspace(1, tip, n2)**.8, free=int(i in loose and loose[i] < 110), rank=min(.95, .15+cost/K/420+(.25 if rr.max() < 1.3 else 0)), rgb=rgb[np.argsort(rgb.sum(1))[:max(1, len(rgb)//2)]].mean(0), trunk=None))
         for j in range(n2-1): cv2.line(zfield, tuple(int(v*K) for v in sm[idx[j]]), tuple(int(v*K) for v in sm[idx[j+1]]), float(z[j]), max(2, int(2*rr[j]*K)+3)); cv2.line(have, tuple(int(v*K) for v in sm[idx[j]]), tuple(int(v*K) for v in sm[idx[j+1]]), 1, max(2, int(2*rr[j]*K)+3))
-    lab2 = cv2.distanceTransformWithLabels(1-have, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)[1]; hy, hx = np.where(have > 0); lz = np.zeros(lab2.max()+1, np.float32); lz[lab2[hy, hx]] = zfield[hy, hx]; zmap = lz[lab2]      # how far away the tree at each spot is
+    zmap = carry(zfield.astype(np.float32), have)      # how far away the tree at each spot is
     firm = np.ones(M.shape, np.uint8); [cv2.line(firm, tuple(int(v*K) for v in (l["x"][i], l["y"][i])), tuple(int(v*K) for v in (l["x"][i+1], l["y"][i+1])), 0, 2) for l in lines if not l["free"] for i in range(len(l["x"])-1)]; firm = cv2.distanceTransform(firm, cv2.DIST_L2, 5)/K
     for j in range(1, n):
         x0, y0, w, h, area = st[j]; held = firm[lb == j].min() < 9; z = float(np.median(zmap[lb == j])); pts = []; step = 7*K

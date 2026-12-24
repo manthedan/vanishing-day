@@ -1,5 +1,5 @@
 """What is what in the two pictures. Kinds: 1 sky, 3 bare earth, 8 mountain and far slopes, 9 the pine overhead, 10 the wood on the left, 11-13 the three trees (13 the great round one), 14 thicket, 15 the bush on the bank, 16 trunks and twigs, 17 undergrowth."""
-import numpy as np, cv2
+from paint import *
 SKY, EARTH, FAR, PINE, WOOD, TA, TB, TC, THICK, BUSH, TWIG, UNDER = 1, 3, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17
 def cleveland(p):
     c = p.cls; c[:] = EARTH; P = p.poly
@@ -24,7 +24,7 @@ def courtauld(p):                                              # 1 sky, 8 mounta
     c = p.cls; c[:] = EARTH; P = p.poly; ridge = [(0,618),(100,605),(145,590),(250,560),(310,527),(370,517),(450,495),(500,475),(550,462),(600,445),(650,420),(695,397),(712,406),(738,407),(785,398),(815,410),(835,430),(860,455),(880,466),(905,478),(930,495),(950,518),(985,540),(1060,543),(1090,560),(1120,579),(1165,588),(1200,580),(1250,570),(1350,554),(1450,530),(1550,510),(1600,506)]
     P(FAR, ridge+[(1600,700),(1200,705),(800,705),(600,680),(500,690),(0,690)]); P(SKY, [(0,0)]+[(x,y-3) for x,y in ridge]+[(1600,0)]); up = c == SKY
     lab = lab_of(cv2.bilateralFilter(p.small, 9, 30, 5)); L, a, b = lab[..., 0], lab[..., 1], lab[..., 2]; g = ((L < 40) | ((a < -13) & (b > 4) & (L < 56)) | ((b > 26) & (L < 58))).astype(np.uint8); g = cv2.medianBlur(g, 7)
-    n, lb, stt, _ = cv2.connectedComponentsWithStats(g, connectivity=8); g = (stt[lb, 4] > 160) & (g > 0); c[up & g] = PINE
+    c[up & big_parts(g, 160)] = PINE
     P(WOOD, [(200,470),(240,500),(300,470),(330,530),(350,560),(420,560),(480,590),(515,640),(515,700),(545,760),(565,800),(530,800),(470,775),(400,750),(340,730),(320,755),(240,765),(225,640),(195,560)])
     def branch(w0, w1, *q): n = len(q); [cv2.line(c, q[i], q[i+1], TWIG, max(2, round(w0+(w1-w0)*i/max(1, n-2)))) for i in range(n-1)]
     P(TWIG, [(6,0),(72,0),(82,60),(96,100),(105,160),(118,240),(135,310),(150,370),(166,430),(182,520),(200,600),(214,680),(225,760),(234,900),(240,1000),(245,1156),(142,1156),(142,1000),(142,860),(138,700),(130,600),(112,520),(100,440),(84,380),(66,320),(48,240),(34,170),(18,90)])

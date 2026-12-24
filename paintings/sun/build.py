@@ -1,4 +1,4 @@
-import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
+import sys; sys.path.insert(0, sys.path[0]+"/../../tools")
 from paint import *
 # Munch painted a blotchy border of earth, red and blue round the left, right and lower edge. The picture proper ends inside it, and that is where we cut.
 HOR, SUN = 358., (748., 272.)
@@ -19,27 +19,26 @@ p.poly(LH, lh_top+[(455,545),(462,555),(444,573),(443,590),(451,608)]+[(0,700)])
 p.poly(RH, rh_top+[(1600,700),(1200,700),(1100,560)])
 p.poly(LD, ld_top+[(521,862),(0,862)]); p.poly(RS, rs_top+[(1600,862),(930,862),(930,700),(947,679)]); p.poly(CR, cr_top+[(965,862),(470,862),(470,745),(500,735),(513,700)])
 # trees: green, inside a loose outline
-lab = lab_of(cv2.GaussianBlur(p.small, (0, 0), 1.2)); loose = np.zeros((H, W), np.uint8)
+lab = lab_of(soften(p.small, 1.2)); loose = np.zeros((H, W), np.uint8)
 for q in ([(968,625),(1000,605),(1040,605),(1066,640),(1080,632),(1128,630),(1140,655),(1165,648),(1190,680),(1218,705),(1216,745),(1195,772),(1180,862),(1090,862),(1070,790),(1000,785),(995,735),(965,690)], [(1240,730),(1262,718),(1310,722),(1322,742),(1312,775),(1275,850),(1262,862),(1170,862),(1180,820),(1210,830),(1238,800)], [(850,770),(870,752),(915,752),(935,775),(935,800),(960,820),(960,862),(862,862),(850,800)]): cv2.fillPoly(loose, [np.array(q, np.int32)], 1)
 green = ((lab[..., 1] < -3) & (lab[..., 2] > 9) | (lab[..., 2] > 45) | (lab[..., 1] < -14)) & (loose > 0)
-green = cv2.morphologyEx(green.astype(np.uint8), cv2.MORPH_CLOSE, cv2.getStructuringElement(2, (15, 15))); green = cv2.morphologyEx(green, cv2.MORPH_OPEN, cv2.getStructuringElement(2, (9, 9))) & loose
+green = closed(green.astype(np.uint8), 15, oval=True); green = opened(green, 9, oval=True) & loose
 p.cls[green > 0] = TREE
 #--
 p.show_labels()
-sys.path.insert(0, p.dir); import land
+import land
 from paint import _grow
 O = dict(shore=shore+[(400,521),(1090,556)], ld_top=ld_top, cr_top=cr_top, rs_top=rs_top, lh_top=lh_top, rh_top=rh_top)
 X, Z, G, what = land.make(O, F, HOR); STEP = land.SIZE/land.N; cls = p.cls
 
 # ---------- the thin colour under the marks ----------
-def spread(img, m): _, lb = cv2.distanceTransformWithLabels((~m).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); ys, xs = np.where(m); lut = np.zeros((lb.max()+1,)+img.shape[2:], img.dtype); lut[lb[ys, xs]] = img[ys, xs]; return lut[lb]
-soft = cv2.GaussianBlur(p.small, (0, 0), 1.0); wash = soft.copy(); under = cls.copy(); under[(cls == TREE)] = RS; under[(cls == TREE) & (np.arange(W)[None] < 966)] = CR
+soft = soften(p.small, 1.0); wash = soft.copy(); under = cls.copy(); under[(cls == TREE)] = RS; under[(cls == TREE) & (np.arange(W)[None] < 966)] = CR
 for k in (SKY, SEA, MEADOW, LD, CR, RS, LH, RH):
-    m = (cls == k) if k not in (RS, CR) else ((cls == k) & (cv2.dilate((cls == TREE).astype(np.uint8), np.ones((9, 9))) == 0)); f = spread(soft, m); half = cv2.resize(f, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA)
+    m = (cls == k) if k not in (RS, CR) else ((cls == k) & (dilate(cls == TREE, 9) == 0)); f = carry(soft, m); half = scaled(f, .5)
     if k in (SKY, SEA, LD, RS, CR):                              # the light ground shows between dark marks: take a high percentile, not the middle
-        L = lab_of(half)[..., 0]; b = [cv2.medianBlur(half, 21)]; hi = cv2.dilate(cv2.medianBlur(half, 5), cv2.getStructuringElement(2, (13, 13))); med = cv2.addWeighted(b[0], .55, cv2.medianBlur(hi, 21), .45, 0)
+        L = lab_of(half)[..., 0]; b = [cv2.medianBlur(half, 21)]; hi = dilate(cv2.medianBlur(half, 5), 13, oval=True); med = cv2.addWeighted(b[0], .55, cv2.medianBlur(hi, 21), .45, 0)
     else: med = cv2.medianBlur(half, 25)
-    med = cv2.GaussianBlur(cv2.resize(med, (W, H)), (0, 0), 3); wash[under == k] = med[under == k]
+    med = soften(cv2.resize(med, (W, H)), 3); wash[under == k] = med[under == k]
 p.save("wash.png", wash)
 
 # ---------- the marks ----------
@@ -96,7 +95,7 @@ for name, (first, n) in p.atlas["ranges"].items():                # a cut that c
     for j, i in enumerate(np.where(bad)[0]): p.atlas["strokes"][first+i] = list(sl_[fine[j % len(fine)]])
 def patches(name, mask, want, cw=300, ch=78, span=(95, 25), seed=1):
     """Pieces of thin, streaky colour with a brush's ragged outline, cut from quiet parts of the picture."""
-    rng = np.random.default_rng(seed); f = p.full.shape[1]/1600; ys, xs = np.where(cv2.erode(mask.astype(np.uint8), np.ones((9, 9))) > 0); best = []; L0 = lab_of(cv2.GaussianBlur(p.small, (0, 0), 1.)); gx_ = np.abs(cv2.Sobel(L0[..., 0], cv2.CV_32F, 1, 0))+np.abs(cv2.Sobel(L0[..., 0], cv2.CV_32F, 0, 1)); busy = cv2.blur(gx_, (31, 31))
+    rng = np.random.default_rng(seed); f = p.full.shape[1]/1600; ys, xs = np.where(erode(mask.astype(np.uint8), 9) > 0); best = []; L0 = lab_of(soften(p.small, 1.)); gx_ = np.abs(cv2.Sobel(L0[..., 0], cv2.CV_32F, 1, 0))+np.abs(cv2.Sobel(L0[..., 0], cv2.CV_32F, 0, 1)); busy = cv2.blur(gx_, (31, 31))
     for i in rng.choice(len(ys), 900): best.append((busy[ys[i], xs[i]]*(1+.3*rng.random()), xs[i], ys[i], rng.uniform(0, np.pi)))
     got = []; best.sort()
     for b, x, y, a in best:
@@ -106,8 +105,8 @@ def patches(name, mask, want, cw=300, ch=78, span=(95, 25), seed=1):
     out = []
     for j, (x, y, a) in enumerate(got):
         sc = span[0]*f/cw; M = np.array([[np.cos(a)*sc, -np.sin(a)*sc, 0], [np.sin(a)*sc, np.cos(a)*sc, 0]], np.float32); M[:, 2] = np.array([x*f, y*f])-M[:, :2]@np.array([cw/2, ch/2]); im = cv2.warpAffine(p.full, M, (cw, ch), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REFLECT)
-        li = lab_of(im); far_ = cv2.dilate((np.linalg.norm((cv2.GaussianBlur(li, (0, 0), 1.5)-np.median(li.reshape(-1, 3), axis=0))*[.8, 1.2, 1.], axis=2) > 8).astype(np.uint8), np.ones((9, 9))); im = cv2.inpaint(im, far_, 5, cv2.INPAINT_TELEA)      # any mark that strayed in is painted out
-        im = np.clip(im.astype(np.float32)-cv2.GaussianBlur(im.astype(np.float32), (0, 0), 22)+np.median(im.reshape(-1, 3), axis=0), 0, 255); u, v = np.meshgrid((np.arange(cw)+.5)/cw*2-1, (np.arange(ch)+.5)/ch*2-1); hair = cv2.GaussianBlur(rng.normal(size=(ch, cw)).astype(np.float32), (0, 0), sigmaX=30, sigmaY=1.1); hair /= hair.std()
+        li = lab_of(im); far_ = dilate(np.linalg.norm((soften(li, 1.5)-np.median(li.reshape(-1, 3), axis=0))*[.8, 1.2, 1.], axis=2) > 8, 9); im = cv2.inpaint(im, far_, 5, cv2.INPAINT_TELEA)      # any mark that strayed in is painted out
+        im = np.clip(im.astype(np.float32)-soften(im.astype(np.float32), 22)+np.median(im.reshape(-1, 3), axis=0), 0, 255); u, v = np.meshgrid((np.arange(cw)+.5)/cw*2-1, (np.arange(ch)+.5)/ch*2-1); hair = cv2.GaussianBlur(rng.normal(size=(ch, cw)).astype(np.float32), (0, 0), sigmaX=30, sigmaY=1.1); hair /= hair.std()
         e = cv2.GaussianBlur(rng.normal(size=(ch, 2)).astype(np.float32), (0, 0), sigmaX=.01, sigmaY=1.6); e /= e.std(); end = 1-np.abs(u)-.07-.05*np.where(u < 0, e[:, :1], e[:, 1:])-.12*np.abs(v)**3; side = 1-np.abs(v)-.08-.06*np.sin(u*3+j)-.03*hair
         al = np.clip(end/.03, 0, 1)*np.clip(side/.07, 0, 1); dry = np.clip((u*(1 if j % 2 else -1)-.15)/.85, 0, 1); al *= np.clip(1.15-dry*np.clip(hair*.8+.35, 0, 1.4), 0, 1); im = im*(1+.022*hair[..., None]); out.append((np.clip(im, 0, 255).astype(np.uint8), al))
     return out
@@ -117,7 +116,7 @@ cells = []
 for i, (name, m) in enumerate(w1.items()): o = patches(name, m, 14, seed=i+3); p.atlas["ranges"][name] = [at+len(cells), len(o)]; cells += o; print(" ", name, len(o))
 need = -(-(at+len(cells))//8); big = np.zeros((need*ch, 8*cw, 4), np.uint8); big[:p.atlas_img.shape[0]] = p.atlas_img[:need*ch]
 for i, (im, al) in enumerate(cells): r, c = divmod(at+i, 8); hh, ww = al.shape; big[r*ch:(r+1)*ch, c*cw:(c+1)*cw, :3] = cv2.copyMakeBorder(im, 0, ch-hh, 0, cw-ww, cv2.BORDER_REPLICATE); big[r*ch:r*ch+hh, c*cw:c*cw+ww, 3] = enc(al); p.atlas["strokes"].append([c*cw, r*ch, ww, hh, *[round(float(t), 1) for t in im[al > .5].mean(0)[::-1]], float(ww), float(hh)])
-p.atlas_img = big; p.atlas["size"] = [big.shape[1], big.shape[0]]; al = big[..., 3:]/255.; p.save("library.png", cv2.resize((128*(1-al)+big[..., :3]*al).astype(np.uint8), None, fx=.42, fy=.42, interpolation=cv2.INTER_AREA)); print("library", len(p.atlas["strokes"]))
+p.atlas_img = big; p.atlas["size"] = [big.shape[1], big.shape[0]]; al = big[..., 3:]/255.; p.save("library.png", scaled((128*(1-al)+big[..., :3]*al).astype(np.uint8), .42)); print("library", len(p.atlas["strokes"]))
 
 # ---------- the ground plan ----------
 from scipy.ndimage import gaussian_filter, label as components
@@ -155,17 +154,17 @@ for x, y, z_, h_ in pines:                                       # shadow: along
         u, v = int((x-np.sin(az)*t-land.X0)/STEP), int((z_-np.cos(az)*t-land.Z0)/STEP); 
         if not (2 < u < land.N-3 and 2 < v < land.N-3): break
         crown = t > h_*.55*4.33*.55; rad = 1 if not crown else int(2+3.2*np.sin(np.clip((t-h_*1.3)/(h_*2.9), 0, 1)*np.pi)); lit[v-1:v+2, u-rad:u+rad+1] *= .55; col[v-1:v+2, u-rad:u+rad+1] = col[v-1:v+2, u-rad:u+rad+1]*.72+np.array([104, 112, 158])*.28
-h16 = np.clip((G+14)/34*65535, 0, 65535).astype(np.uint16); g = Map(land.X0, land.Z0, land.SIZE, land.N); g.write(p, [(h16 >> 8)/255., (h16 & 255)/255., lit]); from PIL import Image
+h16 = np.clip((G+14)/34*65535, 0, 65535).astype(np.uint16); g = Map(land.X0, land.Z0, land.SIZE, land.N); g.write(p, [(h16 >> 8)/255., (h16 & 255)/255., lit])
 Image.fromarray(np.clip(col, 0, 255).astype(np.uint8)).save(f"{p.web}/cover.webp", quality=88, method=5); crease = np.clip((gaussian_filter(G, 3.2)-gaussian_filter(G, 1.0)-.045)/.12, 0, 1)*(G > land.SEA_Y-.3)*(1-meadow*.6); crease = gaussian_filter(crease, .9)*.75
 g.write(p, [meadow, crease, vis.astype(float)], name="plan.png"); cv2.imwrite(f"{p.web}/walk.png", ok.astype(np.uint8)*255)
 p.save("plan.png", np.vstack([np.hstack([np.clip(col, 0, 255).astype(np.uint8)[::-1, :, ::-1], np.dstack([enc(lit[::-1])]*3)]), np.hstack([np.dstack([enc(a[::-1].astype(float)) for a in (meadow, ok, crease)]), cv2.applyColorMap(enc(G[::-1], -12, 14), cv2.COLORMAP_TURBO)])]))
 
 # ---------- the sky all round ----------
 def sky_colour(AZ, EL):
-    D = np.stack([np.cos(EL)*np.sin(AZ), np.sin(EL), np.cos(EL)*np.cos(AZ)], -1); r = np.arccos(np.clip(D@S0, -1, 1)); n = p.noise3(D, 2.2, 0); c = tone((0, (238, 226, 220)), (.7, (222, 208, 202)), (1.3, (208, 202, 208)), (2.1, (188, 194, 212)), (3.1, (206, 194, 206)))(np.clip(r+.22*n, 0, 3.1)); return c[..., ::-1]
-AZ, EL = p.sky_dirs(); D = np.stack([np.cos(EL)*np.sin(AZ), np.sin(EL), np.cos(EL)*np.cos(AZ)], -1); far_sky = sky_colour(AZ, EL)
+    D = heading(AZ, EL); r = np.arccos(np.clip(D@S0, -1, 1)); n = p.noise3(D, 2.2, 0); c = tone((0, (238, 226, 220)), (.7, (222, 208, 202)), (1.3, (208, 202, 208)), (2.1, (188, 194, 212)), (3.1, (206, 194, 206)))(np.clip(r+.22*n, 0, 3.1)); return c[..., ::-1]
+AZ, EL = p.sky_dirs(); D = heading(AZ, EL); far_sky = sky_colour(AZ, EL)
 with np.errstate(all="ignore"): u, v = 800+D[..., 0]/D[..., 2]*F, HOR-D[..., 1]/D[..., 2]*F
 seen = (D[..., 2] > .2) & (u > 0) & (u < W-1) & (v > 0) & (v < HOR-6); iu, iv = np.clip(np.nan_to_num(u), 0, W-1).astype(int), np.clip(np.nan_to_num(v), 0, H-1).astype(int); seen &= cls[iv, iu] == SKY       # his sky's own thin colour, let go softly at its edges; never the colour of a rock or a dark corner
-w_ = np.where(seen, np.clip(np.minimum(np.minimum(u, W-u)/260, v/120+.25), 0, 1), 0); w_ = gaussian_filter(w_, 5)*gaussian_filter(seen.astype(float), 3); near_ = np.stack([gaussian_filter(np.where(seen, cv2.GaussianBlur(wash, (0, 0), 9)[iv, iu][..., i], 0).astype(float), 4)/np.maximum(gaussian_filter(seen.astype(float), 4), .02) for i in range(3)], -1); sk = far_sky*(1-w_[..., None])+near_*w_[..., None]
+w_ = np.where(seen, np.clip(np.minimum(np.minimum(u, W-u)/260, v/120+.25), 0, 1), 0); w_ = gaussian_filter(w_, 5)*gaussian_filter(seen.astype(float), 3); near_ = np.stack([gaussian_filter(np.where(seen, soften(wash, 9)[iv, iu][..., i], 0).astype(float), 4)/np.maximum(gaussian_filter(seen.astype(float), 4), .02) for i in range(3)], -1); sk = far_sky*(1-w_[..., None])+near_*w_[..., None]
 cv2.imwrite(f"{p.web}/sky.png", np.vstack([np.clip(sk, 0, 255).astype(np.uint8), np.zeros_like(sk, np.uint8)]))
 p.export(quality=86, scene=dict(sun=[round(float(v), 5) for v in S0], marks=paint, pines=[[round(float(v), 2) for v in q] for q in pines], grove=grove, map=[land.X0, land.Z0, land.SIZE, land.N], sea=land.SEA_Y))

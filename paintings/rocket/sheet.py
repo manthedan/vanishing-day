@@ -15,11 +15,11 @@ def bristle(h, w, rng, dry=.16, rough=.5):
 
 def no_glints(im, r=9, over=2.5):
     """Varnish glints and dust off the strips that will be used again and again."""
-    med = cv2.medianBlur(im, r); d = lab_of(im)[..., 0]-lab_of(med)[..., 0]; a = cv2.GaussianBlur(cv2.dilate((d > over).astype(np.float32), np.ones((3, 3))), (0, 0), 1)[..., None]; return (im*(1-a)+med*a).astype(np.uint8)
-def sweeps(im, K, mask, n, L, W, ang, seed=0, tone=None, spread=8., busy=None, cell=(384, 64), tries=5000, apart=.6):
+    med = cv2.medianBlur(im, r); d = lab_of(im)[..., 0]-lab_of(med)[..., 0]; a = soften(dilate((d > over).astype(np.float32), 3), 1)[..., None]; return (im*(1-a)+med*a).astype(np.uint8)
+def sweeps(im, K, mask, n, L, W, ang, seed=0, tone=None, busy=None, cell=(384, 64), tries=5000, apart=.6):
     """n strips, L x W pixels of a 1600-wide picture, laid at ang (radians, y down; a number or a map). tone: (low, high) lightness wanted. busy: keep strips whose inside varies less (or more, if negative) than this."""
-    rng = np.random.default_rng(seed); ys, xs = np.where(mask); L2, W2 = L, W; lab = getattr(sweeps, "labs", None) or {}; key = id(im)
-    if key not in lab: lab[key] = lab_of(cv2.resize(im, None, fx=1/K, fy=1/K, interpolation=cv2.INTER_AREA)); sweeps.labs = lab
+    rng = np.random.default_rng(seed); ys, xs = np.where(mask); lab = getattr(sweeps, "labs", None) or {}; key = id(im)
+    if key not in lab: lab[key] = lab_of(scaled(im, 1/K)); sweeps.labs = lab
     Ls = lab[key][..., 0]; H, WW = Ls.shape; out = []; got = []
     for _ in range(tries):
         if len(out) >= n: break
@@ -44,17 +44,16 @@ def pack_library(p, groups, cell=(384, 64), cols=8):
         for rgb, al, l, w in strips:
             r, c = divmod(at, cols); x0, y0 = c*CW, r*CH; dh, dw = al.shape; atlas[y0:y0+CH, x0:x0+CW, :3] = cv2.copyMakeBorder(rgb, 0, CH-dh, 0, CW-dw, cv2.BORDER_REPLICATE); atlas[y0:y0+dh, x0:x0+dw, 3] = enc(al); mean = rgb.reshape(-1, 3)[al.ravel() > .5].mean(0)[::-1]
             info.append([x0, y0, dw, dh, *[round(float(t), 1) for t in mean], round(l*2, 1), round(w*2, 1)]); at += 1
-    p.atlas_img, p.atlas = atlas, dict(size=[cols*CW, rows*CH], ranges=ranges, strokes=info); al = atlas[..., 3:]/255.; p.save("library.png", cv2.resize((128*(1-al)+atlas[..., :3]*al).astype(np.uint8), None, fx=.6, fy=.6, interpolation=cv2.INTER_AREA)); print("library", {k: v[1] for k, v in ranges.items()}, total)
+    p.atlas_img, p.atlas = atlas, dict(size=[cols*CW, rows*CH], ranges=ranges, strokes=info); al = atlas[..., 3:]/255.; p.save("library.png", scaled((128*(1-al)+atlas[..., :3]*al).astype(np.uint8), .6)); print("library", {k: v[1] for k, v in ranges.items()}, total)
 
 # ---------- the sheet of see-through pieces ----------
 class Sheet:
     def __init__(s, width=2048): s.items, s.W = [], width
     def add(s, rgb, a, group, **info):
         """rgb: BGR piece, a: 0..1 opacity. The colour is carried out past the edge so that filtering never picks up a neighbour."""
-        core = (a > .35).astype(np.uint8); core = core if core.any() else (a >= a.max()).astype(np.uint8); _, lb = cv2.distanceTransformWithLabels(1-core, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); ys, xs = np.where(core); lut = np.zeros((lb.max()+1, 3), np.float32); lut[lb[ys, xs]] = rgb[ys, xs]
-        k = np.clip(a*3, 0, 1)[..., None]; s.items.append(dict(img=np.dstack([np.clip(rgb*k+lut[lb]*(1-k), 0, 255).astype(np.uint8), enc(a)]), group=group, **info)); return len(s.items)-1
+        core = (a > .35).astype(np.uint8); core = core if core.any() else (a >= a.max()).astype(np.uint8)
+        k = np.clip(a*3, 0, 1)[..., None]; s.items.append(dict(img=np.dstack([np.clip(rgb*k+carry(rgb.astype(np.float32), core)*(1-k), 0, 255).astype(np.uint8), enc(a)]), group=group, **info)); return len(s.items)-1
     def write(s, p, name="dabs.webp", quality=80):
-        from PIL import Image
         order = sorted(range(len(s.items)), key=lambda i: -s.items[i]["img"].shape[0]); x = y = row = 0; pos = {}; P = 3
         for i in order:
             h, w = s.items[i]["img"].shape[:2]
@@ -63,7 +62,7 @@ class Sheet:
         H = -(-(y+row)//4)*4; sheet = np.zeros((H, s.W, 4), np.uint8)
         for i, it in enumerate(s.items):
             (px, py), (h, w) = pos[i], it["img"].shape[:2]; b = cv2.copyMakeBorder(it["img"], P, P, P, P, cv2.BORDER_REPLICATE); b[:P, :, 3] = b[-P:, :, 3] = 0; b[:, :P, 3] = b[:, -P:, 3] = 0; sheet[py-P:py+h+P, px-P:px+w+P] = b; it["uv"] = [round(v, 6) for v in (px/s.W, py/H, (px+w)/s.W, (py+h)/H)]
-        Image.fromarray(cv2.cvtColor(sheet, cv2.COLOR_BGRA2RGBA)).save(f"{p.web}/{name}", quality=quality, alpha_quality=60, method=6, exact=True); al = sheet[..., 3:]/255.; p.save("dabs.png", (np.array([60, 55, 45])*(1-al)+sheet[..., :3]*al).astype(np.uint8)); print("sheet", sheet.shape, len(s.items)); return {g: [{k: v for k, v in it.items() if k not in ("img", "group")} for it in s.items if it["group"] == g] for g in dict.fromkeys(it["group"] for it in s.items)}
+        save_webp(f"{p.web}/{name}", sheet, quality, method=6, alpha_quality=60); al = sheet[..., 3:]/255.; p.save("dabs.png", (np.array([60, 55, 45])*(1-al)+sheet[..., :3]*al).astype(np.uint8)); print("sheet", sheet.shape, len(s.items)); return {g: [{k: v for k, v in it.items() if k not in ("img", "group")} for it in s.items if it["group"] == g] for g in dict.fromkeys(it["group"] for it in s.items)}
 
 def unmix(I, B, a, lo=.12):
     """The paint F that, laid over B with opacity a, gives I."""

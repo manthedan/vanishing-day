@@ -1,9 +1,8 @@
 """Vincent van Gogh, Daubigny's Garden (Auvers, July 1890; Rudolf Staechelin collection): from the scan to a garden you can walk in. Run: python build.py"""
-import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from labels import *
 import plan
 p = finish(painting()); W, H = p.W, p.H
-m = cat_mask(p); p.lift(m); keep = p.cls.copy(); p.cls[cv2.dilate(m, np.ones((9, 9), np.uint8)) > 0] = LAWN; near = np.zeros_like(m); near[755:845, 440:500] = 1; p.heal(m, patch=20, reach=150); p.show_labels()
+m = cat_mask(p); p.lift(m); keep = p.cls.copy(); p.cls[dilate(m, 9) > 0] = LAWN; near = np.zeros_like(m); near[755:845, 440:500] = 1; p.heal(m, patch=20, reach=150); p.show_labels()
 
 # ---------- how far away everything is ----------
 st = p.find_strokes(size=.86); x, y, k = st[:, 0], st[:, 1], st[:, 5].astype(int)
@@ -43,7 +42,7 @@ p.behind(at(LADY, SEATED, TABLE, BENCH), lambda x, y, k: np.maximum(depth(x, y, 
 p.behind(at(TREEA, TREEB), depth, carried(at(TREEA, TREEB), [(WALL, [(840, 200), (1000, 200), (1000, 262), (840, 262)]), (HEDGE, None)]), G)
 
 # ---------- the study: the same garden a month earlier, from almost the same spot ----------
-import study; q = study.build(p)
+import study; q = study.build()
 
 # ---------- strokes to reuse ----------
 c = p.candidates(n=110000, max_wid=30, max_len=60, min_len=13, aspect=(1.05, 2.4), coherence=.06, thr=13); kd, L, a, b = c["kind"], c["L"], c["a"], c["b"]; on = lambda *v: np.isin(kd, v) & (c["wid"] > 6)

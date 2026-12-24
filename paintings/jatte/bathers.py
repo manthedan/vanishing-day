@@ -24,10 +24,10 @@ def labels2(p):
     p.poly(FAR, [(380,345),(445,345),(500,330),(565,330),(580,343),(640,340),(820,338),(1060,322),(1140,318),(1180,326),(1262,326),(1262,404),(380,404)]); p.poly(WATER, [(330,403),(1600,403),(1600,H),(330,H)])
     p.poly(LEFT, [(0,240),(20,255),(50,250),(105,240),(110,205),(140,190),(185,190),(192,150),(205,100),(218,88),(232,110),(245,165),(262,230),(275,255),(290,240),(305,262),(310,300),(318,240),(338,210),(355,230),(372,290),(376,340),(362,362),(310,372),(0,372)]); p.poly(MID, [(1245,225),(1275,215),(1310,240),(1320,165),(1370,120),(1450,105),(1500,130),(1540,100),(1560,60),(1600,40),(1600,412),(1500,412),(1420,410),(1262,404),(1262,330)])
     p.poly(SUN, [(0,360),(120,368),(290,366),(340,380),(380,400),(395,430),(460,470),(540,498),(600,515),(618,545),(622,590),(680,640),(760,672),(800,690),(870,735),(990,790),(1165,830),(1230,890),(1290,950),(1350,990),(1386,1062),(0,1062)]); p.poly(SAND, [(48,410),(110,430),(200,450),(345,500),(460,505),(560,525),(612,540),(622,592),(690,642),(690,655),(640,640),(540,598),(420,560),(345,520),(260,512),(110,512)])
-def z2(p, x, y, kd):
+def z2(y, kd):
     dy = np.maximum(y-land.HOR2, .5); g = .8*land.F2/dy; w = 1.6*land.F2/dy; return np.select([kd == SKY, kd == FAR, kd == WATER, kd == LEFT, kd == MID, (kd == SUN) | (kd == SAND)], [np.full_like(w, 700.), np.full_like(w, 300.), np.minimum(w, 300.), np.full_like(w, 62.), np.full_like(w, 110.), np.minimum(g, 60.)], w)
 if __name__ == "__main__":
-    p = paint2(); p.two = cv2.GaussianBlur(cv2.resize(p.big, (3200, p.H*2), interpolation=cv2.INTER_AREA), (0, 0), 1.5); M = {n: outline(p, n, f, 2) for n, f in B.items()}
+    p = paint2(); p.two = soften(scaled(p.big, (3200, p.H*2)), 1.5); M = {n: outline(p, n, f, 2) for n, f in B.items()}
     for n in list(M):                                                                      # nothing here is cut by a border
         v = M[n][1].copy(); v[:, :PAD*2] = 0; v[:, -PAD*2:] = 0; M[n] = (v, M[n][1])
     base = cv2.copyMakeBorder(p.two, 0, 0, PAD*2, PAD*2, cv2.BORDER_CONSTANT); rng = np.random.default_rng(3)
@@ -36,9 +36,9 @@ if __name__ == "__main__":
     for n in M:
         v = M[n][0]
         for m in M:
-            if m != n and B[m]["z"] < B[n]["z"]-.004: v = v & (1-cv2.dilate(M[m][0], np.ones((3, 3), np.uint8)))
+            if m != n and B[m]["z"] < B[n]["z"]-.004: v = v & (1-dilate(M[m][0], 3))
         M[n] = (v, M[n][1])
     lifted = np.zeros((p.H, 1600), np.uint8)
-    for v, _ in M.values(): lifted |= cv2.resize(v[:, PAD*2:-PAD*2], (1600, p.H), interpolation=cv2.INTER_AREA)
-    lifted = cv2.dilate(lifted, np.ones((13, 13), np.uint8)); labels2(p); p.show_labels("labels2.png"); C = {n: cut(p, n, v, u) for n, (v, u) in M.items()}; p.heal(lifted > 0, patch=26, tries=420, reach=260); p.save("healed2.png", p.small)
+    for v, _ in M.values(): lifted |= scaled(v[:, PAD*2:-PAD*2], (1600, p.H))
+    lifted = dilate(lifted, 13); labels2(p); p.show_labels("labels2.png"); C = {n: cut(p, n, v, u) for n, (v, u) in M.items()}; p.heal(lifted > 0, patch=26, tries=420, reach=260); p.save("healed2.png", p.small)
     pickle.dump(dict(big=p.big, cls=p.cls, cut=C, full=p.full), open(f"{p.build}/bathers.pkl", "wb"), protocol=4)

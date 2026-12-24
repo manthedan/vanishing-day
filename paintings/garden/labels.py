@@ -1,18 +1,18 @@
 """What is what in the picture. Coordinates: 1600 px wide."""
-import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools")); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sys; sys.path.insert(0, sys.path[0]+"/../../tools")
 from paint import *
 from clean import clean
 SKY, LAWN, BUSH, DARK, CURL, WALL, ROOF, STACK, VILLA, LIME, HEDGE, TREEA, TREEB, BORDER, ROSES, GATE, WHITEWALL, FLAME, CHURCH, ROUND, WOODS, SOIL, PLANTS, SNOW, BACK, KNOLL, BENCH, TABLE, SEATED, LADY, LANE, FARLAWN, TRUNKS = 1, 4, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41
 
 def refine(p, r=7, sig=10, rounds=2, keep=()):
     """Settle the last few pixels of every border by colour: near a border each pixel goes to the neighbour whose paint it looks most like."""
-    lab = cv2.GaussianBlur(lab_of(p.small), (0, 0), 1.2)*np.float32([.6, 1, 1])
+    lab = soften(lab_of(p.small), 1.2)*np.float32([.6, 1, 1])
     for _ in range(rounds):
         c = p.cls; k3 = np.ones((3, 3), np.uint8); edge = cv2.dilate(c, k3) != cv2.erode(c, k3); band = cv2.dilate(edge.astype(np.uint8), np.ones((2*r+1,)*2, np.uint8)) > 0; best = np.full(c.shape, 1e9, np.float32); new = c.copy()
         for v in np.unique(c):
             if v in keep: continue
-            m = (c == v).astype(np.uint8); core = cv2.erode(m, np.ones((5, 5), np.uint8)); core = core if core.sum() > 60 else m; w = cv2.GaussianBlur(core.astype(np.float32), (0, 0), sig); near = cv2.dilate(m, np.ones((2*r+1,)*2, np.uint8)) > 0
-            mean = np.dstack([cv2.GaussianBlur(lab[..., i]*core, (0, 0), sig) for i in range(3)])/np.maximum(w, 1e-4)[..., None]; d = np.linalg.norm(lab-mean, axis=2)+np.where(m > 0, 0, 3.5); ok = near & band & (w > 1e-3) & (d < best); best[ok] = d[ok]; new[ok] = v
+            m = (c == v).astype(np.uint8); core = erode(m, 5); core = core if core.sum() > 60 else m; w = soften(core.astype(np.float32), sig); near = cv2.dilate(m, np.ones((2*r+1,)*2, np.uint8)) > 0
+            mean = np.dstack([soften(lab[..., i]*core, sig) for i in range(3)])/np.maximum(w, 1e-4)[..., None]; d = np.linalg.norm(lab-mean, axis=2)+np.where(m > 0, 0, 3.5); ok = near & band & (w > 1e-3) & (d < best); best[ok] = d[ok]; new[ok] = v
         new[np.isin(c, keep)] = c[np.isin(c, keep)]; p.cls = cv2.medianBlur(new, 5)
 
 def painting():
@@ -48,14 +48,14 @@ def painting():
 def finish(p):
     """Borders settled by colour, then the few places where two things are woven together: the gate and the light behind it, the bed's soil and its plants."""
     n, l, _, _ = cv2.connectedComponentsWithStats((p.cls == SKY).astype(np.uint8)); top = set(l[0][p.cls[0] == SKY]); lost = (p.cls == SKY) & ~np.isin(l, list(top)); lost[:140] = False          # gaps between the polygons go to whatever is nearest
-    _, lb = cv2.distanceTransformWithLabels(lost.astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); ys, xs = np.where(~lost); lut = np.zeros(lb.max()+1, np.uint8); lut[lb[ys, xs]] = p.cls[ys, xs]; p.cls[lost] = lut[lb[lost]]
-    grown = cv2.dilate((p.cls == PLANTS).astype(np.uint8), np.ones((19, 19), np.uint8)) > 0
-    refine(p, keep=(SNOW, SOIL, PLANTS, LAWN, TRUNKS, GATE, LANE)); lab = cv2.GaussianBlur(lab_of(p.small), (0, 0), 1.1); L, a, b = lab[..., 0], lab[..., 1], lab[..., 2]
-    m = p.cls == GATE; lit = m & (L > 56) & (b > 34); p.cls[cv2.morphologyEx(lit.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)) > 0] = LANE
-    zone = np.zeros_like(p.cls); cv2.fillPoly(zone, [np.array([(630,585),(700,600),(850,690),(1110,735),(1250,735),(1260,830),(1000,830),(690,735),(630,620)], np.int32)], 1); m = (zone > 0) & np.isin(p.cls, (SOIL, PLANTS)); blue = cv2.GaussianBlur(b, (0, 0), 2) < 14
-    p.cls[m & blue & (L < 62)] = SOIL; p.cls[m & ~blue & (cv2.GaussianBlur(b, (0, 0), 2) > 24) & (p.cls == SOIL) & (np.arange(p.H)[:, None] < 770) & grown] = PLANTS; k = np.isin(p.cls, (SOIL, PLANTS)); c = cv2.medianBlur(p.cls, 9); p.cls[k & np.isin(c, (SOIL, PLANTS))] = c[k & np.isin(c, (SOIL, PLANTS))]
+    p.cls[:] = carry(p.cls, ~lost)
+    grown = dilate(p.cls == PLANTS, 19) > 0
+    refine(p, keep=(SNOW, SOIL, PLANTS, LAWN, TRUNKS, GATE, LANE)); lab = soften(lab_of(p.small), 1.1); L, a, b = lab[..., 0], lab[..., 1], lab[..., 2]
+    m = p.cls == GATE; lit = m & (L > 56) & (b > 34); p.cls[opened(lit.astype(np.uint8), 3) > 0] = LANE
+    zone = np.zeros_like(p.cls); cv2.fillPoly(zone, [np.array([(630,585),(700,600),(850,690),(1110,735),(1250,735),(1260,830),(1000,830),(690,735),(630,620)], np.int32)], 1); m = (zone > 0) & np.isin(p.cls, (SOIL, PLANTS)); blue = soften(b, 2) < 14
+    p.cls[m & blue & (L < 62)] = SOIL; p.cls[m & ~blue & (soften(b, 2) > 24) & (p.cls == SOIL) & (np.arange(p.H)[:, None] < 770) & grown] = PLANTS; k = np.isin(p.cls, (SOIL, PLANTS)); c = cv2.medianBlur(p.cls, 9); p.cls[k & np.isin(c, (SOIL, PLANTS))] = c[k & np.isin(c, (SOIL, PLANTS))]
     return p
 
 def cat_mask(p):
     z = np.zeros((p.H, p.W), np.uint8); cv2.fillPoly(z, [np.array([(455,775),(492,764),(520,760),(600,768),(615,764),(628,764),(637,772),(640,812),(612,822),(606,840),(590,836),(560,832),(556,822),(505,806),(480,828),(458,828),(480,806),(494,798),(488,786),(455,792)], np.int32)], 1)
-    lab = cv2.GaussianBlur(lab_of(p.small), (0, 0), .9); dark = (lab[..., 0] < 50) & (lab[..., 2] < 26); m = ((z > 0) & dark).astype(np.uint8); m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8)); m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)); n, l, st, _ = cv2.connectedComponentsWithStats(m); return (l == 1+np.argmax(st[1:, 4])).astype(np.uint8)
+    lab = soften(lab_of(p.small), .9); dark = (lab[..., 0] < 50) & (lab[..., 2] < 26); m = ((z > 0) & dark).astype(np.uint8); m = closed(m, 9); m = opened(m, 3); return biggest_part(m).astype(np.uint8)

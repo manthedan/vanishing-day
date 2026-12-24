@@ -1,5 +1,5 @@
 """The scan, squared up. Everything else imports p from here."""
-import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
+import sys; sys.path.insert(0, sys.path[0]+"/../../tools")
 from paint import *
 CORNERS = [(108, 77), (3746, 96), (3758, 2496), (90, 2494)]
 def adjust(im):                                              # the scan is a little dull: open the paper up slightly, keep the hues

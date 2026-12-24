@@ -1,7 +1,6 @@
 """Van Gogh's copy, laid over the print: his bridge has the same twelve far posts and eleven near ones, so post by post, shoreline and pile feet, it can be stretched until the two agree.
 Output, 3200 wide: build/vg.png (his picture in the print's coordinates), build/vgframe.png (his painted border with the characters, opening cut to the print's shape)."""
-import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../tools")); import queue_up
-import cv2, numpy as np
+import sys; sys.path.insert(0, sys.path[0]+"/../../tools"); from paint import *
 from scipy.interpolate import RBFInterpolator
 from rain import FT, FB, NT, NB, X
 D = os.path.dirname(os.path.abspath(__file__)); S = 2; W, H = 1600, 2467; OX, OY = 500, 400                      # OX, OY: corner of the enlargement these points were read from
@@ -20,4 +19,4 @@ if __name__ == "__main__":
     im = cv2.imread(f"{D}/source/vangogh.jpg"); f = RBFInterpolator(dst/1000, src, kernel="thin_plate_spline", smoothing=2e-4); r = np.hypot(*(f(dst/1000)-src).T); print("landmarks", len(P), "left over (his pixels)", r.mean().round(1), r.max().round(1))
     gx, gy = np.meshgrid(np.arange(0, W+20, 20.), np.arange(0, H+20, 20.)); g = f(np.stack([gx.ravel(), gy.ravel()], 1)/1000).reshape(*gx.shape, 2).astype(np.float32); big = cv2.resize(g, None, fx=20*S, fy=20*S, interpolation=cv2.INTER_CUBIC); o = 10*S; big = big[o:o+H*S, o:o+W*S]
     out = cv2.remap(im, big[..., 0]+OX, big[..., 1]+OY, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); cv2.imwrite(f"{D}/build/vg.png", out)
-    a = cv2.resize(out, (W//2, H//2), interpolation=cv2.INTER_AREA); b = cv2.resize(cv2.imread(f"{D}/build/base.png"), (W//2, H//2), interpolation=cv2.INTER_AREA); cv2.imwrite(f"{D}/look/reg.png", np.hstack([a, cv2.addWeighted(a, .5, b, .5, 0)]))
+    a = scaled(out, (W//2, H//2)); b = scaled(cv2.imread(f"{D}/build/base.png"), (W//2, H//2)); cv2.imwrite(f"{D}/look/reg.png", np.hstack([a, cv2.addWeighted(a, .5, b, .5, 0)]))

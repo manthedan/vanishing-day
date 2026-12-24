@@ -1,9 +1,8 @@
 """Where everything stands: the ground (read from land.js), the two places Cézanne stood, and the mountain, built twice: as he saw it about 1904 (A) and about 1887 (B)."""
 import re, os, sys, numpy as np; from numba import njit
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, f"{HERE}/../../tools"); JS = open(f"{HERE}/../../web/worlds/victoire/land.js").read()
-_s = lambda a, b, x: (lambda t: t*t*(3-2*t))(np.clip((np.asarray(x, float)-a)/(b-a), 0, 1))
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, f"{HERE}/../../tools"); from paint import smooth; JS = open(f"{HERE}/../../web/worlds/victoire/land.js").read()
 _e = re.sub(r"\(z < 18\. \? \.16 : 1\.\)", "np.where(z < 18., .16, 1.)", re.search(r"land = \(x, z\) => (.*?);\n", JS, re.S)[1])
-def land(x, z): x, z = np.asarray(x, float), np.asarray(z, float); return eval(_e, dict(smoothstep=_s, np=np, exp=np.exp, sqrt=np.sqrt, max=np.maximum, min=np.minimum, sin=np.sin, cos=np.cos, abs=np.abs), dict(x=x, z=z))
+def land(x, z): x, z = np.asarray(x, float), np.asarray(z, float); return eval(_e, dict(smoothstep=smooth, np=np, exp=np.exp, sqrt=np.sqrt, max=np.maximum, min=np.minimum, sin=np.sin, cos=np.cos, abs=np.abs), dict(x=x, z=z))
 E2 = {k: float(v) for k, v in re.findall(r"(\w+): (-?[\d.]+)", re.search(r"E2 = \{(.*?)\}", JS)[1])}
 
 class Eye:

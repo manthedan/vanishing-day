@@ -54,7 +54,7 @@ LINES = {
 }
 
 def rowing():
-    q = Painting("murnau", "rowing.jpg", crop=CUT, hor=723, hw=1.74); q.build += "/rowing"; os.makedirs(q.build, exist_ok=True); lab = lab_of(cv2.GaussianBlur(q.small, (0, 0), 1.2)); L, a, b = lab[..., 0], lab[..., 1], lab[..., 2]
+    q = Painting("murnau", "rowing.jpg", crop=CUT, hor=723, hw=1.74); q.build += "/rowing"; os.makedirs(q.build, exist_ok=True); lab = lab_of(soften(q.small, 1.2)); L, a, b = lab[..., 0], lab[..., 1], lab[..., 2]
     names = list(CLOUDS)+list(LINES); num = {n: i+2 for i, n in enumerate(names)}
     # the clouds: polygons, then their borders fall into place by colour
     order = list(CLOUDS); q.cls[:] = 1
@@ -66,8 +66,8 @@ def rowing():
         if half: cv2.polylines(m, [P.round().astype(np.int32)], False, 1, int(half*1.6))
         else: cv2.fillPoly(m, [P.round().astype(np.int32)], 1)
         paint = (L < 34) & (np.hypot(a, b) < 26) if kind == "black" else ((a > 9) & (a > b*.55) & (L < 72)) | (L < 28) & (a > 6)
-        m = cv2.morphologyEx((m & paint).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8)); m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)); c, lb, stats, _ = cv2.connectedComponentsWithStats(m); keep = np.isin(lb, [i for i in range(1, c) if stats[i, 4] > 160]); lines[keep] = num[n]; along[num[n]] = P
-    full = q.cls.copy(); thick = cv2.dilate((lines > 0).astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
+        m = closed((m & paint).astype(np.uint8), 7); m = opened(m, 3); keep = big_parts(m, 160); lines[keep] = num[n]; along[num[n]] = P
+    full = q.cls.copy(); thick = dilate(lines > 0, 7) > 0
     clean = copy.copy(q); clean.cls = full; clean.big = q.big.copy(); clean.patched = q.patched.copy(); clean.build = q.build+"/clean"; os.makedirs(clean.build, exist_ok=True)
     @functools.lru_cache(1)
     def healed():
@@ -77,7 +77,7 @@ def rowing():
     q.cls = np.where(lines > 0, lines, 1).astype(np.uint8); q.show_labels("lines.png"); q.save("clouds.png", cv2.addWeighted(q.small, .5, cv2.applyColorMap((full.astype(int)*83 % 256).astype(np.uint8), cv2.COLORMAP_HSV), .5, 0))
     healed(); clean._key = None
     k = np.ones((13, 13), np.uint8); m = np.where(cv2.erode(full, k) == cv2.dilate(full, k), full, 0).astype(np.int32); cv2.watershed(cv2.bilateralFilter(clean.small, 7, 30, 5), m)      # borders of the clouds
-    bad = (m <= 0).astype(np.uint8); _, lb = cv2.distanceTransformWithLabels(bad, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); ys, xs = np.where(bad == 0); lut = np.zeros(lb.max()+1, np.uint8); lut[lb[ys, xs]] = m[ys, xs]; clean.cls = lut[lb]; clean.show_labels("clouds.png")
+    clean.cls = carry(m.astype(np.uint8), m > 0); clean.show_labels("clouds.png")
     # strokes: the clouds and the ground from the healed picture, the lines from the real one
     cl = clean.find_strokes(layers=((40, 220, 66, 70, 24), (21, 170, 38, 40, 14)), thin_top=1., size=1.); ln = q.find_strokes(layers=((22, 170, 46, 40, 22), (12, 110, 26, 26, 14)), thin_top=.9, size=1.); ln = ln[ln[:, 5] > 1]; far = 300.; rows, forms = [], []
     def depth(f, x, y):
@@ -95,7 +95,7 @@ def rowing():
     for i, n in enumerate(names):
         g = [r for r in rows if r[0] == i+1]; assert g, n; x, y, z = [float(np.mean([r[j] for r in g])) for j in (3, 4, 8)]; forms.append(dict(name=n, kind="cloud" if n in CLOUDS else LINES[n][0], x=round(x, 1), y=round(y, 1), z=round(z/100, 2), n=len(g)))
     print("forms", [(f["name"], f["n"], f["z"]) for f in forms], "strokes", len(rows)); np.round(np.array(rows, float)*[1, 1, 1, 10, 10, 1, 10, 10, 1, 1]).astype("<i2").tofile(f"{q.web}/forms.bin")
-    w = 1600; pic = np.vstack([cv2.resize(clean.big, (w, q.H), interpolation=cv2.INTER_AREA), cv2.resize(q.big, (w, q.H), interpolation=cv2.INTER_AREA)]); cv2.imwrite(f"{q.web}/rowing.jpg", pic, [cv2.IMWRITE_JPEG_QUALITY, 80])
+    w = 1600; pic = np.vstack([scaled(clean.big, (w, q.H)), scaled(q.big, (w, q.H))]); save_jpg(f"{q.web}/rowing.jpg", pic, 80)
     # library strokes of 1912
     c = q.candidates(n=90000, min_len=44, max_len=170, max_wid=40, aspect=(1.8, 10), coherence=.22, thr=10.); LL, A, B, C = c["L"], c["a"], c["b"], np.hypot(c["a"], c["b"]); hue = np.degrees(np.arctan2(B, A)) % 360; lined = c["kind"] > 1
     q.library({"r_black": (lined & (LL < 24) & (C < 14), 30), "r_red": ((LL < 58) & (C > 26) & ((hue > 335) | (hue < 40)), 18), "r_pale": ((LL > 72) & (C < 20), 36), "r_grey": ((LL > 50) & (LL < 74) & (C < 14), 14), "r_yellow": ((LL > 64) & (C > 40) & (hue > 66) & (hue < 98), 22), "r_blue": ((LL > 38) & (LL < 74) & (C > 16) & (hue > 225) & (hue < 292), 24),
@@ -105,10 +105,10 @@ def rowing():
 
 def ground(q, clean):
     """sky2.png: the bare, tinted canvas of 1912 carried on all round, above and below, with a soft cloud of colour here and there. Top half: colour. Bottom half: which way the strokes run."""
-    W, H = 1024, 512; az, el = np.meshgrid(np.radians((np.arange(W)+.5)/W*360-180), np.radians(90-(np.arange(H)+.5)/H*180)); D = np.stack([np.cos(el)*np.sin(az), np.sin(el), np.cos(el)*np.cos(az)], -1); r = np.random.default_rng(5)
-    warp = np.stack([q.noise3(D, 1.4, i) for i in range(3)], -1); P = D+.45*warp; n = [q.noise3(P, f, 20+i) for i, f in enumerate((1.7, 1.7, 2.6, 2.6, 6.))]; n = [k/k.std() for k in n]
+    W, H = 1024, 512; az, el = np.meshgrid(np.radians((np.arange(W)+.5)/W*360-180), np.radians(90-(np.arange(H)+.5)/H*180)); D = heading(az, el); r = np.random.default_rng(5)
+    warp = q.wander(D, 1.4); P = D+.45*warp; n = [q.noise3(P, f, 20+i) for i, f in enumerate((1.7, 1.7, 2.6, 2.6, 6.))]; n = [k/k.std() for k in n]
     pale = np.array([[206, 222, 224], [214, 216, 204], [214, 206, 212], [196, 214, 206], [216, 230, 236]], float); w = np.stack([np.exp(1.2*k) for k in n], -1); w /= w.sum(-1, keepdims=True); col = w@pale*(1+.04*n[4][..., None])     # BGR: cream, mint, lilac, sea green, primed canvas
-    W3 = D+.10*np.stack([q.noise3(D, 4., 60+i) for i in range(3)], -1)+.035*np.stack([q.noise3(D, 11., 70+i) for i in range(3)], -1); W3 /= np.linalg.norm(W3, axis=-1, keepdims=True); tints = [(196, 146, 92), (72, 198, 240), (150, 128, 196), (104, 150, 104), (176, 120, 136), (60, 176, 236), (170, 176, 150), (120, 110, 200)]; placed = []; t = 0
+    W3 = D+.10*q.wander(D, 4., 60)+.035*q.wander(D, 11., 70); W3 /= np.linalg.norm(W3, axis=-1, keepdims=True); tints = [(196, 146, 92), (72, 198, 240), (150, 128, 196), (104, 150, 104), (176, 120, 136), (60, 176, 236), (170, 176, 150), (120, 110, 200)]; placed = []; t = 0
     for _ in range(6000):
         if len(placed) == 38: break
         s = r.uniform(-1, .98); a = r.uniform(-np.pi, np.pi); e = np.arcsin(s); R = r.choice([.1, .17, .26, .36], p=[.25, .3, .28, .17]); o = np.array([np.cos(e)*np.sin(a), s, np.cos(e)*np.cos(a)])
@@ -116,6 +116,6 @@ def ground(q, clean):
         placed.append((o, R)); u = np.cross(o, r.normal(size=3)); u /= np.linalg.norm(u); v = np.cross(o, u); d = np.sqrt(((W3@u)/1.5)**2+((W3@v)*1.15)**2)/R; m = (smooth(1.12, .72, d)*(W3@o > .3)*r.uniform(.72, .97))[..., None]; c = np.array(tints[t % len(tints)], float); t += 1; col = col*(1-m)+(c*(1+.12*n[4][..., None])+18*np.clip(d, 0, 1)[..., None])*m
     # round the picture its own colours run on for a while, so that it has no edge
     with np.errstate(all="ignore"): U, V = 800+D[..., 0]/D[..., 2]*q.F, q.hor-D[..., 1]/D[..., 2]*q.F
-    ins = (D[..., 2] > .1) & (U > 0) & (U < 1599) & (V > 0) & (V < q.H-1); ui, vi = np.clip(np.nan_to_num(U), 0, 1599).astype(np.float32), np.clip(np.nan_to_num(V), 0, q.H-1).astype(np.float32); soft = cv2.GaussianBlur(clean.small, (0, 0), 16); mine = cv2.remap(soft, ui, vi, cv2.INTER_LINEAR).astype(float)
-    dist, lb = cv2.distanceTransformWithLabels((~ins).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); ys, xs = np.where(ins); ed = np.zeros((lb.max()+1, 3)); ed[lb[ys, xs]] = mine[ys, xs]; near = np.stack([gaussian_filter(ed[lb][..., k], 5) for k in range(3)], -1); w = np.exp(-(np.maximum(dist+5*n[4], 0)/30.)**1.6)[..., None]; col = np.where(ins[..., None], mine, near*w+col*(1-w))
-    f = gaussian_filter(n[0]+.6*n[2], 5); gy, gx = np.gradient(f); th = np.arctan2(-gy, gx)+np.pi/2; half = lambda a: cv2.resize(a, (W//2, H//2), interpolation=cv2.INTER_AREA); cv2.imwrite(f"{q.web}/sky2.png", np.vstack([half(np.clip(col, 0, 255).astype(np.uint8)), half(np.dstack([np.zeros((H, W), np.uint8), enc(np.sin(2*th), -1, 1), enc(np.cos(2*th), -1, 1)]))]))
+    ins = (D[..., 2] > .1) & (U > 0) & (U < 1599) & (V > 0) & (V < q.H-1); ui, vi = np.clip(np.nan_to_num(U), 0, 1599).astype(np.float32), np.clip(np.nan_to_num(V), 0, q.H-1).astype(np.float32); soft = soften(clean.small, 16); mine = cv2.remap(soft, ui, vi, cv2.INTER_LINEAR).astype(float)
+    ed, dist = carry(mine, ins, far=True); near = gaussian_filter(ed, (5, 5, 0)); w = np.exp(-(np.maximum(dist+5*n[4], 0)/30.)**1.6)[..., None]; col = np.where(ins[..., None], mine, near*w+col*(1-w))
+    f = gaussian_filter(n[0]+.6*n[2], 5); gy, gx = np.gradient(f); th = np.arctan2(-gy, gx)+np.pi/2; half = lambda a: scaled(a, (W//2, H//2)); cv2.imwrite(f"{q.web}/sky2.png", np.vstack([half(np.clip(col, 0, 255).astype(np.uint8)), half(np.dstack([np.zeros((H, W), np.uint8), enc(np.sin(2*th), -1, 1), enc(np.cos(2*th), -1, 1)]))]))
