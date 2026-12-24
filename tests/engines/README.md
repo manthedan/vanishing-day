@@ -1,6 +1,6 @@
 # The museum in other engines
 
-    node tests/engines/run.mjs webkit                every world with and without the helper that unpacks pictures, about two minutes
+    node tests/engines/run.mjs webkit                every world with and without the helper that unpacks pictures, and the colours of all pictures with clear parts, about three minutes
     node tests/engines/run.mjs webkit --old DIR      and against an older museum in DIR/web/
     xvfb-run -a node tests/engines/run.mjs firefox   Firefox needs a window for WebGL
 
@@ -8,5 +8,5 @@ The other tests run in Chrome. This one needs Playwright with WebKit or Firefox 
 
 ## What it has found
 
-- **Pictures full of holes, or with parts of another picture** (WebKit 26.4). A picture that the helper *moves* to the page can arrive before it is finished. It needs a page that uses it at once, which the museum does. In that engine the helper hands over a copy (`COPY` in `web/engine/gl.js`): the same to the last byte, and the page stands still for 43 ms with the largest picture of the field, where unpacking it itself takes 346.
-- **Colour under clear pixels is lost** (WebKit 26.4, every way of loading a picture). Not mended yet: thin dark seams between the strokes, black patches in `winter` and `jatte`.
+- **Colour under clear pixels was lost** (WebKit 26.4, however a picture is loaded; since the first day of the museum). Strokes had thin dark seams, `winter` had black patches where the mountains are and `jatte` a black branch. A `.webp` with clear parts holds its colours as a whole picture of their own, so in that engine this one is taken out of the file and unpacked too (`colours` and `together` in `web/engine/gl.js`). Now all 32 are on the card as they are in the file, to the last byte, and all worlds look as they do in Firefox.
+- **Pictures full of holes, or with parts of another picture** (WebKit 26.4). A picture that the helper *moves* to the page can arrive before it is finished; it takes a page that uses it at once, as the museum does. Numbers can be moved, and pictures without clear parts are copied.

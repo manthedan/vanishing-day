@@ -30,7 +30,7 @@ export function compile([vs, fs], name = '') {
 export const program = (pair, name) => compile(pair, name).done();
 export function texture(src, { mips = true, wrapX = gl.CLAMP_TO_EDGE, inner = gl.RGBA8, data = false } = {}) {
   const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
-  if (data) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, data[0], data[1], 0, gl.RGBA, gl.FLOAT, src); mips = false; } else gl.texImage2D(gl.TEXTURE_2D, 0, inner, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  if (data) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, data[0], data[1], 0, gl.RGBA, gl.FLOAT, src); mips = false; } else if (src.data) gl.texImage2D(gl.TEXTURE_2D, 0, inner, src.width, src.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, src.data); else gl.texImage2D(gl.TEXTURE_2D, 0, inner, gl.RGBA, gl.UNSIGNED_BYTE, src);
   return finish(t, mips, wrapX, data);
 }
 function finish(t, mips, wrapX, data) {
@@ -44,8 +44,8 @@ function finish(t, mips, wrapX, data) {
 export async function textureInSteps(src, { mips = true, wrapX = gl.CLAMP_TO_EDGE } = {}) {
   const { width: w, height: h } = src, t = gl.createTexture(), rows = Math.max(64, 2 ** 20 / w | 0), bind = () => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); }; bind(); gl.texStorage2D(gl.TEXTURE_2D, mips ? 1 + Math.log2(Math.max(w, h)) | 0 : 1, gl.RGBA8, w, h);
   for (let y = 0; y < h; y += rows) {
-    bind(); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, Math.min(rows, h - y), gl.RGBA, gl.UNSIGNED_BYTE, src); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); await caughtUp(); if (gl.isContextLost()) return t;
+    bind(); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); const n = Math.min(rows, h - y);
+    if (src.data) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, n, gl.RGBA, gl.UNSIGNED_BYTE, src.data, y * w * 4); else { gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, n, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); } await caughtUp(); if (gl.isContextLost()) return t;
   }
   bind(); finish(t, mips, wrapX, false); await caughtUp(); return t;
 }
@@ -90,24 +90,41 @@ async function fit(i, most) {
   let k = 1; while (Math.max(i.width, i.height) * k > most) k /= 2; if (k === 1) return i;
   try { const s = await createImageBitmap(i, { ...HOW, resizeWidth: Math.round(i.width * k), resizeHeight: Math.round(i.height * k), resizeQuality: 'high' }); i.close?.(); return s; } catch { return i; }
 }
+// Safari's engine forgets what colour a picture has where it is clear, however it is unpacked: strokes get dark seams, and what is painted with that very colour turns black.
+// But a .webp with clear parts holds its colours as a whole picture without any. There that one is taken out and unpacked too, and what comes back is the numbers of both together: { width, height, data }.
+const SAFARI = /^Apple/.test(navigator.vendor);
+async function colours(blob) {
+  const b = await blob.arrayBuffer(), v = new DataView(b), name = (i) => (i + 8 > b.byteLength ? '' : String.fromCharCode(...new Uint8Array(b, i, 4))); if (name(8) !== 'WEBP') return null;
+  for (let at = 12, clear = false, end; name(at); at = end) {
+    const n = v.getUint32(at + 4, true); end = at + 8 + n + n % 2; if (name(at) === 'ALPH') clear = true;
+    if (name(at) === 'VP8 ' && clear) { v.setUint32(4, end - at + 4, true); return new Blob([b.slice(0, 12), b.slice(at, end)], { type: blob.type }); }
+  }
+  return null;
+}
+function together(clear, colour) {
+  const { width: w, height: h } = clear, rows = Math.max(16, 2 ** 20 / w | 0), data = new Uint8Array(w * h * 4), [of, all] = [clear, colour].map((i) => { const c = self.OffscreenCanvas ? new OffscreenCanvas(w, rows) : document.createElement('canvas'); c.width = w; c.height = rows; const x = c.getContext('2d', { willReadFrequently: true }); x.globalCompositeOperation = 'copy'; return (y, n) => { x.drawImage(i, 0, y, w, n, 0, 0, w, n); return x.getImageData(0, 0, w, n).data; }; });
+  for (let y = 0; y < h; y += rows) { const n = Math.min(rows, h - y), at = y * w * 4, a = of(y, n); data.set(all(y, n), at); for (let i = 3; i < a.length; i += 4) data[at + i] = a[i]; } clear.close?.(); colour.close?.(); return { width: w, height: h, data };
+}
+async function whole(blob, most, open) { const i = await fit(await open(blob), most), c = SAFARI && await colours(blob); return c ? together(i, await fit(await open(c), most)) : i; }
 // The browser unpacks beside the page, but whoever asked must then take over the whole picture, and in the page that stops the frame for up to 60 ms. So a helper asks, and hands it on as it is.
 // It may not be allowed, or die, or not know how; and one that keeps silent for PATIENCE is not waited for. The page then does it itself, that picture and all after it. So it does with the very first one, as the helper takes a moment to come.
-// In Safari's engine a picture that is moved to the page can arrive before it is finished, and is then painted with holes or with parts of another picture: there the helper hands over a copy.
-const COPY = /^Apple/.test(navigator.vendor), PATIENCE = 10000, HELP = `const HOW = ${JSON.stringify(HOW)}, fit = ${fit}; onmessage = async ({ data: [n, blob, most] }) => { let i; try { i = await fit(await createImageBitmap(blob, HOW), most); } catch {} postMessage([n, i], i && ${!COPY} ? [i] : []); if (${COPY}) i?.close(); };`;
-let helper, count = 0; const asked = new Map(), answer = (n, i) => { const a = asked.get(n); if (!a) return i?.close(); asked.delete(n); clearTimeout(a.late); a.ok(i); };
+// Numbers can always be handed on. But a picture, in Safari's engine, can arrive before it is finished, and is then painted with holes or with parts of another one: there the page gets a copy.
+const PATIENCE = 10000, HELP = `const HOW = ${JSON.stringify(HOW)}, SAFARI = ${SAFARI}; ${[fit, colours, together, whole].join('\n')}
+  onmessage = async ({ data: [n, blob, most] }) => { let i; try { i = await whole(blob, most, (b) => createImageBitmap(b, HOW)); } catch {} postMessage([n, i], !i ? [] : i.data ? [i.data.buffer] : SAFARI ? [] : [i]); if (SAFARI) i?.close?.(); };`;
+let helper, count = 0; const asked = new Map(), answer = (n, i) => { const a = asked.get(n); if (!a) return i?.close?.(); asked.delete(n); clearTimeout(a.late); a.ok(i); };
 const dismiss = () => { helper?.terminate(); helper = null; for (const n of [...asked.keys()]) answer(n); };
 function help(blob, most) {
   if (helper) return new Promise((ok) => { asked.set(++count, { ok, late: setTimeout(dismiss, PATIENCE) }); helper.postMessage([count, blob, most]); });
   if (helper === undefined) try { helper = null; helper = new Worker(URL.createObjectURL(new Blob([HELP], { type: 'text/javascript' }))); helper.onmessage = ({ data }) => answer(...data); helper.onerror = helper.onmessageerror = dismiss; } catch { /* not allowed */ }
 }
 // Never larger than the card takes: it would refuse the picture without a word, and leave its place black.
-export const unpack = async (blob, most) => { most = Math.min(most || Infinity, gl.getParameter(gl.MAX_TEXTURE_SIZE) || Infinity); return await help(blob, most) ?? fit(await unpacked(blob), most); };
+export const unpack = async (blob, most) => { most = Math.min(most || Infinity, gl.getParameter(gl.MAX_TEXTURE_SIZE) || Infinity); return await help(blob, most) ?? whole(blob, most, unpacked); };
 // Pictures that will be asked for soon, unpacked meanwhile: never more than so many that nobody has taken yet. One that is wanted before its turn is unpacked at once.
 export class Ahead {
   constructor(most) { this.most = most; this.wait = []; this.have = new Map(); }
   add(...blobs) { this.wait.push(...blobs); this.#more(); }
   #more() { while (this.have.size < this.most && this.wait.length) { const b = this.wait.shift(), i = unpack(b); i.catch(() => {}); this.have.set(b, i); } }
-  async take(blob, most) { const i = this.have.get(blob); this.have.delete(blob); this.wait = this.wait.filter((b) => b !== blob); this.#more(); return i ? fit(await i, most || Infinity) : unpack(blob, most); }
+  async take(blob, most) { const i = this.have.get(blob); this.have.delete(blob); this.wait = this.wait.filter((b) => b !== blob); this.#more(); const p = await i; return !p || Math.max(p.width, p.height) > (most || Infinity) ? (p?.close?.(), unpack(blob, most)) : p; }
   end() { this.wait = []; for (const i of this.have.values()) i.then((i) => i.close?.(), () => {}); this.have.clear(); }
 }
 // Sky strokes all lie at the same depth, so the one painted later covers the one before. This puts rows of numbers (n to a row) in the order of key(row number, where it starts).
@@ -121,6 +138,7 @@ export function pixels(img, w = img.width, h = img.height) { const c = document.
 
 // The same for a big picture, a strip at a time.
 export async function pixelsInSteps(img) {
+  if (img.data) return { w: img.width, h: img.height, d: img.data };
   const { width: w, height: h } = img, rows = Math.max(16, 2 ** 20 / w | 0), d = new Uint8ClampedArray(w * h * 4), c = document.createElement('canvas'); c.width = w; c.height = Math.min(rows, h); const x = c.getContext('2d', { willReadFrequently: true }); x.globalCompositeOperation = 'copy';
   for (let y = 0; y < h; y += rows) { const n = Math.min(rows, h - y); x.drawImage(img, 0, y, w, n, 0, 0, w, n); d.set(x.getImageData(0, 0, w, n).data, y * w * 4); await breathe(3); } return { w, h, d };
 }
