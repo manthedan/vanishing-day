@@ -102,13 +102,14 @@ let since = performance.now(); export async function breathe(ms = 6) { if (perfo
 export async function caughtUp() { const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); await pause(); while (s && !document.hidden && !gl.isContextLost() && gl.getSyncParameter(s, gl.SYNC_STATUS) === gl.UNSIGNALED) await new Promise((r) => setTimeout(r)); gl.deleteSync(s); since = performance.now(); }
 // index.html has asked for the first picture already, before there was any code (window.early).
 const early = (url) => { const r = window.early?.[url]; if (r) delete window.early[url]; return r; };
-// A line can break off, or fall silent and never say so. Something always comes on a slow one, if not of this file then of another: so when for half a minute nothing at all has come, whatever is open is given up. What was given up or broke off is asked for once more; what the server hasn't got is not.
-const lines = new Set(); let watch = 0; const heard = () => { clearTimeout(watch); if (lines.size) watch = setTimeout(() => { for (const l of lines) l.abort(); }, 30000); };
+// A line can break off, or fall silent and never say so. To listen for every byte costs a phone its smoothness, so at first only whole files count: once none has come to its end for a minute, everything that is open is given up, and from then on every byte is listened for. Something always comes on a slow line, if not of this file then of another: when nothing at all has come for half a minute, it is dead.
+// What was given up or broke off is asked for once more; what the server hasn't got is not.
+const lines = new Set(); let watch = 0, wary = false; const heard = () => { clearTimeout(watch); if (lines.size) watch = setTimeout(() => { wary = true; for (const l of lines) l.abort(); }, wary ? 30000 : 60000); };
 async function got(url, how, again = true) {
   const line = new AbortController(), { signal } = line, silent = new Promise((_, no) => { signal.onabort = () => no(new Error(`${url}: nothing comes any more`)); }); silent.catch(() => {}); lines.add(line); heard();
   try {
-    const r = await Promise.race([early(url) ?? fetch(url, { signal }), silent]); if (!r.ok) { again = false; throw new Error(`${url} (${r.status})`); }
-    return await Promise.race([new Response(r.body.pipeThrough(new TransformStream({ transform(bytes, on) { heard(); on.enqueue(bytes); } })), r)[how](), silent]);
+    let r = await Promise.race([early(url) ?? fetch(url, { signal }), silent]); if (!r.ok) { again = false; throw new Error(`${url} (${r.status})`); }
+    if (wary) r = new Response(r.body.pipeThrough(new TransformStream({ transform(bytes, on) { heard(); on.enqueue(bytes); } })), r); return await Promise.race([r[how](), silent]);
   } catch (e) { if (!again) throw e; } finally { lines.delete(line); heard(); }
   await new Promise((r) => setTimeout(r, 1000)); return got(url, how, false);
 }

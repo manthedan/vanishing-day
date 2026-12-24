@@ -34,7 +34,7 @@ export const WITNESSES = [
   ['places', 'the museum comes to rest', [MAIN, 'order.slice(0, KEEP).find', 'order.find']],
   ['life', 'the museum comes to rest', [GL, "  const late = gl.getExtension(", "  const late = compile.late ??= gl.getExtension("], [GL, 'COMPLETION_STATUS_KHR) === false', 'COMPLETION_STATUS_KHR) !== true']],
   ['life', 'no error on the page', [SCENE, 'H.pos[2] > 3.2 && w.parent.ready;', 'H.pos[2] > 3.2;']],
-  ['downloads', 'the museum comes to rest', [GL, 'l.abort(); }, 30000)', 'l.abort(); }, 3e9)']],
+  ['downloads', 'the museum comes to rest', [GL, 'wary ? 30000 : 60000', '3e9']],
   ['downloads', 'a world whose files are there hangs', [GL, 'if (!again) throw e; }', 'throw e; }']],
   ['desk', 'a thumb moves you its own way', [MAIN, 'if (!e.detail) { go();', 'if (e.detail > 1) { go();']],
   ['life', 'who has lost the card is told so', [MAIN, 'lost = true; clearTimeout(waiting); waiting = setTimeout(', 'lost = true; clearTimeout(waiting); waiting = (() => {})(']],
