@@ -1,10 +1,10 @@
 // Akseli Gallen-Kallela, Lake Keitele. Still silver water crossed by ribbons of wind, which are the wake of old Väinämöinen's boat.
 // The water is the painting: a mirror picture of this world is drawn first, small, and every upright stroke of the lake takes its colour from it.
-import { clamp, mix, ease, random, inOrder, breathe, gl } from '../../engine/gl.js';
+import { clamp, mix, ease, lerp, random, inOrder, breathe, gl, UNIT, cards, triangles, refill, mirror } from '../../engine/gl.js';
 import { packTint, looks, closest } from '../../engine/brush.js';
-import { emptyArray, layStrokes } from '../../engine/world.js';
+import { layStrokes, ring as circle } from '../../engine/world.js';
 import { pictures } from '../../museum.js';
-import { cell, corner, depthOf, dice, f, fromHall, full, libraryEdge, ring, skyAt, through, toAtlas } from '../../engine/shaders.js';
+import { cell, corner, depthOf, dice, f, fromHall, full, libraryEdge, ring, skyAt, swap, through, toAtlas } from '../../engine/shaders.js';
 const { abs, sin, cos, hypot, exp, PI, min, max, floor, atan2, sqrt } = Math, TAU = 2 * PI;
 const STRETCH = 2.5, WIDE = .86;                                       // reflections are 2.5 times as long as the things (measured on the island); the mirror sees a little wider than the eye
 const NEAR = [-48, 0, 96, 4], FAR = [-280, -10, 560, 16];              // ground.webp: two maps of the ribbons. x0, z0, size, metres spanned by the distance
@@ -135,26 +135,30 @@ out vec2 vP; void main() { vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1); vP 
 in vec2 vP; out vec4 o; void main() { bool hole = abs(vP.x) < HW && vP.y > YB && vP.y < YT; o = vec4(hole ? vec3(.60, .56, .50) : vec3(.42, .33, .18), 1.); }`];
 // The engine's solids, but strokes close to your face give way, and the sides of the canvas are open to them already from the hall.
 // Close by, every bough of the woods you can walk in is painted again in four finer strokes (gl_VertexID >> 2 counts them).
-const solids = (D, def, sh) => { const [v, g] = sh.solidStrokes(D, def); return [v.replace('(gl_VertexID & 1, gl_VertexID >> 1)', '(gl_VertexID & 1, (gl_VertexID >> 1) & 1)')
-  .replace('vec3 X = a0.xyz;', 'int copy = gl_VertexID >> 2; vec3 X = a0.xyz, hc = hash3(ivec3(gl_InstanceID, copy, 7)); float nr = a3.z > .1 ? 1. - smoothstep(4., 10., distance(X, uP)) : 0.; if (copy > 0) { if (nr <= 0.) return; X += (hc - .5) * a1.w * vec3(1.1, .9, 1.1); }')
-  .replace('float L = a1.w * grow, W = a2.w * grow,', 'if (copy > 0) g *= smoothstep(0., .6, nr); float L = a1.w * grow * mix(1., .55, nr), W = a2.w * grow * mix(1., .5, nr),').replace('vTint = solidTint(', 'vTint = (copy > 0 ? .8 + .4 * hc.x : 1.) * solidTint(')
- .replace('float side = over() * (1. - clamp((min(q.x, 1. - q.x) * IMG.x - 30. - 130. * seed) / 14., 0., 1.));', 'float side = (1. - clamp((min(q.x, 1. - q.x) * IMG.x - 20. - 200. * seed) / 14., 0., 1.)) * (uMode > 0 ? 1. : smoothstep(.03, .5, uP.z / K));').replace('if (g < .01) return;   // far off', 'g *= smoothstep(1., 1.9, d); if (g < .01) return;   // far off').replace(/vSeed = seed;(?![\s\S]*vSeed = seed;)/, 'vSeed = seed + (a3.z > .1 ? 2. : 0.);'), g.replace('float w = max(fwidth(a)', 'if (vSeed > 1.5) a = min(a, (mix(1., .12, smoothstep(-.3, 1., vQ.x)) * smoothstep(-1.1, -.55, vQ.x) - abs(vQ.y)) * 3. + .45);   // needles and leaves run to a point\n  float w = max(fwidth(a)')]; };
-const mirrorSolids = (D, def, sh) => { const [v, g] = sh.solidStrokes(D, def); return [v.replace('if (a3.w < .5) g *= guard(X, L, seed); if (g < .01) return;', '').replaceAll('clamp(al, .5, 1.2)', 'clamp(al, .5, 3.)'), g]; };
+const solids = (D, def, sh) => {
+  const [v, g] = sh.solidStrokes(D, def);
+  return [swap(v, ['(gl_VertexID & 1, gl_VertexID >> 1)', '(gl_VertexID & 1, (gl_VertexID >> 1) & 1)'],
+    ['vec3 X = a0.xyz;', 'int copy = gl_VertexID >> 2; vec3 X = a0.xyz, hc = hash3(ivec3(gl_InstanceID, copy, 7)); float nr = a3.z > .1 ? 1. - smoothstep(4., 10., distance(X, uP)) : 0.; if (copy > 0) { if (nr <= 0.) return; X += (hc - .5) * a1.w * vec3(1.1, .9, 1.1); }'],
+    ['float L = a1.w * grow, W = a2.w * grow,', 'if (copy > 0) g *= smoothstep(0., .6, nr); float L = a1.w * grow * mix(1., .55, nr), W = a2.w * grow * mix(1., .5, nr),'], ['vTint = solidTint(', 'vTint = (copy > 0 ? .8 + .4 * hc.x : 1.) * solidTint('],
+    ['float side = over() * (1. - clamp((min(q.x, 1. - q.x) * IMG.x - 30. - 130. * seed) / 14., 0., 1.));', 'float side = (1. - clamp((min(q.x, 1. - q.x) * IMG.x - 20. - 200. * seed) / 14., 0., 1.)) * (uMode > 0 ? 1. : smoothstep(.03, .5, uP.z / K));'],
+    ['if (g < .01) return;   // far off', 'g *= smoothstep(1., 1.9, d); if (g < .01) return;   // far off'], ['vSeed = seed;', 'vSeed = seed + (a3.z > .1 ? 2. : 0.);']),
+  swap(g, ['float w = max(fwidth(a)', 'if (vSeed > 1.5) a = min(a, (mix(1., .12, smoothstep(-.3, 1., vQ.x)) * smoothstep(-1.1, -.55, vQ.x) - abs(vQ.y)) * 3. + .45);   // needles and leaves run to a point\n  float w = max(fwidth(a)'])];
+};
+const mirrorSolids = (D, def, sh) => { const [v, g] = sh.solidStrokes(D, def); return [swap(v, ['if (a3.w < .5) g *= guard(X, L, seed); if (g < .01) return;', '']).replaceAll('clamp(al, .5, 1.2)', 'clamp(al, .5, 3.)'), g]; };
 
-function mirror(w, V) {
-  const m = w.state.mirror; if (!m || !w.ready || V.t <= .5) return; const fb = gl.getParameter(gl.FRAMEBUFFER_BINDING), vp = gl.getParameter(gl.VIEWPORT), st = gl.isEnabled(gl.STENCIL_TEST), s = STRETCH, flip = (a) => [a[0], -s * a[1], a[2]], { P, B } = w;
-  const M = { ...V, pos: [V.pos[0], -V.pos[1] / s, V.pos[2]], r: flip(V.r), u: flip(V.u), f: flip(V.f), foc: [V.foc[0] * WIDE, V.foc[1] * WIDE], res: [m.w, m.h], k: V.k * 2 }, strip = (b, n = 4) => { gl.bindVertexArray(b.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, n, b.n); };
-  w.bind(); gl.bindFramebuffer(gl.FRAMEBUFFER, m.fb); gl.viewport(0, 0, m.w, m.h); gl.disable(gl.STENCIL_TEST); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
-  gl.depthFunc(gl.ALWAYS); gl.bindVertexArray(emptyArray()); w.use(P.mirrorSky, M); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LEQUAL);
-  if (V.mode && V.pos[2] > w.D.ZC) { w.use(P.mirrorFrame, M); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
-  let u = w.use(P.mirrorSolids, M); gl.uniform1f(u.uFull, 26); strip(B.solids); if (w.state.boat.n) { gl.uniform1f(u.uFull, 1e4); gl.bindVertexArray(B.boat.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w.state.boat.n); }
-  u = w.use(P.canvas, M); gl.uniform1f(u.uShow, 1); layStrokes(u, B.far);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(...vp); if (st) gl.enable(gl.STENCIL_TEST); gl.activeTexture(gl.TEXTURE0 + m.unit); gl.bindTexture(gl.TEXTURE_2D, m.tex); gl.generateMipmap(gl.TEXTURE_2D);
+function reflect(w, V) {
+  const s = w.state, { P, B } = w, m = s.mirror; if (!m || !w.ready || V.t <= .5) return; const flip = (a) => [a[0], -STRETCH * a[1], a[2]];
+  const M = { ...V, pos: [V.pos[0], -V.pos[1] / STRETCH, V.pos[2]], r: flip(V.r), u: flip(V.u), f: flip(V.f), foc: V.foc.map((f) => f * WIDE), res: [m.w, m.h], k: V.k * 2 };
+  w.bind(); m.paint(() => {
+    gl.depthFunc(gl.ALWAYS); w.use(P.mirrorSky, M); triangles(); gl.depthFunc(gl.LEQUAL); if (V.mode && V.pos[2] > w.D.ZC) { w.use(P.mirrorFrame, M); cards(null, 1); }
+    w.use(P.mirrorSolids, M, { uFull: 26 }); cards(B.solids); P.mirrorSolids.tell({ uFull: 1e4 }); cards(B.boat, s.boat.n);
+    layStrokes(w.use(P.canvas, M, { uShow: 1 }), B.far);
+  });
 }
 
 // ---------- rocks and trees ----------
 const DARK = [30, 40, 46], BLUE = [44, 60, 84], OLIVE = [84, 92, 60], MOSS = [66, 76, 54], BARK = [150, 88, 58], GREY = [84, 78, 80], GRANITE = [134, 126, 126], PALE = [180, 174, 168], SHADE = [74, 76, 92], RUST = [126, 84, 62];
-const lerp = (a, b, t) => a.map((v, i) => mix(v, b[i], t)), vary = (c, r, k = .12) => { const j = 1 + (r() - .5) * 2 * k; return c.map((v) => v * j); };
+const vary = (c, r, k = .12) => { const j = 1 + (r() - .5) * 2 * k; return c.map((v) => v * j); };
 function rock(b, r, x, z, a, h, n = 60) {
   const y0 = height(x, z), turn = r() * PI, ca = cos(turn), sa = sin(turn), a2 = a * (.6 + .3 * r()), warm = r() * .8;
   for (let i = 0; i < n; i++) {
@@ -235,7 +239,7 @@ export default {
     const st = w.state, c = w.canvasData, L = w.files.lake, proto = Object.getPrototypeOf(w), D = w.D; Object.assign(st, { steps: new Float32Array(48), next: 0, gone: 0, last: null, boat: { n: 0 }, uBoat: [0, 1e4, 1, 0] });
     for (let i = 0; i < c.length; i += 8) if (c[i + 6] >= 9 && c[i + 6] < 12) { const z = c[i + 5], low = c[i + 1] + (abs(sin(c[i + 2])) * c[i + 3] + abs(cos(c[i + 2])) * c[i + 4]) / 2, foot = D.EYE * D.F / max(low - D.HOR, 1); if (z < 130 && foot < z) c[i + 7] += (1 - foot / z * .97) / .0006; }   // painted strokes stand upright on the water: let their feet lie over my strokes in front of them
     st.at = (s) => { const n = L.course.length - 1, q = clamp(s, 0, 1) * n, i = min(floor(q), n - 1), t = q - i, a = L.course[i], b = L.course[i + 1], h = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [mix(a[0], b[0], t), mix(a[1], b[1], t), (b[0] - a[0]) / h, (b[1] - a[1]) / h]; };
-    if (!Object.hasOwn(w, 'draw')) w.draw = (V) => { mirror(w, V); proto.draw.call(w, V); }; this.reset(w);
+    if (!Object.hasOwn(w, 'draw')) w.draw = (V) => { reflect(w, V); proto.draw.call(w, V); }; this.reset(w);
   },
   *solids(b, w) {
     const r = random(5), stops = w.state.stops = [], clear = (x, z, d) => stops.every(([a, c]) => hypot(x - a, z - c) > d), tree = (kind, x, z, h, n) => { kind(b, r, x, z, h, n); stops.push([x, z, kind === spruce ? .85 : .42]); }, boulder = (x, z, a, h, n) => { rock(b, r, x, z, a, h, n); if (a > .7) stops.push([x, z, a * .85]); };
@@ -274,21 +278,19 @@ export default {
     w.state.crew = { data: o.data, parts };
   },
   reset(w) { const s = w.state, L = w.files.lake; s.steps.fill(0); s.last = null; s.s = L.rest; s.shown = L.rest; s.solid = 1; s.hide = 0; s.beat = 0; s.pace = 0; },
-  build(w, { UNIT, buffer, addTexture }) {
-    const st = w.state, c = w.canvasData, far = [];
-    for (let i = 0; i < c.length; i += 8) if (c[i + 6] >= 6 && c[i + 6] <= 8) far.push(...c.subarray(i, i + 8)); w.B.far = buffer(new Float32Array(far), [4, 4], true); st.woods.forEach(([a, b], i) => { w.B['wood' + i] = buffer(w.solidData.subarray(a, b), [4, 4, 4, 4], true); }); w.B.boat = buffer(new Float32Array(st.crew.data.length), [4, 4, 4, 4], true, gl.DYNAMIC_DRAW);
-    const tall = innerHeight > innerWidth, mw = tall ? 320 : 640, mh = tall ? 576 : 360, tex = gl.createTexture(), rb = gl.createRenderbuffer(), fb = gl.createFramebuffer(), was = gl.getParameter(gl.FRAMEBUFFER_BINDING); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1 + Math.log2(max(mw, mh)) | 0, gl.RGBA8, mw, mh);
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-    gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, mw, mh); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb); gl.bindFramebuffer(gl.FRAMEBUFFER, was);
-    addTexture(UNIT.uExtra, tex); st.mirror = { fb, rb, tex, w: mw, h: mh, unit: UNIT.uExtra }; this.row(w, 0);
+  build(w, { buffer, addTexture }) {
+    const { state: st, canvasData: c, B } = w, far = [], tall = innerHeight > innerWidth;
+    for (let i = 0; i < c.length; i += 8) if (c[i + 6] >= 6 && c[i + 6] <= 8) far.push(...c.subarray(i, i + 8)); B.far = buffer(new Float32Array(far), [4, 4], true); st.woods.forEach(([a, b], i) => { B['wood' + i] = buffer(w.solidData.subarray(a, b), [4, 4, 4, 4], true); }); B.boat = buffer(new Float32Array(st.crew.data.length), [4, 4, 4, 4], true, gl.DYNAMIC_DRAW);
+    st.mirror = mirror(UNIT.uExtra, ...(tall ? [320, 576] : [640, 360])); addTexture(UNIT.uExtra, st.mirror.t); this.row(w, 0);
   },
-  free({ state: s }) { if (s.mirror) { gl.deleteFramebuffer(s.mirror.fb); gl.deleteRenderbuffer(s.mirror.rb); s.mirror = null; } },
+  free({ state: s }) { s.mirror?.free(); s.mirror = null; },
   programs: (D, def, sh, R) => ({ solids: solids(D, def, sh), lake: lake(D, def, sh, R), mirrorSky: mirrorSky(D, def, sh), mirrorFrame: mirrorFrame(D, def, sh), mirrorSolids: mirrorSolids(D, def, sh) }),
-  uniforms(u, w) { const s = w.state; if (u.uCourse) gl.uniform4f(u.uCourse, s.shown, w.files.lake.length, 0, 0); if (u['uStep[0]']) gl.uniform4fv(u['uStep[0]'], s.steps); if (u.uBoat) gl.uniform4fv(u.uBoat, s.uBoat); },
+  uniforms: (u, { state: s, files }) => ({ uCourse: [s.shown, files.lake.length, 0, 0], uStep: s.steps, uBoat: s.uBoat }),
   draw(w, V) {
-    if (V.t > .9) { const u = w.use(w.P.lake, V); gl.uniform1f(u.uCov, 4.8); gl.bindVertexArray(emptyArray()); [410, 205, 102, 51, 25.6, 12.8, 6.4, 3.2].forEach((R, i) => { const M = [24, 28, 34, 44, 56, 68, 72, 60][i], n = 2 * M + 2; gl.uniform1i(u.uN, n); gl.uniform1i(u.uLevel, 7 - i); gl.uniform1f(u.uCell, R / M); gl.uniform1f(u.uR0, R / 2); gl.uniform1f(u.uR1, R); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n * n); }); }
-    const near = V.mode ? w.state.woods.findIndex(([, , x, z, d]) => hypot(V.pos[0] - x, V.pos[2] - z) < d) : -1; if (near >= 0) { const u = w.use(w.P.solids, V), b = w.B['wood' + near]; gl.uniform1f(u.uFull, 1e4); gl.bindVertexArray(b.a); for (let c = 1; c < 4; c++) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 4 * c, 4, b.n); }
-    if (V.t > .3 && w.state.boat.n) { const u = w.use(w.P.solids, V); gl.uniform1f(u.uFull, 1e4); gl.bindVertexArray(w.B.boat.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w.state.boat.n); }
+    const { P, B, state: s } = w, near = V.mode ? s.woods.findIndex(([, , x, z, d]) => hypot(V.pos[0] - x, V.pos[2] - z) < d) : -1;
+    if (V.t > .9) { w.use(P.lake, V, { uCov: 4.8 }); [410, 205, 102, 51, 25.6, 12.8, 6.4, 3.2].forEach((R, i) => circle(P.lake, 7 - i, R, [24, 28, 34, 44, 56, 68, 72, 60][i])); }
+    if (V.t <= .3) return; w.use(P.solids, V, { uFull: 1e4 }); if (near >= 0) { const b = B['wood' + near]; gl.bindVertexArray(b.a); for (let c = 1; c < 4; c++) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 4 * c, 4, b.n); }
+    cards(B.boat, s.boat.n);
   },
 
   step(w, dt, me, calm) {
@@ -314,7 +316,7 @@ export default {
       if (part > 1) { const side = part === 2 ? -1 : 1, t = p[2], hand = [-.45 + .3 * pull, .98, side * .22], tip = [-.1 - 1.15 * pull, up > 0 ? .5 : -.12, side * 3]; p = hand.map((h, c) => mix(h, tip[c], t)); v = hand.map((h, c) => tip[c] - h); const l = hypot(...v); v = v.map((c) => c / l); }
       const y = p[1] * k + rock, f = p[0] * k, r = p[2] * k; out.set(data.subarray(j, j + 16), n); out[n] = x + dx * f + rx * r; out[n + 1] = y; out[n + 2] = z + dz * f + rz * r; out[n + 3] = 0; out[n + 4] = dx * v[0] + rx * v[2]; out[n + 5] = v[1]; out[n + 6] = dz * v[0] + rz * v[2]; out[n + 7] *= k; out[n + 11] *= k; n += 16;
     }
-    s.boat.n = n / 16; if (w.B.boat && n) { gl.bindBuffer(gl.ARRAY_BUFFER, w.B.boat.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, out, 0, n); }
+    s.boat.n = n / 16; if (w.B.boat && n) refill(w.B.boat, out, n);
   },
 
   tour: [[0, 0, -13, 0, 0], [4, 0, -4, 0, 0], [7, 0, 0, 0, 0], [9.5, 0, 0, 0, 0], [14, 0, 8, 0, 0], [19, .4, 18, .1, -.08], [24, 1.2, 27, .7, -.12], [28, 1.6, 33, 2.2, -.04], [32, 1.8, 37, 3.05, .02], [36, 2, 40, 3.9, 0], [41, 3, 48, 5.8, -.03], [47, 6, 64, 6.4, -.02], [57, 11, 98, 6.5, -.02], [66, 14.4, 128, 6.5, .03], [73, 17.7, 143, 6.55, .1], [80, 20.7, 155, 6.42, .05], [87, 23, 167, 6.3, 0], [93, 24, 170, 6.32, -.01]],
