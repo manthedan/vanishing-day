@@ -29,8 +29,10 @@ async function come(w) {
 }
 while (hung.length && !await come(hung[0])) hung.shift(); if (!hung.length) fail('The paintings didn’t load. Reload the page to try again.');
 root.hang(hung); S.world = root;
-// The others come after it, nearest first: one at a time while the first world is on its way, so that most of the line is left for that, and then four.
-function fetchRest() { while (coming.size && lines < ([...W.values()].some((w) => w.ready || w.failed) ? 4 : 1)) { lines++; come([...coming].reduce((a, b) => (distance(b) < distance(a) ? b : a))).then(() => { lines--; fetchRest(); }); } }
+// The others come after it, nearest first. While the files of the first world are on their way the line is for them, and only the pictures just beside you come too; then one at a time, and four once that world is ready.
+function fetchRest() {
+  const is = (...how) => [...W.values()].some((w) => how.some((h) => w[h])), here = is('here', 'failed'), most = is('ready', 'failed') ? 4 : 1; while (coming.size && lines < most) { const w = [...coming].reduce((a, b) => (distance(b) < distance(a) ? b : a)); if (!here && distance(w) > 8) return; lines++; come(w).then(() => { lines--; fetchRest(); }); }
+}
 
 // Worlds load as you come near them, and the ones you left longest ago give their memory back.
 let busy = null; const KEEP = hand ? 3 : 5;
