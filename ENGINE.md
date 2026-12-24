@@ -57,7 +57,7 @@ The slow steps are cached in `build/cache`, so a rerun with unchanged labels tak
 - `p.sky(tone, wobble, scale, warp, colour=f(az, el), angle=f(az, el))` writes the sky all round. Look at `web/worlds/<name>/sky.png` (until it is packed). For a sky with a clear structure (rays, bands, gradation) give your own `colour` and `angle`.
 - `g = Map(x0, z0, size)`: a ground plan. `g.shape(polys)`, `g.line(points, half)` (signed distance and direction of a path), `g.distance(mask)`, `g.seen(p)`, `g.write(p, [r, g, b], [r, g, b])`.
 - `compare(p, "look/x.png")` from a shot of `"0,0,0,0"`.
-- After every build: `python3 tools/pack_bins.py`. It packs each `x.bin` as `x.bin.json` and each `x.png`, without loss, as `x.webp`; these are what the page reads.
+- After every build: `python3 tools/pack_bins.py`. It packs each `x.bin` as `x.bin.json` and each `x.png`, without loss, as `x.webp`; these are what the page reads. When all is done, `python3 tools/pack_bins.py alpha <name>/strokes.webp` (and for any other `.webp` with soft edges) packs its transparency tighter, with the same pixels.
 
 ## museum.js
 
