@@ -1,9 +1,10 @@
 // The trees. Those in the picture come from the scan, branch by branch. The rest of the wood grows here, out of pieces of the same paint.
-import { clamp, mix, ease, random } from '../../engine/gl.js';
-const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], len = (a) => Math.hypot(...a), unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+import { mix, ease, lerp, random } from '../../engine/gl.js';
+import { vec } from '../../engine/brush.js';
+const { add, unit } = vec, along = (P, t) => { const f = t * (P.length - 1), i = Math.min(f | 0, P.length - 2); return lerp(P[i], P[i + 1], f - i); };      // the point at t, 0..1, of a line through points
 
 export function* grow({ lines, dabs, first }, D, ground, keepOff) {
-  const out = [], trunks = [], place = (x, y, z) => [(x / 10 - 800) / D.F * z / 1000, D.EYE + (D.HOR - y / 10) / D.F * z / 1000, z / 1000], rnd = random(41), pick = (l) => l[rnd() * l.length | 0], R = (a, b) => a + (b - a) * rnd();
+  const out = [], trunks = [], place = (x, y, z) => [(x / 10 - 800) / D.F * z / 1000, D.EYE + (D.HOR - y / 10) / D.F * z / 1000, z / 1000], rnd = random(41), pick = (l) => l[rnd() * l.length | 0], R = (a, b) => mix(a, b, rnd());
   // ---------- his trees ----------
   const bark = [], limbs = [], twigs = [];
   let turn = 0; for (const [rank, name, free, thin, v] of lines) {
@@ -20,31 +21,31 @@ export function* grow({ lines, dabs, first }, D, ground, keepOff) {
   }
   const needles = []; for (const [i, [x, y, z, r]] of dabs.entries()) { if (!(i & 1023)) yield; out.push(...place(x, y, z), r / 10, 0, 0, 0, 0, i < first ? 0 : 1, 0, 0, 0, 1, i < first ? .1 : .3, 2, rnd()); if (r > 62 && y < 10400) needles.push([x / 10, y / 10, r / 10]); }
   // Snow lies heaped round the foot of every trunk, and the roots go down into it.
-  const heap = (x, y, z, r, moved) => { for (let i = 0; i < 5; i++) { const a = i * 1.257 + rnd(), q = r * R(.7, 1.25); out.push(x + Math.cos(a) * q, y + .01, z + Math.sin(a) * q, r * R(.24, .38), 0, 0, 0, r * R(.7, 1.15), 0, 0, 0, 0, 1, .05, 5, rnd()); } };
+  const heap = (x, y, z, r) => { for (let i = 0; i < 5; i++) { const a = i * 1.257 + rnd(), q = r * R(.7, 1.25); out.push(x + Math.cos(a) * q, y + .01, z + Math.sin(a) * q, r * R(.24, .38), 0, 0, 0, r * R(.7, 1.15), 0, 0, 0, 0, 1, .05, 5, rnd()); } };
   const his = out.length / 16; for (const [x, z, r] of trunks) heap(x, ground(x, z), z, r * .8); yield;
   // ---------- the wood behind you and on either side ----------
   // A branch follows points in space; its paint follows a branch of his, from the thick end to the thin one.
   const stroke = (to, pts, w0, w1, from, rank) => {
-    const n = pts.length - 1, at = (t) => { const f = t * (from.length - 1), i = Math.min(f | 0, from.length - 2), u = f - i; return [0, 1, 2].map((k) => mix(from[i][k], from[i + 1][k], u)); };
-    for (let i = 0; i < n; i++) { const a = at(i / n), b = at((i + 1) / n); to.push([pts[i], mix(w0, w1, (i / n) ** .8), pts[i + 1], mix(w0, w1, ((i + 1) / n) ** .8), a[0], a[1], b[0], b[1], (a[2] + b[2]) / 2 * .8, rank, 1, rnd()]); }
+    const n = pts.length - 1;
+    for (let i = 0; i < n; i++) { const a = along(from, i / n), b = along(from, (i + 1) / n); to.push([pts[i], mix(w0, w1, (i / n) ** .8), pts[i + 1], mix(w0, w1, ((i + 1) / n) ** .8), a[0], a[1], b[0], b[1], (a[2] + b[2]) / 2 * .8, rank, 1, rnd()]); }
   };
   const crooked = (p, dir, L, n, bend, lift = 0) => { const pts = [p]; let d = unit(dir); for (let i = 0; i < n; i++) { d = unit([d[0] + R(-bend, bend), d[1] + R(-bend, bend) + lift, d[2] + R(-bend, bend)]); p = add(p, d, L / n); pts.push(p); } return pts; };
   const tuft = (to, p, w, h, n) => { for (let i = 0; i < n; i++) { const a = R(0, 6.28), r = Math.sqrt(rnd()), s = R(.07, .17) * (.7 + w * .4), c = pick(needles); to.push([add(p, [Math.cos(a) * r * w, R(-.5, 1) * h * (1.15 - r), Math.sin(a) * r * w]), s, [0, 0, 0], s * R(1.3, 2.1), c[0], c[1], c[0], c[1], c[2] * .9, .02 + .58 * rnd(), 3, rnd()]); } };
   const pine = (h) => {
     const to = [], n = 11, lean = [R(-.1, .1), 1, R(-.1, .1)], T = crooked([0, -.15, 0], lean, h * .5, n >> 1, .07, .02), T2 = crooked(T.at(-1), [R(-.22, .22), 1, R(-.22, .22)], h * .5, n - (n >> 1), .17, .1), P = [...T, ...T2.slice(1)], r0 = .034 * h + .02; stroke(to, P, r0, r0 * .3, pick(bark), 0);
-    const at = (t) => { const f = t * (P.length - 1), i = Math.min(f | 0, P.length - 2); return P[i].map((v, k) => mix(v, P[i + 1][k], f - i)); }; let a = R(0, 6.28);
+    let a = R(0, 6.28);
     for (let t = R(.42, .5); t < .98; t += R(.045, .09)) {              // limbs: out, a little down, and up again at the tips, with flat clouds of needles
-      a += 2.4 + R(-.5, .5); const L = h * mix(.27, .09, ease(.45, 1, t)) * R(.6, 1.15), b = crooked(at(t), [Math.cos(a), R(-.1, .25), Math.sin(a)], L, 5, .2, .03), w = r0 * mix(.4, .18, t); stroke(to, b, w, w * .3, pick(limbs), .12);
+      a += 2.4 + R(-.5, .5); const L = h * mix(.27, .09, ease(.45, 1, t)) * R(.6, 1.15), b = crooked(along(P, t), [Math.cos(a), R(-.1, .25), Math.sin(a)], L, 5, .2, .03), w = r0 * mix(.4, .18, t); stroke(to, b, w, w * .3, pick(limbs), .12);
       for (const i of [2, 3, 4]) { const d = add(b[i], b[i - 1], -1), s = crooked(b[i], [d[0] + R(-.3, .3), R(-.05, .4), d[2] + R(-.3, .3)], L * R(.25, .5), 3, .3, .04); stroke(to, s, w * .5, w * .16, pick(limbs), .35); if (rnd() < .5) { const u = crooked(s[2], [R(-1, 1), R(0, .9), R(-1, 1)], L * .22, 2, .3); stroke(to, u, .011, .005, pick(twigs), .7); } }
       if (rnd() < .86) tuft(to, add(b[5], [0, .06, 0]), L * .48, .11 + .05 * h * .3, 12 + L * 11 | 0); if (rnd() < .5) tuft(to, b[3], L * .33, .10, 9);
     }
-    tuft(to, P.at(-1), h * .10, .17, 24); for (let i = 0; i < 9; i++) { const t = R(.1, .45), a2 = R(0, 6.28); stroke(to, crooked(at(t), [Math.cos(a2), R(-.3, .5), Math.sin(a2)], R(.15, .7), 3, .35), .017, .006, pick(limbs), .45); }
+    tuft(to, P.at(-1), h * .10, .17, 24); for (let i = 0; i < 9; i++) { const t = R(.1, .45), a2 = R(0, 6.28); stroke(to, crooked(along(P, t), [Math.cos(a2), R(-.3, .5), Math.sin(a2)], R(.15, .7), 3, .35), .017, .006, pick(limbs), .45); }
     return { to, r: r0 + .16, wide: h * .3 };
   };
   const bare = (h, stems) => {                                          // birch and mountain willow: twisted, bare, with long shoots that all turn up
     const to = [], branch = (p, dir, L, w, level) => {
       const n = level ? 4 : 7, b = crooked(p, dir, L, n, level ? .26 : .20, level ? .10 : .05); stroke(to, b, w, w * (level > 1 ? .3 : .45), level === 0 ? pick(bark) : level === 1 ? pick(limbs) : pick(twigs), [0, .1, .3, .62][level]); if (level > 2) return;
-      const kids = [6, 4, 3][level]; for (let i = 0; i < kids; i++) { const t = mix(level ? .25 : .36, 1, (i + R(.1, .9)) / kids), j = Math.min(t * n | 0, n - 1), q = b[j].map((v, k) => mix(v, b[j + 1][k], t * n - j)), a = i * 2.4 + R(-.6, .6), s = R(.5, 1.1), d = add(b[j + 1], b[j], -1), du = unit(d); branch(q, [du[0] * .5 + Math.cos(a) * s, du[1] * .4 + R(.25, .9), du[2] * .5 + Math.sin(a) * s], L * R(.34, .58), Math.max(w * mix(.62, .35, t), .0045), level + 1); }
+      const kids = [6, 4, 3][level]; for (let i = 0; i < kids; i++) { const t = mix(level ? .25 : .36, 1, (i + R(.1, .9)) / kids), j = Math.min(t * n | 0, n - 1), a = i * 2.4 + R(-.6, .6), s = R(.5, 1.1), d = add(b[j + 1], b[j], -1), du = unit(d); branch(along(b, t), [du[0] * .5 + Math.cos(a) * s, du[1] * .4 + R(.25, .9), du[2] * .5 + Math.sin(a) * s], L * R(.34, .58), Math.max(w * mix(.62, .35, t), .0045), level + 1); }
     };
     for (let i = 0; i < stems; i++) { const a = i * 2.4 + R(0, 1), o = stems > 1 ? .5 : .12; branch([Math.cos(a) * .12 * (stems - 1), -.12, Math.sin(a) * .12 * (stems - 1)], [Math.cos(a) * o, 1, Math.sin(a) * o], h * R(.55, .75) * (i ? R(.6, 1) : 1), .017 * h + .012, 0); }
     return { to, r: .2 + .05 * stems, wide: h * .3 };

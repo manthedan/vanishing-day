@@ -1,6 +1,7 @@
 // Harald Sohlberg, Winter Night in the Mountains. Two round white mountains, one star, black trees like a gate, and a frozen valley you can ski down into.
-import { gl, clamp, mix, ease, random, breathe, textureInSteps } from '../../engine/gl.js';
-import { quality } from '../../engine/world.js';
+import { gl, clamp, mix, ease, random, breathe, sampled, cards, glaze, solid } from '../../engine/gl.js';
+import { quality, ring } from '../../engine/world.js';
+import { vec } from '../../engine/brush.js';
 const rest = () => new Promise((ok) => setTimeout(ok));                 // let the visitor's next frame through
 import { programs } from './paint.js';
 import { grow } from './wood.js';
@@ -27,39 +28,37 @@ export default {
     w.mine.dome = await w.makeSky({ layers: [[4200, 2.3], [9000, 1.6]], keep: [150, 130], jitter: .3, pull: .8 });
     // Trees keep off the trail, the clearing round the frame, and the painter's own view.
     const onTrail = (x, z) => TRAIL.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < 5), keepOff = (x, z) => onTrail(x, z) || (z < 7 && Math.abs(x) < 2.7 + .10 * Math.max(0, 5 - z) && z > -16) || (Math.abs(x) < 3.6 && z > 1 && z < 7.5);
-    const job = grow(S.trees, D, height, keepOff); let r; while (!(r = job.next()).done) await rest(); Object.assign(w.mine, { sticks: r.value.data }); w.trunks = r.value.trunks; w.wood = [r.value.his, r.value.count]; delete S.trees;
+    const job = grow(S.trees, D, height, keepOff); let r; while (!(r = job.next()).done) await rest(); w.mine.sticks = r.value.data; w.trunks = r.value.trunks; w.wood = [r.value.his, r.value.count]; delete S.trees;
     // Tracks: two grooves and the marks of two poles.
     const t = []; for (let i = 0; i < TRAIL.length - 1; i++) { const [a, b] = TRAIL[i], [e, f] = TRAIL[i + 1], l = Math.hypot(e - a, f - b), nx = -(f - b) / l, nz = (e - a) / l; for (const s of [-.13, .13]) t.push(a + nx * s, b + nz * s, e + nx * s, f + nz * s, .062, 0, .95, (i * .371 + s) % 1); if (i % 5 === 2) { const s = i % 2 ? .46 : -.46; t.push(a + nx * s - .07, b + nz * s, a + nx * s + .07, b + nz * s, .08, 2, .8, i * .17 % 1); } } w.mine.tracks = new Float32Array(t);
     w.prints = new Float32Array(PRINTS * 8); w.state.at = 0;
     // The painter's stars, and the ones that come out later: many small, few large, none in front of the mountains.
     const st = S.stars.flatMap(([x, y, R], i) => [(x - 800) / D.F, (D.HOR - y) / D.F, 1, R, i, 0, (i * .377) % 1, 1]), q = random(77);
-    for (let i = 0; i < 330; i++) { const el = Math.asin(mix(.10, .99, q())), az = q() * 6.283, d2 = [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)], m = q() ** 3; st.push(...d2, 4.5 + 7 * m, 1 + (q() * 7 | 0), 1, q(), .35 + .65 * m); } w.mine.stars = new Float32Array(st);
+    for (let i = 0; i < 330; i++) { const el = Math.asin(mix(.10, .99, q())), az = q() * 6.283, m = q() ** 3; st.push(...vec.aim(az, el), 4.5 + 7 * m, 1 + (q() * 7 | 0), 1, q(), .35 + .65 * m); } w.mine.stars = new Float32Array(st);
   },
-  async build(w, { buffer, texture, unpack, addTexture, UNIT }) {
+  async build(w, { buffer, addTexture, hang, UNIT }) {
     const fine = gl.getExtension('OES_texture_float_linear'), t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texStorage2D(gl.TEXTURE_2D, 1, fine ? gl.RG32F : gl.RG16F, N, N);
     for (let y = 0; y < N; y += 128) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, N, 128, gl.RG, gl.FLOAT, w.field, y * N * 2); await breathe(3); }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); addTexture(UNIT.uExtra, t);
-    for (const [k, u] of [['land', UNIT.uExtra2], ['stars', UNIT.uExtra3]]) { const i = await unpack(w.files[k]); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); addTexture(u, await textureInSteps(i)); i.close?.(); await breathe(1); }
+    sampled(gl.LINEAR); addTexture(UNIT.uExtra, t); await hang('uExtra2', 'land'); await hang('uExtra3', 'stars');
     const m = w.mine; for (const [k, d, l] of [['skyc', m.sky, [4, 4]], ['landc', m.land, [4, 4]], ['dome', m.dome, [4, 4, 1]], ['stars', m.stars, [4, 4]], ['sticks', m.sticks, [4, 4, 4, 4]], ['tracks', m.tracks, [4, 4]]]) { w.B[k] = buffer(d, l, true); await breathe(1); }
-    w.B.prints = buffer(w.prints, [4, 4], true, gl.DYNAMIC_DRAW); w.B.none = buffer(new Float32Array(4), [4], false);
+    w.B.prints = buffer(w.prints, [4, 4], true, gl.DYNAMIC_DRAW);
   },
-  uniforms(u, w) { if (u.uAur) gl.uniform1f(u.uAur, w.state.aurora ?? 0); },
+  uniforms: (u, w) => ({ uAur: w.state.aurora ?? 0 }),
 
   draw(w, V) {
-    const { P, B } = w, quads = (b, n = b.n) => { gl.bindVertexArray(b.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); }, glaze = (a, b) => { gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(a, b); gl.depthMask(false); }, solid = () => { gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); };
-    const deep = V.t > .3, aurora = w.state.aurora ?? 0; let u;
-    glaze(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); if (deep) { w.use(P.dome, V); quads(B.dome); } u = w.use(P.strokes, V); gl.uniform1f(u.uSoft, 1); quads(B.skyc);
-    if (aurora > .003 && deep) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); u = w.use(P.lights, V); gl.uniform1i(u.uEach, 420); gl.bindVertexArray(B.none.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1260); }
-    gl.blendFunc(gl.ONE, gl.ONE); w.use(P.stars, V); quads(B.stars, aurora > .003 ? B.stars.n : 8);
+    const { P, B } = w, deep = V.t > .3, aurora = w.state.aurora ?? 0, lit = aurora > .003;
+    glaze(); if (deep) { w.use(P.dome, V); cards(B.dome); } w.use(P.strokes, V, { uSoft: 1 }); cards(B.skyc);
+    if (lit && deep) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); w.use(P.lights, V, { uEach: 420 }); cards(null, 1260); }
+    gl.blendFunc(gl.ONE, gl.ONE); w.use(P.stars, V); cards(B.stars, lit ? B.stars.n : 8);
     if (deep) {
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); u = w.use(P.lay, V); const small = Math.round(quality.cells * .8), large = Math.round(quality.cells * 1.4); gl.bindVertexArray(B.none.a); 
-      for (let l = 8, r = 2.2 * 2 ** 8; l >= 0; l--, r /= 2) { const M = l > 4 ? large : small; gl.uniform1i(u.uN, 2 * M + 2); gl.uniform1i(u.uLevel, l); gl.uniform1f(u.uCell, r / M); gl.uniform1f(u.uR0, r / 2); gl.uniform1f(u.uR1, r); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, (2 * M + 2) ** 2); }
-      w.use(P.tracks, V); quads(B.tracks); if (w.state.at) quads(B.prints, Math.min(w.state.at, PRINTS));
+      glaze(); w.use(P.lay, V); const small = Math.round(quality.cells * .8), large = Math.round(quality.cells * 1.4);
+      for (let l = 8, r = 2.2 * 2 ** 8; l >= 0; l--, r /= 2) ring(P.lay, l, r, l > 4 ? large : small);
+      w.use(P.tracks, V); cards(B.tracks); if (w.state.at) cards(B.prints, Math.min(w.state.at, PRINTS));
     }
-    solid(); u = w.use(P.strokes, V); gl.uniform1f(u.uSoft, 0); quads(B.landc);
-    u = w.use(P.sticks, V); gl.uniform1f(u.uFull, 26 * quality.cells / 64); quads(B.sticks, deep ? B.sticks.n : w.wood[0]);
-    if (deep) { glaze(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); w.use(P.drift, V); quads(B.none, 420); solid(); }
+    solid(); w.use(P.strokes, V, { uSoft: 0 }); cards(B.landc);
+    w.use(P.sticks, V, { uFull: 26 * quality.cells / 64 }); cards(B.sticks, deep ? B.sticks.n : w.wood[0]);
+    if (deep) { glaze(); w.use(P.drift, V); cards(null, 420); solid(); }
   },
 
   // ---------- what happens ----------
