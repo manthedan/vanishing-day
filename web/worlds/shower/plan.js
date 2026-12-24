@@ -11,7 +11,8 @@ const smax = (a, b, k) => { const h = clamp(.5 + .5 * (a - b) / k, 0, 1); return
 // ---------- the bridge: s metres along it, v metres across it (0 = the edge nearer the painter) ----------
 const table = (rows) => (x) => { let i = 0; while (i < rows.length - 2 && rows[i + 1][0] < x) i++; const p = (k) => rows[clamp(k, 0, rows.length - 1)], [a, b, c, d] = [p(i - 1), p(i), p(i + 1), p(i + 2)], h = c[0] - b[0], u = clamp((x - b[0]) / h, 0, 1), m = (l, r) => (r === l ? 0 : (r[1] - l[1]) / (r[0] - l[0]) * h); return (2 * u ** 3 - 3 * u * u + 1) * b[1] + (u ** 3 - 2 * u * u + u) * m(a, c) + (3 * u * u - 2 * u ** 3) * c[1] + (u ** 3 - u * u) * m(b, d); };
 const ARCH = [[0, -5.85], [10, -5.92], [12, -5.95], [14, -6.02], [16, -6.11], [18, -6.23], [20, -6.41], [22, -6.72], [24, -7.13], [26, -7.58], [28, -8.02], [30, -8.46], [32, -8.80], [33.6, -8.94], [35, -8.96]];      // deck height by distance from the middle, read off both railings
-const deck = table(ARCH); export const arch = (s) => deck(Math.abs(s - MID));
+const deck = table(ARCH);
+export const arch = (s) => deck(Math.abs(s - MID));
 const LOW = table([[-1, .66], [2, .60], [5, .55], [8, .50], [12, .485], [22, .52]]), HIGH = table([[-1, .76], [4, .74], [6, .64], [8, .65], [11, .72], [14, .61], [22, .58]]);     // the railing nearer the painter is a little lower than the other
 export const rail = (s, v) => { const near = (v > WIDE / 2) === (s > MID), t = s > MID ? 2 * MID - s : s; return (near ? LOW : HIGH)(t); };
 export const bridge = (x, z) => { const a = x - P0[0], b = z - P0[1]; return [a * U[0] + b * U[1], a * N[0] + b * N[1]]; };

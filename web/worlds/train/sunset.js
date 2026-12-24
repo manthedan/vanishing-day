@@ -3,16 +3,13 @@ import { breathe } from '../../engine/gl.js';
 import { VIEW, SUNWARD, WATER, terrain } from './place.js';
 import { bristles, comesAndGoes, corner, inputs, soFar } from '../../engine/shaders.js';
 const { sin, cos } = Math, F2 = (v) => v.toFixed(5), RIGHT = [cos(SUNWARD), 0, -sin(SUNWARD)], AHEAD = [sin(SUNWARD), 0, cos(SUNWARD)];
-export class Sunset {
-  constructor() { this.split = 2 / 3; this.sail = 0; }
-  async read({ d: p }) {                                 // the strokes come packed in a picture, three pixels each (see build_sunset.py)
-    const rows = []; for (let i = 0; i < p.length; i += 12) { if (!(i % 24576)) await breathe(); const [a, b, c, e, f, g, h, k] = [p[i], p[i + 1], p[i + 2], p[i + 4], p[i + 5], p[i + 6], p[i + 8], p[i + 9]]; if (f) rows.push([(a << 4 | b >> 4) / 4095 * 1600, ((b & 15) << 8 | c) / 4095 * 1200, e / 255 * Math.PI, f * 1.2, g / 4, 4 * 110 ** (h / 255), k >> 3, k & 3, k >> 2 & 1]); }
- const pile = Array.from({ length: 80 }, () => []); for (const q of rows) pile[(q[8] ? 0 : 40) + [0, 1, 4, 3, 2][q[6]] * 8 + q[7]].push(q);       // no depth is written: later strokes simply lie over earlier ones
-    await breathe(); const d = this.data = new Float32Array(rows.length * 8); let i = 0; for (const list of pile) for (const [x, y, a, l, w, z, g, layer, src] of list) { if (!(i & 4095)) await breathe(); d.set([x, y, a, l, w, z, g, layer + 4 * src], i++ * 8); } return this;
-  }
-  step(dt, s) { if (s.open <= 0) this.sail = 0; else this.sail += dt * s.open; }
-  uniforms(u, gl, s) { gl.uniform1f(u.uSplit, this.split); gl.uniform1f(u.uSail, this.sail); }
-  static shader(sh, D, air) { return [sh.common(D, terrain) + air + `
+export async function strokesOf({ d: p }) {                                 // they come packed in a picture, three pixels each (see build_sunset.py)
+  const rows = []; for (let i = 0; i < p.length; i += 12) { if (!(i % 24576)) await breathe(); const [a, b, c, e, f, g, h, k] = [p[i], p[i + 1], p[i + 2], p[i + 4], p[i + 5], p[i + 6], p[i + 8], p[i + 9]]; if (f) rows.push([(a << 4 | b >> 4) / 4095 * 1600, ((b & 15) << 8 | c) / 4095 * 1200, e / 255 * Math.PI, f * 1.2, g / 4, 4 * 110 ** (h / 255), k >> 3, k & 3, k >> 2 & 1]); }
+  const pile = Array.from({ length: 80 }, () => []); for (const q of rows) pile[(q[8] ? 0 : 40) + [0, 1, 4, 3, 2][q[6]] * 8 + q[7]].push(q);       // no depth is written: later strokes simply lie over earlier ones
+  await breathe(); const d = new Float32Array(rows.length * 8); let i = 0; for (const list of pile) for (const [x, y, a, l, w, z, g, layer, src] of list) { if (!(i & 4095)) await breathe(); d.set([x, y, a, l, w, z, g, layer + 4 * src], i++ * 8); }
+  return d;
+}
+export const sunset = (sh, D, air) => [sh.common(D, terrain) + air + `
 ${inputs(2)}      // centre, angle, length | width, depth, group, layer
 uniform float uSail; out vec2 vUV, vQ; out float vG, vSeed, vAsp, vSoft;
 const vec3 AHEAD = vec3(${AHEAD.map(F2)}), RIGHT = vec3(${RIGHT.map(F2)}), V0 = vec3(${VIEW[0]}., ${F2(WATER + 2.7)}, ${VIEW[1]}); const float F2 = 1024., HOR2 = 885.; const vec2 SIZE = vec2(1600., 1191.);
@@ -35,5 +32,4 @@ void main() {
   float m = min(((1. - abs(vQ.x)) * vAsp - .55 * br) * 2., (1. - abs(vQ.y) - .22 * br2) * 2.); ${soFar}
   float a = clamp(m / max(fwidth(m), .02) + .5, 0., 1.) * vSoft; if (a < .03) discard;
   vec2 q = vUV.x > 1.5 ? vec2((vUV.x - 2.) * .5, mix(uSplit, 1., vUV.y)) : vec2(vUV.x, vUV.y * uSplit); vec3 c = texture(uExtra3, q).rgb; c = mix(vec3(dot(c, vec3(.3, .55, .15))), c, 1.12) * 1.10; o = vec4(mix(c, vHaze.rgb, vHaze.a), a);
-}`]; }
-}
+}`];

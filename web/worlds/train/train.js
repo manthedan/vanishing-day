@@ -1,17 +1,17 @@
 // The train, built from Turner's strokes: an engine of the Firefly class, its tender, and open carriages full of people. It stands where he painted it, 37 m off, and is slid along the rails from there.
 // Local measures: s = metres to the right of the middle of the track, y = above the rails, q = metres back from the engine's front.
 import { TX, RAIL } from './place.js';
-import { vec } from '../../engine/brush.js';
+import { mix, lerp } from '../../engine/gl.js';
 export const HOME = 37, MID = 6.6, LENGTH = 74;
-const P = (s, y, q) => [MID + s + TX * (HOME + q), RAIL + y, HOME + q], mix = (a, b, t) => a + (b - a) * t, lerp = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
+const P = (s, y, q) => [MID + s + TX * (HOME + q), RAIL + y, HOME + q];
 const BLACK = [20, 18, 19], SOOT = [40, 34, 32], RED = [150, 34, 26], FIRE = [246, 226, 168], AMBER = [216, 120, 44], BRASS = [150, 118, 60], GREEN = [58, 58, 34];
 export function* buildTrain(b) {
   const r = b.rnd, dark = ['face', 'wall'], hot = ['sky_light', 'track_light'], red = ['cope'], O = { hidden: false, pull: .92 };
   const quad = (o, u, v, L, colour, groups, more = {}) => b.face(o, u, v, { L, colour, groups, dir: () => [1, .1], ...O, ...more });
   // A box from q0 to q1: sides, ends and top
   const box = (s0, s1, y0, y1, q0, q1, L, colour, groups, more) => {
-    quad(P(s0, y0, q0), [TX * (q1 - q0), 0, q1 - q0], [0, y1 - y0, 0], L, colour, groups, more); quad(P(s1, y0, q0), [TX * (q1 - q0), 0, q1 - q0], [0, y1 - y0, 0], L, colour, groups, more);
-    quad(P(s0, y0, q0), [s1 - s0, 0, 0], [0, y1 - y0, 0], L, colour, groups, more); quad(P(s0, y0, q1), [s1 - s0, 0, 0], [0, y1 - y0, 0], L, colour, groups, more); quad(P(s0, y1, q0), [s1 - s0, 0, 0], [TX * (q1 - q0), 0, q1 - q0], L, colour, groups, more);
+    const wide = [s1 - s0, 0, 0], high = [0, y1 - y0, 0], long = [TX * (q1 - q0), 0, q1 - q0];
+    for (const [o, u, v] of [[P(s0, y0, q0), long, high], [P(s1, y0, q0), long, high], [P(s0, y0, q0), wide, high], [P(s0, y0, q1), wide, high], [P(s0, y1, q0), wide, long]]) quad(o, u, v, L, colour, groups, more);
   };
   // A barrel lying along the track
   const barrel = (q0, q1, R, yc, L, colour, groups) => { const W = .17, n = 2 * Math.PI * R * (q1 - q0) * 3.4 / (L * W); for (let i = 0; i < n; i++) { const a = r() * 6.283, l = L * (.6 + .7 * r()), q = mix(q0 + l * .35, q1 - l * .35, r()), k = [Math.cos(a), Math.sin(a), 0]; b.stroke(P(k[0] * R, yc + k[1] * R, q), [TX + (r() - .5) * .05, (r() - .5) * .05, 1], l, { W, n: k, groups, rgb: colour(k[1]), ...O }); } };
@@ -19,7 +19,6 @@ export function* buildTrain(b) {
   const hoop = (q, R, yc, W, colour, groups) => { const n = Math.ceil(6.283 * R / .2) * 2; for (let i = 0; i < n; i++) { const a = i / n * 6.283, k = [Math.cos(a), Math.sin(a), 0]; b.stroke(P(k[0] * R, yc + k[1] * R, q + (r() - .5) * .04), [-k[1], k[0], 0], .34 + .16 * r(), { W, n: k, groups, rgb: colour(k[1]), rank: r() * .6, ...O }); } };
   const disc = (s, yc, q, R, colour, L = .5) => { const n = R * R * 34; for (let i = 0; i < n; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * R, rim = d > R * .78; if (!rim && r() < .45 && Math.abs(Math.sin(a * 4)) > .35) continue; b.stroke(P(s, yc + Math.sin(a) * d, q + Math.cos(a) * d), rim ? [0, Math.cos(a), -Math.sin(a)] : [0, Math.sin(a), Math.cos(a)], L * (.6 + .5 * r()), { n: [s < 0 ? -1 : 1, 0, 0], groups: dark, rgb: colour(rim), ...O }); } };
   // ---------- the engine ----------
-  const smoky = (k) => lerp(SOOT, [96, 84, 70], Math.max(0, k) * .5 * r());
   for (let i = 0; i < 90; i++) b.stroke(P((r() * 2 - 1) * .85, .78 + .3 * r(), .02 + .1 * r()), [1, (r() - .5) * .06, 0], .6 + .4 * r(), { W: .13, n: [0, 0, -1], groups: red, rgb: lerp(r() < .3 ? [96, 24, 20] : RED, AMBER, r() ** 3 * .6), ...O }); for (const s of [-.75, .75]) for (let i = 0; i < 14; i++) { const a = r() * 6.28; b.stroke(P(s + Math.cos(a) * .14, .93 + Math.sin(a) * .14, -.28), [-Math.sin(a), Math.cos(a), 0], .2, { W: .1, n: [0, 0, -1], groups: dark, rgb: lerp(BLACK, [140, 126, 100], r() ** 3), ...O }); } box(-1.05, 1.05, .55, 1.05, .25, 6.2, .8, () => lerp(BLACK, SOOT, r()), dark);
   // its face: a black arch, red at the edges, the fire behind it. Turner put the fire in front, where nobody could have seen it; so it is
   for (let i = 0; i < 620; i++) {

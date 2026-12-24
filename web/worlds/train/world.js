@@ -1,16 +1,17 @@
 // J. M. W. Turner, Rain, Steam and Speed. A railway bridge over the Thames in a storm of paint, and a train that is really coming.
-import { clamp, mix, ease, random, breathe, textureInSteps, texture as makeTexture } from '../../engine/gl.js';
+import { gl, clamp, mix, ease, breathe, refill, cards, glaze, solid } from '../../engine/gl.js';
 import { Brush } from '../../engine/brush.js';
 import * as at from './place.js';
-import { patch, air, soften, cutout } from './paint.js';
-import { quality } from '../../engine/world.js';
+import { air, soften, cutout } from './paint.js';
+import { swap } from '../../engine/shaders.js';
+import { quality, rings } from '../../engine/world.js';
 import { buildTrain, HOME, MID, LENGTH } from './train.js';
 import { Weather, veilShader, rainShader, MOST } from './weather.js';
 import { buildLand } from './build.js';
-import { Sunset } from './sunset.js';
+import { strokesOf, sunset } from './sunset.js';
 import { pictures } from '../../museum.js';
 const { TX, WATER, RAIL, VIEW, SUNWARD } = at, SUN = [Math.sin(SUNWARD), 0, Math.cos(SUNWARD)];
-let S0 = null, low = false, shake = 0;                                   // the visitor, whether they stand below the bridge, how much it trembles
+let low = false, shake = 0;                                              // whether the visitor stands below the bridge, how much it trembles
 
 const sound = { wind: .55, rain: .8, water: .5, leaves: 0 };
 export default {
@@ -23,7 +24,7 @@ export default {
     vec3 v = X - uP; float d = length(v); vec3 c = onBridge(X.xz) && uP.y > -1.2 ? vec3(.47, .39, .27) : vec3(.48, .40, .27); if (wet(X.xz) > 0. && !(onBridge(X.xz) && uP.y > -1.2)) { vec3 r = v / d; c = mix(skyAt(normalize(vec3(r.x, max(-r.y, .02) + .05, r.z))), vec3(.60, .54, .39), mix(.62, .3, smoothstep(6., 90., d)) * (1. - .8 * uOpen)) * 1.05; }
     return mix(c, skyAt(normalize(vec3(v.x, .06 * d * (1. - .8 * smoothstep(100., 240., d)), v.z))), max(.85 * (1. - exp(-d / 130.)), smoothstep(110., 235., d)));
   }`,
-  background: (D, def, sh) => { const [v, f] = sh.background(D, def); return [v, patch(f, ['uniform sampler2D uPaint, uSky, uGround, uExtra;', 'uniform sampler2D uPaint, uSky, uGround, uExtra4; uniform float uOpen; uniform vec4 uSun;'],
+  background: (D, def, sh) => { const [v, f] = sh.background(D, def); return [v, swap(f, ['uniform sampler2D uPaint, uSky, uGround, uExtra;', 'uniform sampler2D uPaint, uSky, uGround, uExtra4; uniform float uOpen; uniform vec4 uSun;'],
     ['return textureLod(uSky, vec2(a.x, clamp(a.y, .004, .99) * .5), 0.).rgb;', 'a.y = clamp(a.y, .004, .985) * .5; vec3 c = textureLod(uSky, a, 0.).rgb; if (uOpen > 0.) { float q = dot(normalize(d.xz + 1e-5), uSun.xz); c = mix(c, textureLod(uExtra4, a, 0.).rgb, smoothstep(0., 1., uOpen * 2.7 - (1. - q) * .85) * mix(.72, 1., .5 + .5 * q)); } return c;'])]; },
   lay: at.land + `
   const float TX = ${TX};
@@ -67,50 +68,54 @@ export default {
   }`,
 
   async setup(w) {
-    S0 = null; low = false; const px = await w.pixels('sky'), dusk = await w.pixels('dusk'), s = w.state; s.weather = new Weather(w.scene, px, dusk); await breathe(1); s.sunset = await new Sunset().read(await w.pixels('temRows')); this.reset(w); await breathe(1);
+    const px = await w.pixels('sky'), dusk = await w.pixels('dusk'), s = w.state; s.weather = new Weather(w.scene, px, dusk); await breathe(1); s.sunset = { split: 2 / 3, sail: 0, data: await strokesOf(await w.pixels('temRows')) }; this.reset(w); await breathe(1);
     // the train: strokes of its own, drawn wherever the train is
     const b = new Brush(w.scene.atlas, { seed: 5 }); for (const _ of buildTrain(b)) await breathe(); s.trainData = b.data; await breathe(1); const m = new Brush(w.scene.atlas, { seed: 9 }); s.movers = buildMovers(m); s.moverBase = m.data; s.moverData = m.data; await breathe(1);
     // the train as Turner painted it
     const e = w.files.engineRows, c = s.cutout = new Float32Array(e.rows.length * 8); e.rows.forEach(([x, y, a, l, wd, z, k], i) => c.set([x, y, a, l, wd, z, 16, k], i * 8)); s.box = e.box;
     w.spriteData = new Float32Array(12);
-    // veils, steam and rain are half transparent, so they go on last, over everything the engine draws
-    if (!w.rainy) { w.rainy = true; const base = w.draw; w.draw = function (V) { base.call(this, V); drawAir(this, V); }; }
   },
-  solids: (b, w) => buildLand(b, w),
+  solids: buildLand,
   sky: { keep: [330, 130], layers: [[5200, 1.9], [13000, 1.25]], size: 1.15, pull: .8, jitter: .4 }, skyFollow: [6, 40],
-  programs: (D, def, sh, R) => ({ ...soften(sh, D, def, R), cutout: cutout(sh, D, def), veil: veilShader(sh, D), rain: rainShader(sh, D, air), sunset: Sunset.shader(sh, D, air) }),
-  async build(w, { gl, UNIT, texture, buffer, unpack, addTexture }) {
-    const s = w.state, T = async (k, unit, o) => { const i = await unpack(w.files[k]); addTexture(unit, await textureInSteps(i, o)); i.close?.(); await breathe(1); };
-    await T('veils', UNIT.uExtra); await T('engine', UNIT.uExtra2); await T('tem', UNIT.uExtra3); await T('dusk', UNIT.uExtra4, { mips: false, wrapX: gl.REPEAT });
+  programs: (D, def, sh, R) => ({ ...soften(sh, D, def, R), cutout: cutout(sh, D, def), veil: veilShader(sh, D), rain: rainShader(sh, D, air), sunset: sunset(sh, D, air) }),
+  async build(w, { UNIT, texture, buffer, hang }) {
+    const s = w.state; await hang('uExtra', 'veils'); await hang('uExtra2', 'engine'); await hang('uExtra3', 'tem'); await hang('uExtra4', 'dusk', { mips: false, wrapX: gl.REPEAT });
     await breathe(1); w.B.train = buffer(s.trainData, [4, 4, 4, 4], true); w.B.movers = buffer(s.moverData, [4, 4, 4, 4], true, gl.DYNAMIC_DRAW); w.B.cutout = buffer(s.cutout, [4, 4], true); w.B.veil = buffer(new Float32Array(MOST * 12), [4, 4, 4], true, gl.DYNAMIC_DRAW); await breathe(1); w.B.sunset = buffer(s.sunset.data, [4, 4], true); await breathe(1);
-    w.P.heaven = w.P.sky; w.B.heaven = w.B.sky; delete w.P.sky;                 // the storm is not laid by the engine but in drawAir, as half-transparent sweeps
-    if (w.thumb) w.tex.unshift([UNIT.uImg, makeTexture(w.thumb)]);                    // painting.jpg has lost its train and its boat, so the closed picture in the hall is the untouched one
+    w.P.heaven = w.P.sky; w.B.heaven = w.B.sky; delete w.P.sky;                 // the storm is not laid by the engine but in late, as half-transparent sweeps
+    if (w.thumb) w.tex.unshift([UNIT.uImg, texture(w.thumb)]);                    // painting.jpg has lost its train and its boat, so the closed picture in the hall is the untouched one
   },
-  uniforms(u, w, V, gl) {
-    const s = w.state; if (u.uOpen) gl.uniform1f(u.uOpen, V.mode ? s.open : 0); if (u.uSun) gl.uniform4f(u.uSun, ...SUN, 0); if (u.uFlash) gl.uniform1f(u.uFlash, V.mode ? s.flash : 0); if (u.uMove) gl.uniform3f(u.uMove, 0, 0, 0); 
-    if (u.uFire) gl.uniform4f(u.uFire, MID + TX * (HOME + s.dz - 1.2), RAIL + 1.5, HOME + s.dz - 1.2, s.phase === 'home' ? 0 : s.fire);
+  uniforms(u, w, V) {
+    const s = w.state, z = HOME + s.dz - 1.2;
+    return { uOpen: V.mode ? s.open : 0, uSun: [...SUN, 0], uFlash: V.mode ? s.flash : 0, uMove: [0, 0, 0], uFire: [MID + TX * z, RAIL + 1.5, z, s.phase === 'home' ? 0 : s.fire], uSoft: 0, uSplit: s.sunset.split, uSail: s.sunset.sail };
   },
-  draw(w, V, gl) {
-    const s = w.state, inst = (b) => { gl.bindVertexArray(b.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b.n); };
-    if (V.t > .3) {
-      if (s.phase !== 'gone' && s.paint < 1) { const u = w.use(w.P.train, V); gl.uniform3f(u.uMove, TX * s.dz, 0, s.dz); gl.uniform1f(u.uFull, 40); gl.uniform1f(u.uLaid, 1 - s.paint); inst(w.B.train); }
-      const u = w.use(w.P.solids, V); gl.uniform1f(u.uFull, 60); gl.bindBuffer(gl.ARRAY_BUFFER, w.B.movers.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, s.moverData); inst(w.B.movers);
-    }
-    if (s.first && s.phase !== 'gone' && s.paint > .01) { const u = w.use(w.P.cutout, V); gl.uniform1f(u.uShow, s.paint); gl.uniform3f(u.uMove, TX * s.dz, 0, s.dz); gl.uniform4fv(u.uBox, s.box); inst(w.B.cutout); }
+  // The train, wherever it is now, as far as its strokes have taken the place of Turner's own engine.
+  drawTrain(w, V, more) { const s = w.state; if (s.phase === 'gone' || s.paint >= 1) return; w.use(w.P.train, V, { uMove: [TX * s.dz, 0, s.dz], uLaid: 1 - s.paint, ...more }); cards(w.B.train); },
+  draw(w, V) {
+    const { state: s, P, B } = w; if (V.t > .3) { this.drawTrain(w, V, { uFull: 40 }); w.use(P.solids, V, { uFull: 60 }); refill(B.movers, s.moverData); cards(B.movers); }
+    if (s.first && s.phase !== 'gone' && s.paint > .01) { w.use(P.cutout, V, { uShow: s.paint, uMove: [TX * s.dz, 0, s.dz], uBox: s.box }); cards(B.cutout); }
+  },
+  // Veils, steam and rain are half transparent, so they go on last, over everything the engine draws.
+  late(w, V) {
+    if (V.t <= .6) return; const { state: s, P, B } = w, inside = V.mode === 1, z = HOME + s.dz;
+    const air = inside ? 1 : ease(.3, 3.1, V.pos[2] / w.D.K);              // from his spot to the frame the weather comes up, so that stepping over changes nothing
+    glaze(); w.use(P.heaven, V, { uSoft: .9 }); cards(B.heaven); if (inside && s.open > .001) { w.use(P.sunset, V); cards(B.sunset); }
+    w.use(P.ground, V, { uCov: quality.cover * .42, uSoft: .5 }); rings(P.ground, 9); w.use(P.solids, V, { uFull: 14, uSoft: .42 }); cards(B.solids); this.drawTrain(w, V, { uFull: 20, uSoft: .4 });       // the second coat
+    const n = s.weather.gather(V, w.time, { flash: s.flash, open: s.open, air, fire: s.phase === 'run' ? [MID + TX * z, RAIL + 1.7, z, s.fire] : null });
+    if (n) { refill(B.veil, s.weather.data, n * 12); w.use(P.veil, V); cards(B.veil, n); } if (s.open < .97) { w.use(P.rain, V); cards(B.veil, Math.round(720 * (1 - .9 * s.open))); } solid();
   },
 
-  reset(w) { const s = w.state; Object.assign(s, { phase: 'home', dz: 0, v: 0, first: true, paint: 1, inside: 0, away: 9, gone: 0, passed: 0, fire: 0, flash: 0, open: 0, waited: 0, since: 0, hare: { x: 0, z: 17, home: true }, t: 0 }); if (s.weather) s.weather.puffs = []; low = false; shake = 0; S0 = null; },
+  reset(w) { Object.assign(w.state, { phase: 'home', dz: 0, v: 0, first: true, paint: 1, inside: 0, away: 9, gone: 0, passed: 0, fire: 0, flash: 0, open: 0, waited: 0, since: 0, hare: { x: 0, z: 17, home: true }, t: 0 }); w.state.weather.puffs = []; low = false; shake = 0; },
   enter() { low = false; },                                              // over the frame you come onto the bridge, whatever was last time
   walk(x, z, S, w) {
-    S0 = S; const s = w.state; if (S.z < at.ZC - .01 && z < at.ZC - .01 && S.world !== w) return [x, z];
-    const near = s.phase === 'run' && HOME + s.dz < S.z + 70 && HOME + s.dz + LENGTH > S.z - 6, inn = [Math.max(-71, Math.min(87, S.x)), S.z];
+    const s = w.state; if (S.z < at.ZC - .01 && z < at.ZC - .01 && S.world !== w) return [x, z];
+    const near = s.phase === 'run' && HOME + s.dz < S.z + 70 && HOME + s.dz + LENGTH > S.z - 6, inn = [clamp(S.x, -71, 87), S.z];
     if (S.z > at.Z1 || S.z < at.Z0) low = at.ground(S.x, S.z) < -6; else if (S.x > at.STAIR.x0 && S.x < at.STAIR.x1) { if (S.z > 27.4) low = true; else if (S.z > 26.5) low = false; }
     const here = at.level(S.x, S.z, low), ok = (a, b) => { const lo = b > at.Z1 || b < at.Z0 ? at.ground(a, b) < -6 : onEdge(a, b, low); return at.allowed(a, b, lo, near) && Math.abs(at.level(a, b, lo) - here) < 1.25 * Math.hypot(a - S.x, b - S.z) + .4; };
     if (!ok(S.x, S.z)) return [x, z].every(Number.isFinite) && at.allowed(x, z, low, near) ? [x, z] : home(S, x, z, low, near);       // put down somewhere odd: never hold them there
     if (ok(x, z)) return [x, z]; if (ok(x, S.z)) return [x, S.z]; if (ok(S.x, z)) return [S.x, z]; const L = Math.hypot(x - S.x, z - S.z), a = Math.atan2(z - S.z, x - S.x); for (const t of [.5, -.5, 1, -1]) { const p = [S.x + Math.cos(a + t) * L * .7, S.z + Math.sin(a + t) * L * .7]; if (ok(...p)) return p; } return inn;
   },
   step(w, dt, me, calm) {
-    const s = w.state, wx = s.weather; s.t += dt; if (S0 && me) low = low; s.sound = sound;
+    const s = w.state, wx = s.weather; s.t += dt; s.sound = sound;
     if (me) { s.inside += dt; s.away = 0; } else { s.away += dt; if (s.away > 1 && s.phase !== 'home' && s.inside) this.reset(w); }
     // ---- the train
     if (s.phase === 'home' && me && s.inside > .5) { s.phase = 'run'; s.v = 0; }
@@ -128,7 +133,7 @@ export default {
     const loud = me && run ? Math.exp(-Math.abs(me.z - nose - 14) / 34) * (1 - ease(10, 70, Math.abs(me.x - MID))) : 0; sound.wind = .5 + 2.2 * loud; sound.leaves = 1.6 * loud; sound.rain = .85 * (1 - .92 * s.open); sound.water = me && me.y < -6 ? 1 : .4;
     // ---- wait on the bank, after it has passed, and the storm opens
     const bank = me && me.y < -7.5 && me.z < 34.5 && me.x < 0, spot = me ? Math.hypot(me.x - VIEW[0], me.z - VIEW[1]) : 99; if (bank && (s.passed || (run && nose < me.z - 30))) s.waited = Math.min(10, s.waited + dt * (spot < 14 ? 1 : .35)); else if (!bank) s.waited = Math.max(0, s.waited - dt);
-    const want = s.waited > 3 ? 1 : 0; s.open = clamp(s.open + dt * (want ? 1 / 15 : bank ? 0 : -1 / 12), 0, 1); s.sunset.step(dt, s);
+    const want = s.waited > 3 ? 1 : 0; s.open = clamp(s.open + dt * (want ? 1 / 15 : bank ? 0 : -1 / 12), 0, 1); s.sunset.sail = s.open > 0 ? s.sunset.sail + dt * s.open : 0;
     s.movers(s, w, me, dt, calm);
     const [bx, by, bw, bh] = w.scene.boat, z = 14 * w.D.F / (by - w.D.HOR), k = Math.min(1, s.inside / 8), f = w.D.F, sx = bw / f * z, sy = bh / f * z; w.spriteData.set([(bx - 800) / f * z + k * (1.5 * Math.sin(s.t * .05)), (s.far ? -300 : WATER + sy / 2) + k * .05 * Math.sin(s.t * 1.1), z, 0, sx, sy, k * .04 * Math.sin(s.t * .8), 1, ...w.scene.sprites[0].uv]); w.updateSprites();
   },
@@ -138,30 +143,10 @@ const onEdge = (x, z, lo) => (x > at.STAIR.x0 && x < at.STAIR.x1 && z > 26.5 && 
 // Back to the nearest place where one can stand.
 function home(S, x, z, lo, near) { for (let r = .3; r < 14; r += .35) for (let a = 0; a < 6.28; a += .5) { const p = [S.x + Math.cos(a) * r, S.z + Math.sin(a) * r], l = p[1] > at.Z1 || p[1] < at.Z0 ? at.ground(...p) < -6 : lo; if (at.allowed(...p, l, near)) { const k = Math.min(1, .3 / r); return [mix(S.x, p[0], k), mix(S.z, p[1], k)]; } } return [x, z]; }
 
-function drawAir(w, V) {
-  const s = w.state, { gl } = drawAir, inside = V.mode === 1; if (V.t < .6 || !w.P.veil) return;
-  const air = inside ? 1 : ease(.3, 3.1, V.pos[2] / w.D.K);              // from his spot to the frame the weather comes up, so that stepping over changes nothing
-  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
-  if (w.P.heaven && V.t > .6) { const u = w.use(w.P.heaven, V); gl.uniform1f(u.uSoft, .9); gl.bindVertexArray(w.B.heaven.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w.B.heaven.n); }
-  if (inside && s.open > .001) { const u = w.use(w.P.sunset, V); s.sunset.uniforms(u, gl, s); gl.bindVertexArray(w.B.sunset.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w.B.sunset.n); }
-  if (V.t > .6) {                                                       // the second coat
-    let u = w.use(w.P.ground, V); const M = quality.cells; gl.bindVertexArray(emptyArray()); gl.uniform1i(u.uN, 2 * M + 2); gl.uniform1f(u.uCov, quality.cover * .42); gl.uniform1f(u.uSoft, .5);
-    for (let l = 0, R = 1.6; l < 9; l++, R *= 2) { gl.uniform1i(u.uLevel, l); gl.uniform1f(u.uCell, R / M); gl.uniform1f(u.uR0, R / 2); gl.uniform1f(u.uR1, R); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, (2 * M + 2) ** 2); }
-    u = w.use(w.P.solids, V); gl.uniform1f(u.uFull, 14); gl.uniform1f(u.uSoft, .42); gl.bindVertexArray(w.B.solids.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w.B.solids.n);
-    if (s.phase !== 'gone' && s.paint < 1) { u = w.use(w.P.train, V); gl.uniform3f(u.uMove, TX * s.dz, 0, s.dz); gl.uniform1f(u.uFull, 20); gl.uniform1f(u.uLaid, 1 - s.paint); gl.uniform1f(u.uSoft, .4); gl.bindVertexArray(w.B.train.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w.B.train.n); }
-    for (const k of ['ground', 'solids', 'train']) { gl.useProgram(w.P[k].p); gl.uniform1f(w.P[k].u.uSoft, 0); }
-  }
-  const n = s.weather.gather(V, w.time, { flash: s.flash, open: s.open, sun: SUNWARD, air, height: (x, z) => at.ground(x, z), fire: s.phase === 'run' ? [MID + TX * (HOME + s.dz), RAIL + 1.7, HOME + s.dz, s.fire] : null });
-  if (n) { w.use(w.P.veil, V); gl.bindVertexArray(w.B.veil.a); gl.bindBuffer(gl.ARRAY_BUFFER, w.B.veil.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, s.weather.data, 0, n * 12); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); }
-  if (s.open < .97) { w.use(w.P.rain, V); gl.bindVertexArray(w.B.veil.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round(720 * (1 - .9 * s.open))); }
-  gl.disable(gl.BLEND); gl.depthMask(true);
-}
-import { gl } from '../../engine/gl.js'; import { emptyArray } from '../../engine/world.js'; drawAir.gl = gl;
-
 // ---------- small lives: the hare, the dancers on the far bank, the ploughman ----------
 function buildMovers(b) {
   const r = b.rnd, parts = [], add = (name, fn) => { const a = b.out.length / 16; fn((p, d, L, rgb, groups, W = 0) => b.stroke(p, d, L, { W, rgb, groups, hidden: false, pull: .92 })); parts.push({ name, a, z: b.out.length / 16 }); };
-  const fur = [104, 74, 48], lit = [158, 120, 78], dusk = [44, 30, 24], mix = (a, b, t) => a + (b - a) * t;
+  const fur = [104, 74, 48], lit = [158, 120, 78], dusk = [44, 30, 24];
   add('hare', (s) => {                                                  // f forward (z), u up (y), metres
     const g = ['bank', 'track_brown'], back = (f) => .27 + .07 * Math.cos((f + .12) * 7);
     for (let i = 0; i < 34; i++) { const f = -.27 + .52 * r(), t = r(), u = mix(.15, back(f), t); s([(r() - .5) * .14 * (1.2 - t), u, f], [(r() - .5) * .3, .25 - .9 * f * (r() < .7), 1], .17 + .12 * r(), t > .7 ? (r() < .6 ? lit : fur) : t < .14 && r() < .5 ? [176, 150, 114] : r() < .3 ? [78, 54, 38] : fur, g, .095); }

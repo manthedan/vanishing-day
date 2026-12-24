@@ -1,6 +1,6 @@
 // The lie of the land: a river, two banks, a brick bridge with the railway on it, and a timber landing with stairs. The same shapes in JavaScript and in GLSL.
 // A line along the track has X = x - TX z. Heights: water -11.6, meadow about -10.5, rails -2.2, parapet tops -.5, the landing at the frame 0.
-const mix = (a, b, t) => a + (b - a) * t, ease = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+import { mix, ease } from '../../engine/gl.js';
 export const TX = .032812, WATER = -11.6, RAIL = -2.2, PARA = -.5, ZC = 4.8;
 export const Z0 = -22.5, Z1 = 60.5, ARCH = [[-22.5, 1.5], [7, 31], [36.5, 60.5]], PIER = [[1.5, 7], [31, 36.5]], LEFT = [1.5, 2.5], RIGHT = [8, 9.1];   // the bridge: where it starts and ends, its arches, piers and parapets
 export const LAND = { x0: -5.4, x1: 4.9, z0: 1.4, z1: 8.2 }, STAIR = { x0: -1.5, x1: 1.2, z0: 8.2, z1: 27.6, y1: -10.75 }, RAMP = { X0: 2.85, X1: 4.85, a: 8.2, b: 12.8, c: 1.4, d: -3.2 }, JETTY = { x0: -29.4, x1: -26.6, z0: 20.9, z1: 34, y: -10.5 };
@@ -12,17 +12,20 @@ export function ground(x, z) {                                          // witho
   const d = -wet(x, z); let y = -11.9 + 1.3 * ease(-.5, 2.4, d) + .55 * ease(4, 30, d) + .22 * ease(3, 12, d) * Math.sin(x * .13 + 1) * Math.sin(z * .11 + 2);
   if (z < Z0 || z > Z1) y = Math.max(y, RAIL - Math.max(0, Math.abs(x - TX * z - 5.3) - 4.1) * .6); return Math.max(y, WATER);
 }
+const shores = 'n = 29. - .0062 * q * q - .9 * max(0., -p.x - 31.), f = min(58. + (q < 0. ? .022 : -.0045) * q * q, 112. + .15 * max(0., -128. - p.x) + 3. * max(0., p.x + 128.));';
+const offshore = 'min((p.y - n) / length(vec2(1., -.0124 * q + (p.x < -31. ? .9 : 0.))), (f - p.y) / length(vec2(1., p.x < -128. ? .15 : .044 * min(q, 0.))))';
+const meadow = '-11.9 + 1.3 * smoothstep(-.5, 2.4, d) + .55 * smoothstep(4., 30., d) + .22 * smoothstep(3., 12., d) * sin(p.x * .13 + 1.) * sin(p.y * .11 + 2.)';
 export const terrain = `
   float X = p.x - ${TX} * p.y, q = p.x - 3.; bool on = p.y > -22.5 && p.y < 60.5; if (on && uP.y > -1.2 && X > 1.5 && X < 9.1) return -2.2;
-  float n = 29. - .0062 * q * q - .9 * max(0., -p.x - 31.), f = min(58. + (q < 0. ? .022 : -.0045) * q * q, 112. + .15 * max(0., -128. - p.x) + 3. * max(0., p.x + 128.));
-  float d = -min((p.y - n) / length(vec2(1., -.0124 * q + (p.x < -31. ? .9 : 0.))), (f - p.y) / length(vec2(1., p.x < -128. ? .15 : .044 * min(q, 0.))));
-  float y = -11.9 + 1.3 * smoothstep(-.5, 2.4, d) + .55 * smoothstep(4., 30., d) + .22 * smoothstep(3., 12., d) * sin(p.x * .13 + 1.) * sin(p.y * .11 + 2.);
+  float ${shores}
+  float d = -${offshore};
+  float y = ${meadow};
   if (!on) y = max(y, -2.2 - max(0., abs(X - 5.3) - 4.1) * .6); return max(y, -11.6);`;
 export const land = `
-float wet(vec2 p) { float q = p.x - 3., n = 29. - .0062 * q * q - .9 * max(0., -p.x - 31.), f = min(58. + (q < 0. ? .022 : -.0045) * q * q, 112. + .15 * max(0., -128. - p.x) + 3. * max(0., p.x + 128.));
-  return min((p.y - n) / length(vec2(1., -.0124 * q + (p.x < -31. ? .9 : 0.))), (f - p.y) / length(vec2(1., p.x < -128. ? .15 : .044 * min(q, 0.)))); }
+float wet(vec2 p) { float q = p.x - 3., ${shores}
+  return ${offshore}; }
 bool onBridge(vec2 p) { float X = p.x - ${TX} * p.y; return p.y > -22.5 && p.y < 60.5 && X > 1.5 && X < 9.1; }
-float lowland(vec2 p) { float d = -wet(p); return max(-11.9 + 1.3 * smoothstep(-.5, 2.4, d) + .55 * smoothstep(4., 30., d) + .22 * smoothstep(3., 12., d) * sin(p.x * .13 + 1.) * sin(p.y * .11 + 2.), -11.6); }
+float lowland(vec2 p) { float d = -wet(p); return max(${meadow}, -11.6); }
 `;
 
 // ---------- where a body can stand ----------

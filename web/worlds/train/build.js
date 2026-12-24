@@ -1,21 +1,21 @@
 // Everything that stands still: Brunel's brick bridge, the timber landing with its stairs, the jetty, the old road bridge, trees, hills.
 // X is measured across the track (see place.js): a point is X + TX z, y, z.
-import * as at from './place.js';
-const { TX, WATER, RAIL, PARA, Z0, Z1, ARCH, PIER, LEFT, RIGHT, LAND, STAIR, RAMP, JETTY, archY, ground, plant } = at;
-const W = (X, y, z) => [X + TX * z, y, z], mix = (a, b, t) => a + (b - a) * t, lerp = (a, b, t) => a.map((v, i) => mix(v, b[i], t)), ease = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+import { clamp, mix, lerp, ease } from '../../engine/gl.js';
+import { TX, WATER, RAIL, PARA, Z0, Z1, ARCH, PIER, LEFT, RIGHT, LAND, STAIR, RAMP, JETTY, archY, ground, plant } from './place.js';
+const W = (X, y, z) => [X + TX * z, y, z];
 const some = (r, list) => { let q = r() * list.reduce((s, [w]) => s + w, 0); for (const [w, c] of list) if ((q -= w) <= 0) return c; return list[0][1]; };
 const COPE = [[3, [100, 56, 34]], [4, [76, 44, 32]], [2, [128, 84, 48]], [3, [52, 34, 28]], [2, [124, 104, 68]], [1, [176, 140, 88]]], FACE = [[4, [92, 64, 46]], [3, [72, 48, 36]], [2, [120, 82, 52]], [1, [54, 38, 32]], [1, [146, 112, 72]]], DARK = [[4, [62, 44, 36]], [3, [46, 34, 30]], [2, [86, 52, 36]], [1, [108, 80, 54]]];
 const WOOD = [[4, [142, 118, 84]], [3, [112, 88, 60]], [2, [172, 150, 112]], [2, [82, 62, 44]], [1, [198, 180, 140]]], OLD = [[4, [206, 182, 140]], [3, [190, 158, 122]], [2, [222, 204, 164]], [1, [164, 140, 118]]];
 // Broad passages of colour, not confetti: neighbours are alike, and drift from dark to light and back.
 const wave = (x, y, k = 0) => .5 + .25 * Math.sin(x * .9 + 1.7 * Math.sin(y * .7 + k) + k) + .25 * Math.sin(x * .37 - y * 1.3 + 2.1 * Math.sin(x * .21 + k * 2.));
-const drift = (list) => { const L = list.flatMap(([n, c]) => Array(n).fill(c)).sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]); return (u) => { const q = Math.min(.999, Math.max(0, u)) * (L.length - 1), i = q | 0; return lerp(L[i], L[Math.min(i + 1, L.length - 1)], q - i); }; };
-export function* buildLand(b, w) {
-  const r = b.rnd, H = { hidden: false }, near = { pull: .8 };
+const drift = (list) => { const L = list.flatMap(([n, c]) => Array(n).fill(c)).sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]); return (u) => { const q = clamp(u, 0, .999) * (L.length - 1), i = q | 0; return lerp(L[i], L[Math.min(i + 1, L.length - 1)], q - i); }; };
+export function* buildLand(b) {
+  const r = b.rnd, near = { pull: .8 };
   // ---------- the railway bridge ----------
   const along = (X, y, z0, z1) => [W(X, y, z0), [TX * (z1 - z0), 0, z1 - z0]], side = (X, y0, y1, z0, z1, L, colour, groups, more) => { const [o, u] = along(X, y0, z0, z1); b.face(o, u, [0, y1 - y0, 0], { L, colour, groups, inside: (s, t) => (1 - t) * (y1 - y0) > .16, dir: (s, t) => { const q = (-.28 * wave(s * (z1 - z0) * .6, t * 3, 2) + .06 + .1 * (r() - .5)) * ease(.3, .9, (1 - t) * (y1 - y0)); return [Math.cos(q), Math.sin(q)]; }, jitter: .02, ...near, ...more }); };
   const across = (X0, X1, y0, y1, z, L, colour, groups, more) => b.face(W(X0, y0, z), [X1 - X0, 0, 0], [0, y1 - y0, 0], { L, colour, groups, dir: () => (r() < .5 ? [1, .05] : [.1, 1]), ...near, ...more });
   const top = (X0, X1, y, z0, z1, L, colour, groups, more) => { const [o, u] = along(X0, y, z0, z1); b.face(o, u, [X1 - X0, 0, 0], { L, colour, groups, dir: () => [1, .02], jitter: .05, ...near, ...more }); };
-  const dCOPE = drift(COPE), dFACE = drift(FACE), dDARK = drift(DARK), dWALL = drift([[3, [92, 58, 42]], [2, [66, 46, 38]], [1, [140, 104, 70]]]), dINN = drift([[3, [88, 46, 30]], [2, [62, 36, 28]], [1, [132, 82, 48]]]), j = () => (r() - .5) * .34, cope = (s, t, p) => dCOPE(.92 * wave(p[2] * .8, p[0] * 3, 1) + j()), wet = (y, c) => (y < -10 ? lerp(c, [58, 48, 34], ease(-10, -11.4, y) * .7) : c), lit = (z) => .92 + .16 * Math.sin(z * .4) * r();
+  const dCOPE = drift(COPE), dFACE = drift(FACE), dDARK = drift(DARK), dWALL = drift([[3, [92, 58, 42]], [2, [66, 46, 38]], [1, [140, 104, 70]]]), dINN = drift([[3, [88, 46, 30]], [2, [62, 36, 28]], [1, [132, 82, 48]]]), j = () => (r() - .5) * .34, cope = (s, t, p) => dCOPE(.92 * wave(p[2] * .8, p[0] * 3, 1) + j()), wet = (y, c) => (y < -10 ? lerp(c, [58, 48, 34], ease(-10, -11.4, y) * .7) : c);
   const A = Z0 - 4, B = Z1 + 5;                                          // the parapets run on a little beyond the last arch
   for (const [z0, z1, L] of [[A, -4, 1.1], [-4, 16, .78], [16, 36, 1.05], [36, B, 1.5]]) {
     top(LEFT[0] - .08, LEFT[1] + .06, PARA, z0, z1, L * 1.25, cope, ['cope'], { twoLayers: true }); side(LEFT[1], RAIL, PARA, z0, z1, L, (s, t, p) => dINN(wave(p[2] * .7, p[1] * 2, 3) + j()), ['cope', 'face'], { flip: true });
@@ -24,14 +24,14 @@ export function* buildLand(b, w) {
     top(RIGHT[0] - .06, RIGHT[1] + .08, PARA, z0, z1, L * 1.4, (s, t, p) => dWALL(wave(p[2] * .5, p[0] * 2, 5) + j()), ['wall', 'cope']); side(RIGHT[0], RAIL, PARA, z0, z1, L * 1.25, (s, t, p) => dDARK(wave(p[2] * .45, p[1] * 1.5, 4) + j()), ['wall']);
     yield;
   }
-  const open = (z) => archY(z), bare = (y0, y1, z0, z1) => (s, t) => mix(y0, y1, t) > open(mix(z0, z1, s));
+  const bare = (y0, y1, z0, z1) => (s, t) => mix(y0, y1, t) > archY(mix(z0, z1, s));
   for (const [X, flip, L] of [[LEFT[0], false, 1.15], [RIGHT[1], true, 1.7]]) for (const [z0, z1] of [[A, 14], [14, 38], [38, B]]) {
     const col = (s, t) => { const y = mix(-8.2, PARA, t), z = mix(z0, z1, s), hi = ease(-3.2, -2.3, y), q = wave(z * .5, y * .8, 6) + j(); return lerp(dFACE(q), dCOPE(q), hi * .6); };
     side(X, -8.2, PARA, z0, z1, L, col, ['face', 'cope'], { inside: (s, t) => (1 - t) * 7.7 > .16 && bare(-8.2, PARA, z0, z1)(s, t), flip }); side(X, -2.55, -2.2, z0, z1, 1.3, () => some(r, [[2, [160, 122, 80]], [2, [118, 78, 50]], [1, [70, 44, 32]]]), ['cope', 'track_brown'], { flip, lift: .22, twoLayers: false, jitter: .05, dir: () => [1, 0] }); yield;
   }
   for (const [a, c] of ARCH) {                                           // under the arches: long strokes around the curve, warm where the light comes off the water
     const m = (a + c) / 2, R = (c - a) / 2, N = 1150; for (let i = 0; i < N; i++) {
-      const th = r() * Math.PI, X = mix(LEFT[0], RIGHT[1], r()), z = m - R * Math.cos(th), y = -8.2 + 5.3 * Math.sin(th), n = [-Math.cos(th) * -1 * 5.3, 0, 0], T = [0, 5.3 * Math.cos(th), R * Math.sin(th)], nn = [0, -Math.sin(th) * R, Math.cos(th) * 5.3], l = Math.hypot(...nn), warm = ease(4.5, 0, X - LEFT[0]) * .5 + .35 * Math.pow(Math.abs(Math.cos(th)), 2);
+      const th = r() * Math.PI, X = mix(LEFT[0], RIGHT[1], r()), z = m - R * Math.cos(th), y = -8.2 + 5.3 * Math.sin(th), T = [0, 5.3 * Math.cos(th), R * Math.sin(th)], nn = [0, -Math.sin(th) * R, Math.cos(th) * 5.3], l = Math.hypot(...nn), warm = ease(4.5, 0, X - LEFT[0]) * .5 + .35 * Math.pow(Math.abs(Math.cos(th)), 2);
       b.stroke(W(X, y, z), r() < .85 ? [TX * T[2] + .2 * r(), T[1], T[2]] : [1, 0, 0], 1.6 + 1.1 * r(), { n: nn.map((q) => q / l), groups: ['face', 'cope', 'wall'], rgb: lerp(dDARK(wave(z * .4, X * .5, 7) + j()), [168, 124, 72], warm * r()), ...near });
     }
     for (const X of [LEFT[0] - .03, RIGHT[1] + .03]) for (let i = 0; i < 120; i++) { const th = (i + r()) / 120 * Math.PI, z = m - (R + .42) * Math.cos(th), y = -8.2 + 5.75 * Math.sin(th); b.stroke(W(X, y, z), [0, Math.sin(th) * R, -Math.cos(th) * 5.3], 1.05 + .3 * r(), { W: .34, n: [X < 5 ? -1 : 1, 0, 0], groups: ['cope'], rgb: some(r, [[3, [150, 92, 54]], [3, [112, 62, 38]], [1, [186, 136, 88]], [1, [76, 44, 32]]]), ...near }); }
@@ -74,8 +74,9 @@ export function* buildLand(b, w) {
   const GOLD = [[4, [172, 146, 72]], [3, [146, 118, 56]], [2, [204, 178, 98]], [1, [224, 204, 130]]], SHADE = [[4, [104, 84, 46]], [3, [82, 66, 42]], [2, [124, 104, 56]], [1, [62, 54, 40]]];
   const dGOLD = drift(GOLD), dSHADE = drift(SHADE), tree = (x, z, h, wd, { gold = .5, L = 1.4, thin = 1, stop = true } = {}) => {        // rounded and hanging, the paint dragged downwards
     const y = ground(x, z); if (stop) plant(x, z, .8); const n = 5 + (r() * 2 | 0), a0 = r() * 6.28; post(x, z, y - .2, y + h * .5, .34, [74, 56, 40]);
-    for (let i = 0; i < n; i++) { const q = a0 + i * 2.4, k = i ? wd * (.26 + .16 * r()) : 0, u = i / n, c = [x + Math.cos(q) * k * 1.25, y + h * (.36 + .40 * u + .14 * (r() - .5)), z + Math.sin(q) * k * .8], R = [wd * (.36 - .12 * u + .08 * r()), h * (.30 - .10 * u + .07 * r()), wd * (.34 - .10 * u + .06 * r())]; b.blob(c, R, { L, low: -.8, per: thin * 1.42 / (L * L * .3), sway: .7, depth: .5, groups: ['tree_gold', 'tree_dark', 'bank'], pull: .72, colour: (m) => { const u = clamp01(.5 + .42 * m[1] + .25 * m[0] + (r() - .5) * .35 + .35 * (wave(m[0] * 5 + x, m[1] * 5 + z, i) - .5)); return u > 1 - gold ? dGOLD((u - 1 + gold) / gold * .9) : dSHADE(u / (1.001 - gold)); }, dir: (m) => (r() < .45 ? [m[2] + (r() - .5), (r() - .3) * 1.4, -m[0] + (r() - .5)] : [m[0] * .7 + (r() - .5) * .8, -1 + .7 * r(), m[2] * .7]) }); }
-  }, clamp01 = (t) => Math.min(1, Math.max(0, t));
+    for (let i = 0; i < n; i++) { const q = a0 + i * 2.4, k = i ? wd * (.26 + .16 * r()) : 0, u = i / n, c = [x + Math.cos(q) * k * 1.25, y + h * (.36 + .40 * u + .14 * (r() - .5)), z + Math.sin(q) * k * .8], R = [wd * (.36 - .12 * u + .08 * r()), h * (.30 - .10 * u + .07 * r()), wd * (.34 - .10 * u + .06 * r())]; b.blob(c, R, { L, low: -.8, per: thin * 1.42 / (L * L * .3), sway: .7, depth: .5, groups: ['tree_gold', 'tree_dark', 'bank'], pull: .72,
+      colour: (m) => { const u = clamp(.5 + .42 * m[1] + .25 * m[0] + (r() - .5) * .35 + .35 * (wave(m[0] * 5 + x, m[1] * 5 + z, i) - .5), 0, 1); return u > 1 - gold ? dGOLD((u - 1 + gold) / gold * .9) : dSHADE(u / (1.001 - gold)); }, dir: (m) => (r() < .45 ? [m[2] + (r() - .5), (r() - .3) * 1.4, -m[0] + (r() - .5)] : [m[0] * .7 + (r() - .5) * .8, -1 + .7 * r(), m[2] * .7]) }); }
+  };
   for (const [x, z, h, wd, g] of [[-11, 66, 10.5, 7.5, .75], [-6, 64, 11, 7, .85], [-1.5, 68, 10, 6.5, .6], [-16, 72, 9.5, 8, .45], [-21, 80, 9, 8, .35], [-8, 78, 11, 9, .5], [-27, 90, 9, 9, .4], [-14, 92, 10.5, 9, .45], [-2, 88, 10, 8, .5], [-36, 104, 8.5, 10, .4], [-24, 108, 9, 10, .35]]) { tree(x, z, h, wd, { gold: g, L: z < 75 ? 1.35 : 2.35 }); yield; }
   for (const [x, z, h, wd, g] of [[-38, 8, 9, 6.5, .55], [-46, -6, 11, 8, .5], [-33, -14, 10, 7.5, .6], [-20, -22, 11, 8, .5], [-9, -14, 9.5, 6.5, .65], [-52, -24, 12, 9, .4], [-28, -36, 11, 9, .5], [-10, -38, 12, 9, .45], [21, -16, 10, 7.5, .55], [32, 4, 9, 7, .6], [44, -14, 11, 8.5, .45], [26, -36, 11, 9, .5], [38, 15, 7.5, 6, .7], [56, 2, 10, 8, .5], [70, -20, 11, 9, .4], [22, 74, 9, 7, .6], [32, 82, 10, 8, .5], [48, 76, 8.5, 7, .6], [44, 112, 9, 8, .5], [74, 86, 9, 8, .5], [84, 118, 10, 9, .4], [20, 108, 10, 8, .5], [14, 138, 9, 8, .5], [-8, 128, 10, 9, .5], [-30, 134, 10, 9, .4], [60, 140, 10, 10, .4]]) { tree(x, z, h, wd, { gold: g, L: Math.hypot(x, z) < 45 ? 1.5 : Math.hypot(x, z) < 88 ? 2.4 : 3 }); yield; }
   // poplars along the line, thin as brush handles
