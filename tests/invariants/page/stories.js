@@ -6,7 +6,7 @@ const DT = 1 / 60, TELL = {
   bolt: (w) => { const g = probe.gl, d = new Float32Array(48 * 8); g.bindBuffer(g.ARRAY_BUFFER, w.B.bolt.b); g.getBufferSubData(g.ARRAY_BUFFER, 0, d); return d.join(); },       // the zigzag, as it lies on the card
   tiger: (w) => { const c = w.state.cat; return { up: c.up, leaps: c.mode === 'leap', home: c.at < 0 }; },
   cat: (w) => { const c = w.state.cat.inner; return { at: c.at, does: c.does.is, sits: c.sit > .9, home: c.guided }; },
-  painter: (w) => ({ there: w.state.mv[3 * 12 + 7] === 0, arm: [...w.state.mv.subarray(4 * 12, 5 * 12)], strokes: w.state.strokes }),      // Berthe at her easel, and how many strokes she has added to what stood on it
+  painter: (w) => ({ there: w.state.mv[3 * 12 + 7] === 0, arm: [...w.state.mv.subarray(4 * 12, 5 * 12)], strokes: w.state.painter?.strokes ?? 0 }),      // Berthe at her easel, and how many strokes she has added to what stood on it
   landed: (w, x, z) => { const n = w.def.lay_(w, [x, w.height(x, z) + 1.6, z], false), out = w.state.sheets; let k = 0; for (let i = 0; i < n; i++) if (out[i * 12 + 10] >= 0) k++; return k; },      // how many of the views have come down, or are coming
 };
 // Somebody at (x, z), looking along yaw a.
@@ -43,6 +43,15 @@ const STORIES = {
     'no tiger lets you come close'(w, { seed }) { const r = rand(seed); let to = null, n = 0; start(w); return chase(w, 400, () => { if (!to || Math.hypot(to[0] - S.x, to[1] - S.z) < 1 || ++n > 900) { n = 0; const q = w.def.catAt(w); to = r() < .5 ? [(r() * 2 - 1) * 14, 3 + r() * 55] : [q.x, q.z]; } return [...to, r() < .8]; }, (t) => { const c = TELL.tiger(w), q = w.def.catAt(w), d = Math.hypot(q.x - S.x, q.z - S.z); return c.up > .4 && !c.leaps && d < (c.home ? 2.5 : 3.7) && `the tiger stands there and does nothing, with you ${d.toFixed(2)} m from him, ${t.toFixed(0)} s into the forest`; }); },
   },
   harbour: {
+    // She comes when you are 13 m from where you came in. Look away for more than 1.1 s and there is one stroke more; none while you look, and none for a glance aside, however many. In the end her picture is done.
+    'the painter works behind your back'(w) {
+      const at = (z, a) => me(w, 0, z, a), look = at(20, Math.PI), away = at(20, 0), there = () => TELL.painter(w).there, n = () => TELL.painter(w).strokes;
+      for (const a of [0, Math.PI]) { start(w); stay(w, 3, at(12.99, a)); if (there()) return 'she is there before you are 13 m away'; w.step(DT, at(13.01, a)); if (!there()) return 'she is not there, and you are 13 m away'; stay(w, 1, at(5, a)); if (!there()) return 'she has gone again'; }
+      start(w); w.step(DT, away); w.step(DT, look); if (n() !== 1) return `you look at her for the first time, and she has put on ${n()} strokes`;
+      for (const secs of [.02, .5, 1, 1.08, 1.12, 1.2, 3, 60]) { const was = n(); stay(w, secs, away); if (n() !== was) return 'a stroke while you look away: you would never see it come'; stay(w, 5, look); if (n() !== was + (secs > 1.1)) return `you look away for ${secs} s, and she has put on ${n() - was} strokes`; }
+      { const was = n(); for (let i = 0; i < 400; i++) w.step(DT, i % 2 ? look : away); if (n() !== was) return `at the edge of what you see she puts on ${n() - was} strokes in 7 s`; }
+      const all = w.state.easelMax; for (let i = 0; i < all + 9; i++) { w.step(1.2, away); w.step(DT, look); } if (n() !== all) return `there are ${all} strokes to put on, and she has put on ${n()}`;
+    },
     // Her arm goes to the first stroke from where it was when the page opened, whoever was here before.
     'the painter is put back whole'(w) { const visit = () => { start(w); const arms = []; for (let i = 0; i < 90; i++) { w.step(DT, me(w, 0, 14, Math.PI)); arms.push(TELL.painter(w).arm); } return arms; }, first = visit(); for (const secs of [1, 5, 20]) { for (let i = 0; i < secs; i++) { stay(w, 1.2, me(w, 0, 14)); stay(w, .5, me(w, 0, 14, Math.PI)); } const again = visit(), i = again.findIndex((arm, i) => arm.some((v, k) => Math.abs(v - first[i][k]) > 1e-6)); if (i >= 0) return `after ${secs} strokes and a new beginning her arm is ${round(Math.max(...again[i].map((v, k) => Math.abs(v - first[i][k]))))} from where it was the first time`; } },
   },

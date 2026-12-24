@@ -115,7 +115,9 @@ export const WITNESSES = [
   ['card', 'no error, and nothing written into what isn\'t its own', [WORLD, 'gl.deleteBuffer(this.B[k].b)', 'gl.deleteTexture(this.B[k].b)']],
   ['card', 'whoever asked for a world hears about it', [WORLD, "if (is === 'hanging') return done;", "if (is === 'hanging') return new Promise(() => {});"]],
   ['card', 'it can always be hung again', [WORLD, "if (is === 'hanging') return done;", "if (is === 'hanging' || is === 'failed') return Promise.resolve(done);"]],
-  ['stories', 'the painter is put back whole', ['worlds/harbour/world.js', ' s.hand = null;', ''], 'harbour', { story: 'the painter is put back whole', seed: 1 }],
+  ['stories', 'the painter works behind your back', ['worlds/harbour/moving.js', 'p.away = 0; }', '}'], 'harbour', { story: 'the painter works behind your back' }],
+  ['stories', 'the painter works behind your back', ['worlds/harbour/moving.js', 'if (p.away > 1.1)', 'if (p.away > 1)'], 'harbour', { story: 'the painter works behind your back' }],
+  ['stories', 'the painter is put back whole', ['worlds/harbour/world.js', 'w.state.painter = null;', 'if (w.state.painter) w.state.painter.strokes = 0;'], 'harbour', { story: 'the painter is put back whole' }],
 ];
 
 const { values: o, positionals: asked } = parseArgs({ allowPositionals: true, options: { law: { type: 'string', default: '' }, session: { type: 'string', default: 'museum-bugs' } } }), BENCH = (await readdir(path.join(HERE, 'bench'))).map((f) => f.slice(0, -4));
