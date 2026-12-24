@@ -1,5 +1,5 @@
 // A painted world: loads its files, keeps its buffers, and draws itself for any camera.
-import { gl, canvas, UNIT, compile, texture, textureInSteps, buffer, file, numbers, unpack, json, pixelsInSteps, inOrder, dims, clamp, mix, random, breathe } from './gl.js';
+import { gl, canvas, UNIT, compile, texture, textureInSteps, buffer, file, numbers, strokes, unpack, json, pixelsInSteps, inOrder, dims, clamp, mix, random, breathe } from './gl.js';
 import * as sh from './shaders.js';
 import { Brush, packTint } from './brush.js';
 let empty = null; canvas.addEventListener('webglcontextlost', () => { empty = null; });
@@ -28,7 +28,7 @@ export class World {
   eye(x, z) { const { D, def } = this; if (def.eye) return def.eye(x, z); if (D.K === 1) return 1.6; const t = clamp((z - D.ZC) / (D.ZC * 2.5), 0, 1), u = z < D.ZC ? 0 : t * t * (3 - 2 * t); return mix(D.EYE, 1.6, u); }
   load(tick = () => {}) {
     return this.loading ??= (async () => {
-      await this.learn(); const F = { paint: 'painting.jpg', atlas: 'strokes.webp', sky: 'sky.png', ground: 'ground.png', canvas: 'canvas.json', scene: 'scene.json', ...this.def.files }, list = Object.entries(F).filter(([, f]) => f); let done = 0;
+      await this.learn(); const F = { paint: 'painting.jpg', atlas: 'strokes.webp', sky: 'sky.png', ground: 'ground.png', canvas: 'canvas.bin', scene: 'scene.json', ...this.def.files }, list = Object.entries(F).filter(([, f]) => f); let done = 0;
       this.files = Object.fromEntries(await Promise.all(list.map(async ([k, f]) => { const v = await (f.endsWith('.json') ? json : f.endsWith('.bin') ? numbers : file)(this.base + f); tick(++done / list.length); return [k, v]; })));
       await this.prepare(); await this.def.setup?.(this);
       if (this.def.solids || this.scene.behind) { const b = this.brush = new Brush(this.scene.atlas, { hidden: (p, L) => this.hidden(p, L) }); await this.layBehind(b); const job = this.def.solids?.(b, this); if (job?.next) while (!job.next().done) await breathe(); this.solidData = b.data; this.brush = null; }
@@ -38,11 +38,13 @@ export class World {
   // The pixels of one of this world's pictures, for reading in setup().
   async pixels(name) { const i = await unpack(this.files[name]), p = await pixelsInSteps(i); i.close?.(); return p; }
   async prepare() {
-    const { D } = this, S = this.scene = this.files.scene, rows = this.files.canvas; rows.sort((a, b) => a[7] - b[7]); const c = this.canvasData = new Float32Array(rows.length * 8);
-    rows.forEach(([x, y, a, l, w, z, k, layer], i) => c.set([x / 10, y / 10, a / 1000, l / 10, w / 10, z / 100, k, layer], i * 8)); await breathe();
+    const { D } = this, S = this.scene = this.files.scene, raw = this.files.canvas; this.canvasData = strokes(raw); await breathe();
     // nearest paint the painter saw in each direction, for deciding what was hidden from E
-    const GW = 200, GH = Math.ceil(D.H / D.W * GW), g = this.near = { GW, GH, z: new Float32Array(GW * GH).fill(0) };
-    rows.forEach(([x, y, , l, , z, k, layer]) => { if (layer !== 1) return; const r = clamp(Math.round(l / 10 / 16), 0, 2), i0 = x / 10 / D.W * GW | 0, j0 = y / 10 / D.H * GH | 0; for (let j = Math.max(0, j0 - r); j <= Math.min(GH - 1, j0 + r); j++) for (let i = Math.max(0, i0 - r); i <= Math.min(GW - 1, i0 + r); i++) g.z[j * GW + i] = Math.max(g.z[j * GW + i], k === 1 ? 1e4 : z / 100); });
+    const GW = 200, GH = Math.ceil(D.H / D.W * GW), near = new Float32Array(GW * GH), h = new Uint16Array(raw), b = new Uint8Array(raw), deep = new Uint32Array(raw); this.near = { GW, GH, z: near };
+    for (let o = 0; o < h.length; o += 8) if (b[o * 2 + 11] === 1) {
+      const z = b[o * 2 + 10] === 1 ? 1e4 : deep[o / 2 + 3] / 100, r = Math.min(Math.round(h[o + 3] / 10 / 16), 2), i0 = h[o] / 10 / D.W * GW | 0, j0 = h[o + 1] / 10 / D.H * GH | 0, i1 = Math.min(GW - 1, i0 + r), j1 = Math.min(GH - 1, j0 + r);
+      for (let j = Math.max(0, j0 - r); j <= j1; j++) for (let i = Math.max(0, i0 - r); i <= i1; i++) if (z > near[j * GW + i]) near[j * GW + i] = z;
+    }
     this.files.canvas = null; await breathe();
     if (S.atlas) { const [AW, AH] = S.atlas.size, t = this.tab = new Float32Array(512 * 2 * 4); if (S.atlas.strokes.length > 512) throw new Error('at most 512 strokes in a library'); S.atlas.strokes.forEach(([x, y, w, h, r, g2, b], i) => { t.set([(x + .5) / AW, (y + .5) / AH, (w - 1) / AW, (h - 1) / AH], i * 4); t.set([r / 255, g2 / 255, b / 255, AH / AW], (512 + i) * 4); }); }
     if (this.files.sky && this.def.sky !== false) this.skyData = await this.makeSky(this.def.sky ?? {});

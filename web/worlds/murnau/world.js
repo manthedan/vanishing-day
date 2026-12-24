@@ -117,7 +117,7 @@ async function dome(w) {
 
 // Improvisation 26, hung in the air. Seen from the end of the path every form lies where he painted it; from anywhere else each goes its own way.
 async function hang(w) {
-  const { forms, F2, HOR2, H2 } = w.scene, rows = new Int16Array(await w.files.forms.arrayBuffer()), r = random(9), y0 = height(...TOP) + EYES, table = [], out = [], at = (x, y, z) => [(x - 800) / F2 * z, (HOR2 - y) / F2 * z, z], by = forms.map(() => []); const back = [];
+  const { forms, F2, HOR2, H2 } = w.scene, rows = new Int16Array(w.files.forms), r = random(9), y0 = height(...TOP) + EYES, table = [], out = [], at = (x, y, z) => [(x - 800) / F2 * z, (HOR2 - y) / F2 * z, z], by = forms.map(() => []); const back = [];
   for (let i = 0; i < rows.length; i += 10) { const q = rows.subarray(i, i + 10); (q[0] ? by[q[0] - 1] : back).push(q); if (!(i & 1023)) await breathe(); }
   const put = async (list, id, C, scale, keep = 1) => { let i = 0; for (const [, src, layer, X, Y, a, len, wide, z, dz] of list) {
     if (!(i++ & 127)) await breathe(); const x = X / 10, y = Y / 10, l = len / 10, wd = wide / 10; if (keep < 1 && r() > keep) continue; const ang = a / 1000, Z = z / 100, D = dz / 100, h = l / 2, ca = Math.cos(ang), sa = Math.sin(ang), g = keep < 1 ? Math.min(1.5, Math.pow(keep, -.5)) : 1, m = at(x, y, Z), p = at(x + ca * h, y + sa * h, Z + D / 2), q = at(x - ca * h, y - sa * h, Z - D / 2), A = [0, 1, 2].map((i) => (p[i] - q[i]) / 2 * scale);

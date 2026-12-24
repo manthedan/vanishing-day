@@ -1,5 +1,5 @@
 // James McNeill Whistler, Nocturne in Black and Gold: The Falling Rocket. The fireworks at Cremorne Gardens, and the river after them.
-import { clamp, mix, ease, random, dims, inward, turnIn, breathe, textureInSteps } from '../../engine/gl.js';
+import { clamp, mix, ease, random, dims, inward, turnIn, breathe, textureInSteps, strokes } from '../../engine/gl.js';
 import { laySky, layStrokes } from '../../engine/world.js';
 import { SHORE, QUAY, STAGE, HEAD, RAMP, DECK, FIRES, TOWER, KIOSK, OLD, onDeck, onRamp, height, eye, terrain, inland } from './plan.js';
 import { night, map, deck, blueSky, veils, dabs } from './paint.js';
@@ -26,7 +26,7 @@ const spot = `${across}float spot(vec3 X, float h, float yk) {
 
 export default {
   ...pictures.rocket,
-  files: { whole: 'whole.jpg', dabs: 'dabs.webp', paint2: 'bridge.jpg', canvas2: 'bridge.json' },
+  files: { whole: 'whole.jpg', dabs: 'dabs.webp', paint2: 'bridge.jpg', canvas2: 'bridge.bin' },
   height, eye, terrain, skyish: 0, lift: 0, reach: 112, sound: { wind: .35, water: .7 }, light: [.40, .43, .36],
   sky: { groups: ['sky_dark', 'sky_mid', 'sky_light'], layers: [[6000, 2.9], [16000, 2.1]], size: 1, keep: [900, 0], pull: .8, jitter: .22 },
 
@@ -235,7 +235,7 @@ export default {
   async build(w, { gl, UNIT, buffer, unpack }) {
     const add = async (k, u) => { const i = await unpack(w.files[k]); await breathe(1); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); const t = await textureInSteps(i); i.close?.(); return [u, t]; };
     w.tex.unshift(await add('whole', UNIT.uImg)); w.tex.push(await add('dabs', UNIT.uExtra), await add('paint2', UNIT.uExtra2));      // from afar the picture is shown whole, sparks and all
-    const s = w.state; if (!s.old) { const q = w.files.canvas2, n = q.length / 8, d = new Float32Array(q.length), k = [.1, .1, .001, .1, .1, .01, 1, 1]; await breathe(1); const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => q[a * 8 + 7] - q[b * 8 + 7]); await breathe(1); for (let i = 0; i < n; i++) { for (let c = 0; c < 8; c++) d[i * 8 + c] = q[order[i] * 8 + c] * k[c]; if (!(i & 2047)) await breathe(); } s.old = d; w.files.canvas2 = null; }
+    const s = w.state; if (!s.old) { s.old = strokes(w.files.canvas2); w.files.canvas2 = null; }
     await breathe(1); w.B.old = buffer(s.old, [4, 4], true); await breathe(1); w.B.dabs = buffer(s.dabData, [4, 4, 4, 4], true); w.B.veils = buffer(s.veilData, [4, 4, 4, 4], true, gl.DYNAMIC_DRAW);
     w.P.sky2 = w.P.sky; delete w.P.sky; w.drawCanvas = () => {};       // this world draws them itself, in its own order
   },

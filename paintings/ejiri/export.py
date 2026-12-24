@@ -18,5 +18,5 @@ for i,(n,(l,t,rr,bb)) in enumerate(V):
 jpg('views.jpg',S,86); L=np.load('build/land.npz'); rows=lambda a:[round(float(v)/255,4) for v in a[::-1]]
 # the colour of the sky from row 0 to the horizon, as it is at both sides of the picture
 s1=size(pl,1600).astype(np.float32); side=np.dstack([s1[:503,8:60],s1[:503,1530:1592,:][:,:52]]).reshape(503,-1,3); prof=np.median(side,1); prof=cv2.GaussianBlur(prof[:,None],(1,0*2+9),4)[:,0]; prof=prof[np.linspace(4,500,32).astype(int)]
-json.dump(dict(cards=json.load(open('build/cards.json')),paper=rows(L['paper']),light=rows(L['light']),dark=rows(L['dark']),sky=[rows(v) for v in prof]),open(f'{web}/scene.json','w'),separators=(',',':')); json.dump([[0,0,0,0,0,100,1,1]],open(f'{web}/canvas.json','w'))
+json.dump(dict(cards=json.load(open('build/cards.json')),paper=rows(L['paper']),light=rows(L['light']),dark=rows(L['dark']),sky=[rows(v) for v in prof]),open(f'{web}/scene.json','w'),separators=(',',':')); write_strokes(f'{web}/canvas.bin',[[0,0,0,0,0,100,1,1]])
 print({f:round(os.path.getsize(f'{web}/{f}')/1e6,2) for f in os.listdir(web)},round(sum(os.path.getsize(f'{web}/{f}') for f in os.listdir(web))/1e6,2),'MB')

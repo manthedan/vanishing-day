@@ -75,4 +75,4 @@ wide = np.interp(g.Z, [-20, 6, 24, 34, 50], [2.2, 7, 13, 4.5, 4.0]); wide = np.w
 # ---------- out ----------
 ratio = lambda k: [round(float(v)) for v in np.median(p.small[cls == k], axis=0)[::-1]]
 p.export(quality=80, atlas_quality=82, thumb=S2["orig"], scene=dict(pieces=pieces, old=dict(H=BR["H"], HOR=BR["hor"], HW=BR["hw"], EYE=BR["eye"], sky=BR["sky"], colours=BR["colours"]), tones={str(k): ratio(k) for k in (SKY, SMOKE, TREE, GLARE, WATER, SHORE)}))
-import shutil; [shutil.copy(f"{p.build}/bridge/{f}", f"{p.web}/{f}") for f in ("bridge.jpg", "bridge.json")]; print(sum(os.path.getsize(f"{p.web}/{f}") for f in os.listdir(p.web))/1e6, "MB with the bridge")
+import shutil; [shutil.copy(f"{p.build}/bridge/{f}", f"{p.web}/{f}") for f in ("bridge.jpg", "bridge.bin.json")]; print(sum(os.path.getsize(f"{p.web}/{f}") for f in os.listdir(p.web))/1e6, "MB with the bridge")

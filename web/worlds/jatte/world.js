@@ -42,8 +42,8 @@ export default {
   uniforms(u, w) { const s = w.state; if (u.uLit) { gl4(u.uLit, s.lit); gl4(u.uDim, s.dim); if (u['uBark[0]']) gl4(u['uBark[0]'], s.bark); } },
 
   async setup(w) {
-    const s = w.state, figs = w.scene.figs, relief = new Uint8Array(await w.files.relief.arrayBuffer()), B = new Bodies(figs.reduce((n, f) => n + f.nx * f.ny, 0)), by = s.by = {}; let at = 0; s.still = [];
-    { const q = new Uint16Array(await w.files.strokes2.arrayBuffer()), n = q.length / 7, o = s.second = new Float32Array(n * 8); for (let i = 0; i < n; i++) { const a = i * 7; o.set([q[a] / 32 - 64, q[a + 1] / 32 - 64, q[a + 2] / 1e4 - Math.PI, q[a + 3] / 64, q[a + 4] / 64, 2 ** (q[a + 5] / 6000), q[a + 6] >> 8, q[a + 6] & 255], i * 8); if (!(i & 255)) await breathe(); } }
+    const s = w.state, figs = w.scene.figs, relief = new Uint8Array(w.files.relief), B = new Bodies(figs.reduce((n, f) => n + f.nx * f.ny, 0)), by = s.by = {}; let at = 0; s.still = [];
+    { const q = new Uint16Array(w.files.strokes2), n = q.length / 7, o = s.second = new Float32Array(n * 8); for (let i = 0; i < n; i++) { const a = i * 7; o.set([q[a] / 32 - 64, q[a + 1] / 32 - 64, q[a + 2] / 1e4 - Math.PI, q[a + 3] / 64, q[a + 4] / 64, 2 ** (q[a + 5] / 6000), q[a + 6] >> 8, q[a + 6] & 255], i * 8); if (!(i & 255)) await breathe(); } }
     const later = []; for (const f of figs) { f.start = at; at += f.nx * f.ny; by[f.n] = f; if (/^(sail|sail2|sail3|sail4|sail5|steamer|skiff|punt|rowers|ferry|rower)$/.test(f.n)) f.wet = 1; if (LOOSE.has(f.n)) later.push(f); else { B.add(f, relief, f.start); await breathe(); } }
     s.all = [0, B.i.length]; for (const f of later) if (f.n === 'child') { B.add(f, relief, f.start, 'head', [-1, 462]); B.add(f, relief, f.start, 'body', [456, 1e4]); } else B.add(f, relief, f.start);
     s.verts = new Float32Array(B.v); await breathe(); s.index = new Uint32Array(B.i); s.at = B.at; await breathe();

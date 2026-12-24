@@ -139,11 +139,11 @@ void main() { if (vUV.x < .002 || vUV.x > .998 || vUV.y < .003 || vUV.y > .997) 
   async setup(w) {
     const at = w.scene.atlas, R = at.ranges;
     {                                                                   // the mountain's strokes, unpacked
-      const d = new DataView(await w.files.mount.arrayBuffer()), n = d.byteLength / 36, o = w.state.mount = new Float32Array(n * 32), r = random(3), s = (i) => (d.getUint8(i) - 128) / 127;
+      const d = new DataView(w.files.mount), n = d.byteLength / 36, o = w.state.mount = new Float32Array(n * 32), r = random(3), s = (i) => (d.getUint8(i) - 128) / 127;
       for (let i = 0; i < n; i++) { if (!(i & 255)) await breathe(); const b = i * 36, p = (k) => d.getInt16(b + k * 2, true) / 50, q = b + 12, fl = d.getUint8(q + 19), L = d.getUint16(b + 34, true) / 100; o.set([p(0), p(1), p(2), r(), p(3), p(4), p(5), d.getUint16(b + 32, true), s(q), s(q + 1), s(q + 2), L, s(q + 3), s(q + 4), s(q + 5), (fl >> 1) / 8, s(q + 6), s(q + 7), s(q + 8), d.getUint8(q + 18) / 255, s(q + 9), s(q + 10), s(q + 11), fl & 1, d.getUint8(q + 12) / 255, d.getUint8(q + 13) / 255, d.getUint8(q + 14) / 255, 0, d.getUint8(q + 15) / 255, d.getUint8(q + 16) / 255, d.getUint8(q + 17) / 255, 0], i * 32); }
     }
     await breathe();
-    { const u = new Uint16Array(await w.files.view2.arrayBuffer()), o = w.state.view2 = new Float32Array(u.length); for (let i = 0; i < u.length; i += 8) { if (!(i & 8191)) await breathe(); o.set([u[i] / 10, u[i + 1] / 10, u[i + 2] / 1000, u[i + 3] / 10, u[i + 4] / 10, u[i + 5] / 100, u[i + 6], u[i + 7]], i); } }
+    { const u = new Uint16Array(w.files.view2), o = w.state.view2 = new Float32Array(u.length); for (let i = 0; i < u.length; i += 8) { if (!(i & 8191)) await breathe(); o.set([u[i] / 10, u[i + 1] / 10, u[i + 2] / 1000, u[i + 3] / 10, u[i + 4] / 10, u[i + 5] / 100, u[i + 6], u[i + 7]], i); } }
     // The sky: groups of parallel strokes over the whole dome, each group one colour of the painter's sky, shifting in steps.
     const { w: W, h: H, d: px } = await w.pixels('sky'), half = H / 2, rnd = random(9), list = ['sky_blue', 'sky_teal', 'sky_green'].flatMap((n) => Array.from({ length: R[n][1] }, (_, i) => R[n][0] + i)), out = []; const { packTint } = await import('../../engine/brush.js');
     for (const [N, L, Wd, m] of [[620, .20, .078, 8], [1500, .118, .044, 8]]) for (let i = 0; i < N; i++) {

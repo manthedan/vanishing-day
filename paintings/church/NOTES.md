@@ -3,7 +3,7 @@
 Vincent van Gogh, June 1890, oil on canvas, 94 × 74 cm, Musée d'Orsay, Paris.
 
 ## What is the painter's
-Everything you see from the frame: the choir with its windows, the tower, the chapel on the right, both transepts, the roofs, the mound in shadow, the fork in the path, the flowers, the two bits of village, the sky inside the canvas, the woman. His picture is laid on a model of the building (`land.py`) and cut into about 87,000 strokes (`canvas.json`). From the start point it matches the scan to 6.3 of 255 per pixel, with no shift in colour; what is left comes from resampling at edges.
+Everything you see from the frame: the choir with its windows, the tower, the chapel on the right, both transepts, the roofs, the mound in shadow, the fork in the path, the flowers, the two bits of village, the sky inside the canvas, the woman. His picture is laid on a model of the building (`land.py`) and cut into about 87,000 strokes (`canvas.bin`). From the start point it matches the scan to 6.3 of 255 per pixel, with no shift in colour; what is left comes from resampling at edges.
 
 ## What is invented
 - The sides he did not show: both flanks of the nave, the west front with its rose window and door. The plan follows his picture, not a survey of the real church.

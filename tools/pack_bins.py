@@ -1,10 +1,36 @@
-"""Pack web/worlds/*/*.bin as text (x.bin -> x.bin.json, base64 in quotes) and remove the raw file.
-A hosted page doesn't give raw .bin files to visitors on a public link. The engine loads 'x.bin' from 'x.bin.json'.
-Run it after any build script that writes a .bin."""
-import base64, glob, hashlib, json, os
-root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "worlds")
-for f in sorted(glob.glob(os.path.join(root, "*", "*.bin"))):
-    raw = open(f, "rb").read()
-    with open(f + ".json", "w") as o: o.write('"' + base64.b64encode(raw).decode() + '"')
-    assert base64.b64decode(json.load(open(f + ".json"))) == raw
-    os.remove(f); print(os.path.relpath(f, root), len(raw), hashlib.sha256(raw).hexdigest())
+"""Numbers for the page, packed: x.bin -> x.bin.json.
+
+  python3 tools/pack_bins.py                       pack every web/worlds/*/*.bin and remove the raw file. Run it after any build script that writes a .bin
+  python3 tools/pack_bins.py show WORLD/x.bin      print the first rows of a packed one again: bytes, or strokes for a canvas
+
+A hosted page doesn't give raw .bin files to visitors on a public link, so they travel as text. How: the bytes are put down column by column (first the first byte of every
+row, then every second byte, ...), because neighbours in a column are alike and pack to half of what rows do; the length of a row goes before them, as one byte; all of it is
+deflated (zlib) and written as base64 in quotes. `numbers` in web/engine/gl.js undoes it, and gives the same bytes that were in x.bin."""
+import base64, glob, hashlib, json, os, sys, zlib
+import numpy as np
+WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "worlds")
+ROW = dict(walls=10, bricks=8, relief=1, bathers=14, forms=20, frost=14, gold=14, violet=14, mount=36, view2=16, reeds=2, canvas=16, study=16, bridge=16)      # how many bytes one row has, as the build script writes it
+
+def pack(raw, row):
+    a = np.frombuffer(raw, np.uint8); assert len(a) % row == 0, f"{len(a)} bytes are not rows of {row}"
+    return '"' + base64.b64encode(zlib.compress(bytes([row]) + a.reshape(-1, row).T.tobytes(), 9)).decode() + '"'
+def unpack(text): b = zlib.decompress(base64.b64decode(json.loads(text))); return np.frombuffer(b, np.uint8, offset=1).reshape(b[0], -1).T.tobytes()
+def write(path, raw, row=None):
+    """path: .../x.bin, written as x.bin.json"""
+    t = pack(raw, row or ROW[os.path.basename(path)[:-4]]); assert unpack(t) == bytes(raw); open(path + ".json", "w").write(t); print(os.path.relpath(path, WEB), len(raw), "->", len(t), hashlib.sha256(raw).hexdigest())
+
+# The strokes of a painting: x, y (tenths of a picture point), angle (thousandths), length, width (tenths), kind, layer, depth (centimetres). `strokes` in gl.js reads them.
+STROKE = np.dtype([("x", "<u2"), ("y", "<u2"), ("a", "<u2"), ("l", "<u2"), ("w", "<u2"), ("kind", "u1"), ("layer", "u1"), ("z", "<u4")]); ORDER = ("x", "y", "a", "l", "w", "z", "kind", "layer")
+def write_strokes(path, rows):
+    """rows: [[x, y, a, l, w, z, kind, layer], ...] in whole numbers. They are laid in the order of their layers, and within one in the order they come in."""
+    q = np.array(rows, np.int64).reshape(-1, 8); q = q[np.argsort(q[:, 7], kind="stable")]; s = np.zeros(len(q), STROKE)
+    for i, k in enumerate(ORDER): s[k] = q[:, i]; assert (s[k] == q[:, i]).all(), f"{k} doesn't fit: {q[:, i].min()} to {q[:, i].max()}"
+    write(path, s.tobytes(), 16)
+def read_strokes(path): s = np.frombuffer(unpack(open(path + ".json").read()), STROKE); return np.stack([s[k].astype(np.int64) for k in ORDER], 1)
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["show"]:
+        f = os.path.join(WEB, sys.argv[2]); raw = unpack(open(f + ".json").read()); row = ROW[os.path.basename(f)[:-4]]; print(len(raw) // row, "rows of", row)
+        print(read_strokes(f)[:20] if os.path.basename(f) in ("canvas.bin", "study.bin", "bridge.bin") else np.frombuffer(raw, np.uint8).reshape(-1, row)[:20])
+    else:
+        for f in sorted(glob.glob(os.path.join(WEB, "*", "*.bin"))): write(f, open(f, "rb").read()); os.remove(f)

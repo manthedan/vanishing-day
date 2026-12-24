@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { run } from './pool.mjs';
+import { pack } from './toys.mjs';
 
 const HERE = import.meta.dirname, ROOT = path.join(HERE, '../..'), WORLD = 'engine/world.js', SCENE = 'engine/scene.js', VISITOR = 'engine/visitor.js', GL = 'engine/gl.js', MAIN = 'main.js';
 // Numbers in the first bytes of a picture.
@@ -57,10 +58,14 @@ export const WITNESSES = [
   ['files', 'the picture has the shape of its frame', ['worlds/sun/flat.jpg', (b, file) => file('worlds/shower/flat.jpg')]],
   ['files', 'the frame in museum.js is the one the picture was measured in', ['museum.js', 'HOR: 358', 'HOR: 361']],
   ['files', 'the library of strokes has the size it says', ['worlds/sun/scene.json', json((s) => { s.atlas.size[0]++; })]],
-  ['files', 'every row of the canvas is eight numbers', ['worlds/sun/canvas.json', json((s) => { s[5][5] = 0; })]],
+  ['files', 'every stroke of the canvas lies in the picture, in front of the painter', ['worlds/shower/canvas.bin.json', () => Buffer.from(pack([[800, 800, 0, 90, 20, 0, 1, 1]]))]],
+  ['files', 'every stroke of the canvas lies in the picture', ['worlds/shower/canvas.bin.json', () => Buffer.from(pack([[800, 800, 0, 90, 20, 900, 1, 1], [800, 800, 0, 90, 20, 900, 1, 0]]))]],
   ['files', 'the sky is twice half as high as it is wide', ['worlds/train/sky.png', png(20, 1)]],
   ['files', 'no more than four pictures stand in a world', ['museum.js', "  field: [{ world: 'garden'", "  field: [...['sun', 'murnau', 'winter'].map((world, i) => ({ world, at: [40 + 9 * i, 40], yaw: 0 })), { world: 'garden'"]],
   ['files', 'packed numbers are whole', ['worlds/jatte/bathers.bin.json', (b) => Buffer.from(JSON.stringify(JSON.parse(b).slice(0, -4)))]],
+  ['files', 'packed numbers are whole', ['worlds/shower/canvas.bin.json', () => Buffer.from(pack([[800, 800, 0, 90, 20, 900, 1, 1]], 8))]],
+  ['files', 'a stroke on the page is the one that was written', [GL, 'c[o + 5] = z[i * 4 + 3] / 100', 'c[o + 5] = z[i * 4 + 3] / 101']],
+  ['files', 'packed numbers come out as they went in', [GL, 'for (let i = j; i < all.length; i += row)', 'for (let i = 0; i < all.length; i += row)']],
   ['files', 'packed numbers come out as they went in', [GL, 't.slice(i, i + 65536)', 't.slice(i, i + 65532)']],
   ['files', 'a colour keeps its value on the way to the card', ['engine/brush.js', 'Math.round(g * 128)', 'Math.round(g * 127)']],
   ['files', 'putting rows in order loses none', [GL, 'k[a] - k[b] || a - b', 'k[a] - k[b] || b - a']],

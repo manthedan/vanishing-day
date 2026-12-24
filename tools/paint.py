@@ -5,6 +5,7 @@ Picture coordinates are always in a copy of the (cropped) painting 1600 px wide:
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import queue_up                              # waits for its turn when the machine is busy
 import cv2, json, copy, hashlib, pickle, functools, numpy as np
 from numba import njit
+from pack_bins import write_strokes
 from scipy.ndimage import map_coordinates, gaussian_filter
 cv2.setNumThreads(4); cv2.ocl.setUseOpenCL(False)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -208,10 +209,10 @@ class Painting:
         while zz < far: new = ~hit & (s.eye+dy*zz <= surface(dx*zz, np.full(len(dx), zz))); z[new] = zz; hit |= new; zz *= step
         return z
     def canvas(s, z, kind=None, strokes=None):
-        """Write canvas.json: every canvas stroke with its depth z in metres (sky: about 200). z and kind are arrays, one per stroke."""
+        """Write canvas.bin.json: every canvas stroke with its depth z in metres (sky: about 200). z and kind are arrays, one per stroke."""
         st = s.strokes if strokes is None else strokes; kind = st[:, 5].astype(int) if kind is None else np.asarray(kind, int); z = np.clip(np.nan_to_num(z, nan=100.), .1, 800); order = range(len(st))
         rows = [[int(st[i, 0]*10), int(st[i, 1]*10), int((st[i, 2] % np.pi)*1000), int(st[i, 3]*10), int(st[i, 4]*10), int(z[i]*100), int(kind[i]), int(st[i, 6])] for i in order]
-        open(f"{s.web}/canvas.json", "w").write("[\n"+",\n".join(json.dumps(r, separators=(",", ":")) for r in rows)+"\n]"); s.z = z
+        write_strokes(f"{s.web}/canvas.bin", rows); s.z = z
         dm = np.zeros((s.H, s.W), np.float32); top = st[:, 6] == min(1, st[:, 6].max()); [cv2.circle(dm, (int(a[0]), int(a[1])), 9, float(np.log(d)), -1) for a, d in zip(st[top], z[top])]
         lo, hi = np.log(max(z.min(), .5)), np.log(max(z[z < 190].max() if (z < 190).any() else 200, 2)); s.save("depth.png", cv2.applyColorMap(enc(dm, lo, hi), cv2.COLORMAP_TURBO)); print("depth by kind", {int(k): [round(float(q), 1) for q in np.percentile(z[kind == k], [0, 25, 50, 75, 100])] for k in np.unique(kind)})
 

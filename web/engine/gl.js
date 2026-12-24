@@ -61,10 +61,18 @@ let since = performance.now(); export async function breathe(ms = 6) { if (perfo
 const ask = async (url) => { const r = window.early?.[url]; if (!r) return fetch(url); delete window.early[url]; return r.catch(() => fetch(url)); };
 const got = (url, how) => ask(url).then((r) => { if (!r.ok) throw new Error(`${url} (${r.status})`); return r[how](); });
 export const file = (url) => got(url, 'blob');
-// Raw numbers ('x.bin') travel as text ('x.bin.json', see tools/pack_bins.py), because a hosted page may not serve raw files.
+// Raw numbers ('x.bin') travel as text ('x.bin.json', packed by tools/pack_bins.py), because a hosted page may not serve raw files. Gives back the bytes of x.bin.
 export async function numbers(url) {
-  const t = (await got(`${url}.json`, 'text')).trim().slice(1, -1); if (Uint8Array.fromBase64) return new Blob([Uint8Array.fromBase64(t)]);
-  const parts = []; for (let i = 0; i < t.length; i += 65536) { const s = atob(t.slice(i, i + 65536)), d = new Uint8Array(s.length); for (let j = 0; j < s.length; j++) d[j] = s.charCodeAt(j); parts.push(d); await breathe(3); } return new Blob(parts);
+  const t = (await got(`${url}.json`, 'text')).trim().slice(1, -1), parts = [];
+  if (Uint8Array.fromBase64) parts.push(Uint8Array.fromBase64(t)); else for (let i = 0; i < t.length; i += 65536) { const s = atob(t.slice(i, i + 65536)), d = new Uint8Array(s.length); for (let j = 0; j < s.length; j++) d[j] = s.charCodeAt(j); parts.push(d); await breathe(3); }
+  // First how long a row is, then the first byte of every row, the second of every row, ...
+  const d = new Uint8Array(await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), row = d[0], all = new Uint8Array(d.length - 1);
+  for (let j = 0, at = 1; j < row; j++) for (let i = j; i < all.length; i += row) all[i] = d[at++]; return all.buffer;
+}
+// The strokes of a painting out of such a file, eight numbers each: x, y, angle, length, width, depth in metres, kind, layer. write_strokes in tools/pack_bins.py put them in, in whole numbers.
+export function strokes(raw) {
+  const n = raw.byteLength / 16, h = new Uint16Array(raw), b = new Uint8Array(raw), z = new Uint32Array(raw), c = new Float32Array(n * 8);
+  for (let i = 0; i < n; i++) { const o = i * 8; c[o] = h[o] / 10; c[o + 1] = h[o + 1] / 10; c[o + 2] = h[o + 2] / 1000; c[o + 3] = h[o + 3] / 10; c[o + 4] = h[o + 4] / 10; c[o + 5] = z[i * 4 + 3] / 100; c[o + 6] = b[i * 16 + 10]; c[o + 7] = b[i * 16 + 11]; } return c;
 }
 // Pictures stay packed (as blobs) and are unpacked, off the main thread, only when the graphics card needs them.
 // most: the longest side wanted; bigger pictures are halved until they fit. Never larger than the card takes: it would refuse the picture without a word, and leave its place black.

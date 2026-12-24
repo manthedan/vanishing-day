@@ -1,6 +1,6 @@
 // Vincent van Gogh, Daubigny's Garden. A walled garden in Auvers: a round bed, lime trees, a long pink house, a black cat.
 // Stand where he stood long enough, or come back there from the far end, and his first version of the picture lays itself over the garden.
-import { clamp, mix, ease, random, textureInSteps } from '../../engine/gl.js';
+import { clamp, mix, ease, random, textureInSteps, strokes } from '../../engine/gl.js';
 import { plant } from './planting.js';
 import { makeCat } from './cat.js';
 import { pictures } from '../../museum.js';
@@ -48,7 +48,7 @@ function keep(w, x, z, r = .3) {
 export default {
   ...pictures.garden,
   whole: true,          // painting.jpg has had things lifted out of it, so across the hall show flat.jpg
-  files: { sprites: 'sprites.webp', study: 'study.json', studyPic: 'study.jpg' },
+  files: { sprites: 'sprites.webp', study: 'study.bin', studyPic: 'study.jpg' },
   height, skyish: 0, reach: 130, light: [1, .99, .92], sound: { wind: .45, leaves: .7 },
   eye: (x, z) => mix(2, 1.62, ease(1, 5.5, near(x, z))),
   walk: (x, z, S, w) => keep(w, x, z),
@@ -116,7 +116,7 @@ void main() {
     };
   },
   async build(w, { buffer, unpack, addTexture, UNIT, gl }) {
-    const s = w.state; if (!s.rows) { const a = w.files.study; s.rows = new Float32Array(a.length * 8); a.forEach(([x, y, t, l, wd, z, k, layer], i) => s.rows.set([x / 10, y / 10, t / 1000, l / 10, wd / 10, z / 100, k, layer], i * 8)); w.files.study = null; }
+    const s = w.state; if (!s.rows) { s.rows = strokes(w.files.study); w.files.study = null; }
     w.B.study = buffer(s.rows, [4, 4], true); w.B.cat = buffer(s.cat.data, [4, 4, 4, 4], true, gl.DYNAMIC_DRAW); const i = await unpack(w.files.studyPic); addTexture(UNIT.uExtra, await textureInSteps(i)); i.close?.();
   },
   uniforms(u, w, V, gl) { const s = w.state, inn = V.mode === 1; if (u.uCool) gl.uniform1f(u.uCool, inn ? s.cool : 0); if (u.uStudy) gl.uniform1f(u.uStudy, inn ? s.study : 0); if (u.uLens) { const q = w.scene.study; gl.uniform4f(u.uLens, q.F, q.hor, q.h, q.w); } },

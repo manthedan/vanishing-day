@@ -37,6 +37,7 @@
 - The hall opens with its first picture and nothing else: 0.4 MB instead of 15. The other pictures come one after the other, nearest first, and until then a primed canvas hangs in their frame. Then the world before you, then those you come near.
 - `frame` and `about` of every picture are in `web/museum.js`; a world's `world.js` takes them from there and is fetched only when you come near. Until `w.learn()` has come, `w.def` is only these two.
 - A picture whose `world.js` can't be had hangs all the same, and stays shut. Only without its `flat.jpg` is it left off the wall. That goes for the first picture too: the hall no longer waits for its world.
+- `canvas.json` is `canvas.bin` now (paint.py writes it), packed like every `x.bin`: column by column, deflated, as text in `x.bin.json`. 40 MB of numbers became 10. `w.files.x` of an `x.bin` is the ArrayBuffer itself, without `await …arrayBuffer()`; `strokes(raw)` in gl.js makes numbers of a canvas. `python3 tools/pack_bins.py show WORLD/x.bin` prints one. The page needs a browser with DecompressionStream: Safari 16.4, Chrome 80, Firefox 113.
 
 ## One state at a time
 - world.js: how much of a world is on the card is one thing now, `w.card`: off, hanging, dropped, ready or failed. `w.ready`, `w.building` and `w.failed` still say so, but can only be read. `w.turn` is gone: your `build(w, { …, gone })` asks `gone()` after every `await` instead. `build()` on a world that is ready does nothing.

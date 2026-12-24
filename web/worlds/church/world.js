@@ -88,7 +88,7 @@ export default {
 
   // ---------- the church and the village ----------
   async setup(w) {
-    const { D, scene, canvasData: C } = w, raw = new Int16Array(await w.files.walls.arrayBuffer()), rnd = random(5), G = 40, cols = 1600 / G, rows = Math.ceil(D.H / G), near = Array.from({ length: cols * rows }, () => []), mesh = pile(9 * 95000), st = pile(20 * 52000), strewn = new Map(), pic = await w.pixels('flat'), hue = (i) => { const o = ((clamp(C[i + 1] / D.H, 0, .999) * pic.h | 0) * pic.w + (clamp(C[i] / 1600, 0, .999) * pic.w | 0)) * 4; return [pic.d[o], pic.d[o + 1], pic.d[o + 2]]; }; let at = 0;
+    const { D, scene, canvasData: C } = w, raw = new Int16Array(w.files.walls), rnd = random(5), G = 40, cols = 1600 / G, rows = Math.ceil(D.H / G), near = Array.from({ length: cols * rows }, () => []), mesh = pile(9 * 95000), st = pile(20 * 52000), strewn = new Map(), pic = await w.pixels('flat'), hue = (i) => { const o = ((clamp(C[i + 1] / D.H, 0, .999) * pic.h | 0) * pic.w + (clamp(C[i] / 1600, 0, .999) * pic.w | 0)) * 4; return [pic.d[o], pic.d[o + 1], pic.d[o + 2]]; }; let at = 0;
     for (let i = 0; i < C.length; i += 8) { if (!(i & 32767)) await breathe(4); if (C[i + 7] < 1.5) near[(clamp(C[i + 1], 0, D.H - 1) / G | 0) * cols + (clamp(C[i], 0, 1599) / G | 0)].push(i); }
     let tick = 0; const rest = async () => { if (!(++tick & 15)) await breathe(4); };
     const found = async (q) => { await breathe(1); const key = q.join(); let l = strewn.get(key); if (!l) { l = []; for (let i = 0; i < C.length; i += 8) { if (C[i + 7] > 1.5 || C[i + 6] < 3) continue; let inside = false; for (let a = 0, b = 6; a < 8; b = a, a += 2) if ((q[a + 1] > C[i + 1]) !== (q[b + 1] > C[i + 1]) && C[i] < (q[b] - q[a]) * (C[i + 1] - q[a + 1]) / (q[b + 1] - q[a + 1]) + q[a]) inside = !inside; if (inside) l.push(i); }
@@ -138,7 +138,7 @@ export default {
       for (let q = 0; q < n; q++) { const c = paint(az, el); dab(az, el, a, L, W * (q === n - 1 ? .75 : 1), dark ? [c[0] * k, c[1] * k, c[2] * (.35 + .65 * k)] : c.map((v) => v * k), slim, seed); el += Math.sin(a + back) * L * .62; az += Math.cos(a + back) * L * .62 / Math.max(Math.cos(el), .15); if (el > 1.5 || el < -.08) break; let b = flow(az, el); while (b - a > Math.PI / 2) b -= Math.PI; while (a - b > Math.PI / 2) b += Math.PI; a = b; }
     }
     w.skyData = sky.done(); await breathe();
-    w.bricks = await w.files.bricks.arrayBuffer();
+    w.bricks = w.files.bricks;
     // where a body may walk
     const g = await w.pixels('ground'), N = g.w; w.room = (x, z) => { const u = clamp((x - X0) / EXT * N - .5, 0, N - 1.01), v = clamp((z - Z0) / EXT * N - .5, 0, N - 1.01), i = u | 0, j = v | 0, a = u - i, b = v - j, p = (i, j) => g.d[((j + 2 * N) * N + i) * 4]; return mix(mix(p(i, j), p(i + 1, j), a), mix(p(i, j + 1), p(i + 1, j + 1), a), b) / 255 * 4 - 1; };
     // the woman

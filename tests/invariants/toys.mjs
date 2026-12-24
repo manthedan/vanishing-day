@@ -1,5 +1,6 @@
 // Small painted worlds that do everything on the graphics card that the real ones do, in the same order and with the same pauses, but with next to nothing in them.
 // Where each habit comes from: textures put first and looked up again (jatte, rocket), programs given another name after they were made (shower, rocket), a mirror made while drawing or while building and given back in free() (harbour, keitele), files used up by the first build (garden, rocket), sprites, ground and sky (field, garden), a build that isn't async (keitele).
+import { deflateSync } from 'node:zlib';
 const head = `import { gl, UNIT, breathe, compile, textureInSteps } from '../../engine/gl.js'; import { emptyArray, laySky } from '../../engine/world.js'; import { front } from '../../engine/visitor.js';
 const mirror = () => { const t = gl.createTexture(), rb = gl.createRenderbuffer(), fb = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); return { t, rb, fb, free() { gl.deleteTexture(t); gl.deleteRenderbuffer(rb); gl.deleteFramebuffer(fb); } }; };
 const quads = (b) => { gl.bindVertexArray(b.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b.n); };`;
@@ -24,9 +25,11 @@ export const KINDS = {
     draw(w, V) { const s = w.state; if (V.mode === 1) { if (!s.mirror || !gl.isTexture(s.mirror.t)) { s.mirror?.free(); s.mirror = mirror(); } gl.bindFramebuffer(gl.FRAMEBUFFER, s.mirror.fb); gl.bindTexture(gl.TEXTURE_2D, s.mirror.t); } w.use(w.P.sky2, V); laySky(w.B.sky); quads(w.B.rows); },
     step(w) { if (!w.ready) throw new Error('step before it is ready'); } };`,
 };
-const scene = { atlas: { size: [64, 64], strokes: [[0, 0, 9, 9, 90, 90, 90]], ranges: { a: [0, 1] } } }, canvas = [[8000, 4000, 0, 90, 20, 900, 5, 1], [2000, 1000, 100, 90, 20, 9000, 1, 0]];
+// Strokes as tools/pack_bins.py writes them: sixteen bytes each, and first the first byte of all of them.
+export const pack = (rows, row = 16) => { const b = Buffer.alloc(rows.length * 16); rows.forEach(([x, y, a, l, w, z, kind, layer], i) => { const o = i * 16; [x, y, a, l, w].forEach((v, j) => b.writeUInt16LE(v, o + j * 2)); b[o + 10] = kind; b[o + 11] = layer; b.writeUInt32LE(z, o + 12); }); const c = [row]; for (let j = 0; j < 16; j++) for (let i = 0; i < rows.length; i++) c.push(b[i * 16 + j]); return JSON.stringify(deflateSync(Buffer.from(c)).toString('base64')); };
+const scene = { atlas: { size: [64, 64], strokes: [[0, 0, 9, 9, 90, 90, 90]], ranges: { a: [0, 1] } } }, canvas = pack([[2000, 1000, 100, 90, 20, 9000, 1, 0], [8000, 4000, 0, 90, 20, 900, 5, 1]]);
 // What the server has for the toys. url: worlds/<name>/<file>
-export const files = (url) => (url.endsWith('canvas.json') ? canvas : url.endsWith('scene.json') ? scene : url.endsWith('once.json') ? [1, 2, 3, 4, 5, 6, 7, 8] : 'picture');
+export const files = (url) => (url.endsWith('canvas.bin.json') ? canvas : url.endsWith('scene.json') ? scene : url.endsWith('once.json') ? [1, 2, 3, 4, 5, 6, 7, 8] : 'picture');
 // A museum of toys: kinds hang along the walls, inner ones stand inside the first.
 export function toys(kinds, inner = []) {
   const defs = {}, hall = kinds.map((k, i) => { const n = `${k}${i}`; defs[n] = KINDS[k](n); return n; }), inside = {};

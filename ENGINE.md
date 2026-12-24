@@ -77,7 +77,7 @@ import { clamp, mix, ease, random } from '../../engine/gl.js';
 import { pictures } from '../../museum.js';
 export default {
   ...pictures.name,                      // frame and about
-  files: { ground: null, sprites: 'sprites.webp' },   // defaults: painting.jpg strokes.webp sky.png ground.png canvas.json scene.json. null = not used
+  files: { ground: null, sprites: 'sprites.webp' },   // defaults: painting.jpg strokes.webp sky.png ground.png canvas.bin scene.json. null = not used
   terrain: `return 0.;`,                 // GLSL body of float terrain(vec2 p), p = (x, z)
   height: (x, z) => 0,                   // the same in JS
   eye: (x, z) => 1.6,                    // optional, see Coordinates

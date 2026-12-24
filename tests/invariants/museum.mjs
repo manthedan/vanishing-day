@@ -4,6 +4,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { inflateSync } from 'node:zlib';
 
 export const ROOT = path.join(import.meta.dirname, '../..');
 const sources = new Map(), source = (dirs, p) => { const key = dirs.join('|') + '|' + p; if (!sources.has(key)) sources.set(key, dirs.map((d) => { try { return readFileSync(path.join(d, p), 'utf8'); } catch { return null; } }).find((t) => t !== null) ?? (() => { throw new Error('no file ' + p); })()); return sources.get(key); };
@@ -93,7 +94,10 @@ export class Page {
     return { document: Object.assign(this.document, { getElementById: (id) => page.thing(id), createElement: el, body: this.thing('body'), pointerLockElement: null }), location: loc, matchMedia: (q) => ({ matches: q.includes('coarse') ? page.hand : false }), addEventListener: (w, f) => page.window.addEventListener(w, f), devicePixelRatio: 1, innerWidth: 640, innerHeight: 360, performance,
       requestAnimationFrame: (f) => { page.frame = { at: Math.max(page.now + page.tick, 0), run: f }; return 1; }, setTimeout: (f, ms = 0) => page.later(Math.max(1, ms), f, `timer ${ms}`), clearTimeout: (id) => { page.tasks = page.tasks.filter((t) => t.n + 1 !== id); },
       fetch: (url) => new Promise((ok, no) => page.later(page.files(url)?.late ?? 5, () => { let f = page.files(url); f = f?.then ?? f; if (f === 'never') return; if (f === 'cut') return no(new TypeError('Failed to fetch')); const body = (v) => new Promise((ok) => page.later(1, () => ok(v), 'body ' + url)); ok({ ok: f !== null, status: f === null ? 404 : 200, blob: () => body({ name: url }), json: () => body(structuredClone(f)), text: () => body(f) }); }, 'download ' + url)),
-      createImageBitmap: (b) => new Promise((ok) => page.later(3, () => ok({ width: 64, height: 64, close() {} }), 'unpack ' + b?.name)), AudioContext: class extends FakeAudio { constructor() { if (page.asked === 'none') throw new Error('no loudspeaker'); super(); page.audio.push(this); } resume() { return page.asked ? new Promise((ok, no) => page.asked.push({ yes: () => super.resume().then(ok), no: () => no(new Error('not now')) })) : super.resume(); } }, URLSearchParams, URL, Blob, structuredClone,
+      createImageBitmap: (b) => new Promise((ok) => page.later(3, () => ok({ width: 64, height: 64, close() {} }), 'unpack ' + b?.name)), AudioContext: class extends FakeAudio { constructor() { if (page.asked === 'none') throw new Error('no loudspeaker'); super(); page.audio.push(this); } resume() { return page.asked ? new Promise((ok, no) => page.asked.push({ yes: () => super.resume().then(ok), no: () => no(new Error('not now')) })) : super.resume(); } }, URLSearchParams, URL, structuredClone,
+      // Numbers are unpacked by the browser: what goes through it comes out later, whole, or as a fault.
+      Blob: class { constructor(parts) { this.parts = parts; } stream() { return { pipeThrough: ({ how }) => ({ how, parts: this.parts }) }; } }, DecompressionStream: class { constructor(how) { this.how = how; } },
+      Response: class { constructor({ how, parts }) { this.arrayBuffer = () => new Promise((ok, no) => page.later(1, () => { try { if (how !== 'deflate') throw new TypeError(`Unsupported compression format: '${how}'`); ok(new Uint8Array(inflateSync(Buffer.concat(parts))).buffer); } catch (e) { no(e); } }, 'unpack numbers')); } },
       console: { log() {}, warn: (...a) => page.said.push(a.map((x) => x?.message ?? x).join(' ')), error: (...a) => page.said.push(a.map((x) => x?.message ?? x).join(' ')) } };
   }
   async start() {

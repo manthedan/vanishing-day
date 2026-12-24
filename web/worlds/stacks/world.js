@@ -302,7 +302,7 @@ export default {
     await up(UNIT.uExtra, F.maps, { mips: false }); await up(11, F.bare, { mips: false }); await up(UNIT.uExtra2, F.p1, {}, small); await up(UNIT.uExtra3, F.p2, {}, small); await up(UNIT.uExtra4, F.p3, {}, small);
     const p = new Float32Array(4096); for (let i = 0; i < 1024; i++) p.set([w.scene.hills[i], w.scene.trees[i], 0, 0], i * 4); addTexture(12, texture(p, { data: [1024, 1] }));
     for (const k of ['c1', 'c2', 'c3']) {
-      const data = new Uint16Array(await F[k].arrayBuffer()), a = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(a); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      const data = new Uint16Array(F[k]), a = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(a); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
       for (const [i, n, off] of [[0, 4, 0], [1, 3, 8]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.UNSIGNED_SHORT, false, 14, off); gl.vertexAttribDivisor(i, 1); } gl.bindVertexArray(null); w.B[k] = { a, b, n: data.length / 7 };
     }
   },

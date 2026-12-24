@@ -18,3 +18,9 @@ An older one to compare with: `mkdir -p /tmp/old && git archive main web | tar -
 Three visitors: `full`, this machine as it is; `home`, 50 Mbit/s and 20 ms; `phone`, 10 Mbit/s, 60 ms, a processor four times slower, a finger instead of a mouse and `?hand`. The browser itself plays the slow wire and the slow processor (the last line says whether it could slow workers too). *Cold*: the browser has none of the files. *Warm*: it has all of them. `--zip` packs text on its way, as most hosts do.
 
 `page.js` runs in the page and knows nothing about how the museum gets ready, so that old and new are measured alike. Other jobs on the machine disturb every number: old and new take turns, and the first line to look at is the control.
+
+## Is it still the same
+
+    node tests/speed/digest.mjs --old DIR        about a minute; --hand: as on a phone
+
+For every world, a digest of everything `load()` leaves in it, to the last bit, and of everything `build()` puts on the card, read back from there: each picture in all its sizes, each list of numbers, each program with its settings. The older museum in DIR/web has to give the same ones. Functions may be written differently: that is said, and no fault.
