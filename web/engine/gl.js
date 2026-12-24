@@ -65,6 +65,19 @@ export function feed(b, layout, stride, each = 1, first = 0, type = gl.FLOAT) {
 }
 // Other numbers into a buffer that is there already; of a long list only the first so many.
 export const refill = ({ b }, data, count = data.length) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, count); };
+// A small picture that a world paints anew in every frame, for its water to mirror: { t, w, h }. It is read from slot; paint(draw) fills it, with smaller ones of it for far away.
+export function mirror(slot, w, h) {
+  const t = gl.createTexture(), z = gl.createRenderbuffer(), fb = gl.createFramebuffer(), was = gl.getParameter(gl.FRAMEBUFFER_BINDING), look = () => { gl.activeTexture(gl.TEXTURE0 + slot); gl.bindTexture(gl.TEXTURE_2D, t); };
+  look(); gl.texStorage2D(gl.TEXTURE_2D, 1 + Math.log2(Math.max(w, h)) | 0, gl.RGBA8, w, h); sampled(gl.LINEAR_MIPMAP_LINEAR); gl.bindRenderbuffer(gl.RENDERBUFFER, z); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, z); gl.bindFramebuffer(gl.FRAMEBUFFER, was);
+  return {
+    t, w, h, free() { gl.deleteTexture(t); gl.deleteRenderbuffer(z); gl.deleteFramebuffer(fb); },
+    paint(draw) {
+      const was = gl.getParameter(gl.FRAMEBUFFER_BINDING), port = gl.getParameter(gl.VIEWPORT); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h); gl.disable(gl.STENCIL_TEST); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); draw();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, was); gl.viewport(...port); gl.enable(gl.STENCIL_TEST); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); look(); gl.generateMipmap(gl.TEXTURE_2D);
+    },
+  };
+}
 let empty = null; canvas.addEventListener('webglcontextlost', () => { empty = null; });
 const array = (b) => gl.bindVertexArray(b ? b.a : empty ??= gl.createVertexArray());
 // Draw strokes: one for each row of b, or only for the first n, each a strip of so many corners. Without b (null) the shader makes them up from their numbers alone.
