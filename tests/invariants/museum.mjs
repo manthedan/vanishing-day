@@ -18,14 +18,14 @@ export const who = new AsyncLocalStorage(); let builds = 0;
 export function name(w) { const build = w.build; w.build = function () { return who.run(`build ${++builds} of ${w.name}`, () => build.call(w)); }; }
 const NAMES = { ACTIVE_UNIFORMS: 'ACTIVE_UNIFORMS', LINK_STATUS: 'LINK_STATUS', TEXTURE0: 0, TEXTURE_2D: 'TEXTURE_2D', TEXTURE_2D_ARRAY: 'TEXTURE_2D_ARRAY' };
 export class Card {
-  live = new Set(); cards = 1; lost = false; calls = 0; made = 0; gone = 0; wrong = []; loseAt = 0; program = null; unit = 0; bound = new Map();
+  live = new Set(); cards = 1; lost = false; calls = 0; made = 0; gone = 0; wrong = []; loseAt = 0; program = null; unit = 0; bound = new Map(); extras = new Set();
   // nulls: on a card that has gone, some browsers hand out null for a new object, others an object that does nothing.
   constructor({ nulls = false, onlost }) {
     this.nulls = nulls; this.onlost = onlost; const card = this;
     this.gl = new Proxy({}, { get(t, k) { if (typeof k !== 'string') return undefined; if (k in t) return t[k]; if (/^[A-Z]/.test(k)) return t[k] = k in NAMES ? NAMES[k] : /^TEXTURE\d+$/.test(k) ? +k.slice(7) : k; const f = card[k] ?? card.#plain(k); return t[k] = (...a) => { card.calls++; if (card.loseAt && card.calls === card.loseAt) card.lose(); return f.apply(card, a); }; } });
   }
   lose() { if (this.lost) return; this.lost = true; this.live.clear(); this.bound.clear(); this.onlost(); }
-  giveBack() { this.lost = false; this.cards++; this.live.clear(); this.bound.clear(); this.program = null; }
+  giveBack() { this.lost = false; this.cards++; this.live.clear(); this.bound.clear(); this.extras.clear(); this.program = null; }
   #plain(k) {
     const made = k.match(/^create(\w+)$/)?.[1], gone = k.match(/^delete(\w+)$/)?.[1], bind = k.match(/^bind(\w+)$/)?.[1];
     if (KINDS.includes(made)) return () => { if (this.lost) return this.nulls ? null : { kind: made, card: -1 }; const o = { kind: made, card: this.cards, dead: false, by: who.getStore() }; this.live.add(o); this.made++; return o; };
@@ -49,9 +49,10 @@ export class Card {
   // A mark in the line of what the card has been asked to do; it is reached the second time one looks. It is held like anything else, and has to be given back.
   fenceSync() { if (this.lost) return null; const o = { kind: 'Sync', card: this.cards, dead: false, by: who.getStore() }; this.live.add(o); return o; } deleteSync(o) { if (o) { o.dead = true; this.live.delete(o); } }
   getSyncParameter(o) { if (!o) throw new TypeError("Failed to execute 'getSyncParameter': parameter 1 is not of type 'WebGLSync'"); return this.lost || o.card !== this.cards ? null : (o.asked = (o.asked ?? 0) + 1) > 1 ? 'SIGNALED' : 'UNSIGNALED'; }
-  getExtension(n) { return this.lost ? null : n === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: 'COMPLETION' } : n === 'EXT_texture_filter_anisotropic' ? { TEXTURE_MAX_ANISOTROPY_EXT: 'ANISO' } : null; }
+  // An extension belongs to the card it was asked of, as in Safari's engine: a new card knows nothing of it until it is asked again, and answers null.
+  getExtension(n) { if (this.lost) return null; this.extras.add(n); return n === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: 'COMPLETION' } : n === 'EXT_texture_filter_anisotropic' ? { TEXTURE_MAX_ANISOTROPY_EXT: 'ANISO' } : null; }
   // A program is ready the second time it is asked for.
-  getProgramParameter(p, k) { if (!p) throw new TypeError("Failed to execute 'getProgramParameter': parameter 1 is not of type 'WebGLProgram'"); if (this.lost) return null; if (k === 'COMPLETION') return (p.asked = (p.asked ?? 0) + 1) > 1; return k === 'LINK_STATUS' ? true : 0; }
+  getProgramParameter(p, k) { if (!p) throw new TypeError("Failed to execute 'getProgramParameter': parameter 1 is not of type 'WebGLProgram'"); if (this.lost) return null; if (k === 'COMPLETION') return this.extras.has('KHR_parallel_shader_compile') ? (p.asked = (p.asked ?? 0) + 1) > 1 : null; return k === 'LINK_STATUS' ? true : 0; }
   getShaderInfoLog() { return ''; } getProgramInfoLog() { return ''; } getUniformLocation() { return this.lost ? null : {}; } getActiveUniform() { return this.lost ? null : { name: 'x' }; }
   getParameter(k) { return this.lost ? null : k === 'MAX_SAMPLES' ? 4 : null; } isTexture(o) { return !!o && !o.dead && !this.lost && o.card === this.cards; }
 }
@@ -81,9 +82,9 @@ export const settle = () => new Promise((ok) => setImmediate(ok));
 
 export class Page {
   now = 0; seq = 0; tasks = []; helpers = []; frame = null; errors = []; said = []; calm = 0; steps = 0; wrongs = [];
-  // defs: { name: source text of a world.js }, or null for the worlds in web/. museum: { hall, inside, pictures }. files(url): what the server answers (null: there is no such file; 'cut': the line breaks; 'never': nothing, ever; { late, then }: this, after so many milliseconds). over: a folder whose files come before those in web/.
-  constructor({ defs = null, museum = null, files, over = null, hand = false, nulls = false, search = '?full', tick = 50, eager = false, helper = '', hidden = false }) {
-    Object.assign(this, { defs, museum, files, tick, dirs: [...over ? [path.resolve(over)] : [], path.join(ROOT, 'web')], over, hand, search, eager, helper }); this.hung = 0; this.clock = 0;
+  // defs: { name: source text of a world.js }, or null for the worlds in web/. museum: { hall, inside, pictures }. files(url): what the server answers (null: there is no such file; 'cut': the line breaks; 'off': it breaks after the first bytes; 'never': nothing, ever; 'stuck': nothing after the first bytes; { late, then }: this, after so many milliseconds). over: a folder whose files come before those in web/.
+  constructor({ defs = null, museum = null, files, over = null, hand = false, nulls = false, search = '?full', tick = 50, eager = false, helper = '', hidden = false, asks = null }) {
+    Object.assign(this, { asks, defs, museum, files, tick, dirs: [...over ? [path.resolve(over)] : [], path.join(ROOT, 'web')], over, hand, search, eager, helper }); this.hung = 0; this.clock = 0;
     this.card = new Card({ nulls, onlost: () => this.later(0, () => { this.told = this.view.fire('webglcontextlost').prevented; }, 'the page hears that the card has gone') });
     this.ids = {}; this.thing('note').hidden = true; this.view = this.thing('view'); this.view.id = 'view'; this.window = new Thing('window', this); this.document = new Thing('document', this); this.document.hidden = hidden; this.audio = [];
   }
@@ -96,13 +97,16 @@ export class Page {
     const performance = { now: () => (page.eager ? page.now : page.clock += 1000) };
     return { document: Object.assign(this.document, { getElementById: (id) => page.thing(id), createElement: el, body: this.thing('body'), pointerLockElement: null }), location: loc, matchMedia: (q) => ({ matches: q.includes('coarse') ? page.hand : false }), addEventListener: (w, f) => page.window.addEventListener(w, f), devicePixelRatio: 1, innerWidth: 640, innerHeight: 360, performance,
       requestAnimationFrame: (f) => { page.frame = { at: Math.max(page.now + page.tick, 0), run: f }; return 1; }, setTimeout: (f, ms = 0) => page.later(Math.max(hidden() ? 1000 : 1, ms), f, `timer ${ms}`), clearTimeout: (id) => { page.tasks = page.tasks.filter((t) => t.n + 1 !== id); },
-      fetch: (url) => new Promise((ok, no) => page.later(page.files(url)?.late ?? 5, () => { let f = page.files(url); f = f?.then ?? f; if (f === 'never') return; if (f === 'cut') return no(new TypeError('Failed to fetch')); const body = (v) => new Promise((ok) => page.later(1, () => ok(v), 'body ' + url)); ok({ ok: f !== null, status: f === null ? 404 : 200, blob: () => body({ name: url }), json: () => body(structuredClone(f)), text: () => body(f) }); }, 'download ' + url)),
+      fetch: (url) => new Promise((ok, no) => { page.asks?.set(url, (page.asks.get(url) ?? 0) + 1); page.later(page.files(url)?.late ?? 5, () => { let f = page.files(url); f = f?.then ?? f; if (f === 'never') return; if (f === 'cut') return no(new TypeError('Failed to fetch')); ok({ ok: f !== null, status: f === null ? 404 : 200, body: page.body(url, f) }); }, 'download ' + url); }),
+      TransformStream: class { constructor(o) { Object.assign(this, o); } }, AbortController: class { signal = {}; abort() { this.signal.onabort?.(); } },
       navigator: { vendor: '' }, createImageBitmap: bitmap, MessageChannel: class { constructor() { this.port1 = {}; this.port2 = { postMessage: (data) => page.later(0, () => this.port1.onmessage({ data }), 'a message to itself') }; } }, Worker: this.worker(bitmap), URL: class extends URL { static createObjectURL(b) { return b; } static revokeObjectURL() {} }, AudioContext: class extends FakeAudio { constructor() { if (page.asked === 'none') throw new Error('no loudspeaker'); super(); page.audio.push(this); } resume() { return page.asked ? new Promise((ok, no) => page.asked.push({ yes: () => super.resume().then(ok), no: () => no(new Error('not now')) })) : super.resume(); } }, URLSearchParams, structuredClone,
       // Numbers are unpacked by the browser: what goes through it comes out later, whole, or as a fault.
       Blob: class { constructor(parts) { this.parts = parts; } stream() { return { pipeThrough: ({ how }) => ({ how, parts: this.parts }) }; } }, DecompressionStream: class { constructor(how) { this.how = how; } },
-      Response: class { constructor({ how, parts }) { this.arrayBuffer = () => new Promise((ok, no) => page.later(1, () => { try { if (how !== 'deflate') throw new TypeError(`Unsupported compression format: '${how}'`); ok(new Uint8Array(inflateSync(Buffer.concat(parts))).buffer); } catch (e) { no(e); } }, 'unpack numbers')); } },
+      Response: class { constructor({ how, parts, take }) { if (take) for (const k of ['blob', 'json', 'text']) this[k] = () => take(k); else this.arrayBuffer = () => new Promise((ok, no) => page.later(1, () => { try { if (how !== 'deflate') throw new TypeError(`Unsupported compression format: '${how}'`); ok(new Uint8Array(inflateSync(Buffer.concat(parts))).buffer); } catch (e) { no(e); } }, 'unpack numbers')); } },
       console: { log() {}, warn: (...a) => page.said.push(a.map((x) => x?.message ?? x).join(' ')), error: (...a) => page.said.push(a.map((x) => x?.message ?? x).join(' ')) } };
   }
+  // What comes of a file, in two pieces: whoever listens in hears both.
+  body(url, f) { return { pipeThrough: ({ transform }) => ({ take: (how) => new Promise((ok, no) => { const on = { enqueue() {} }; this.later(1, () => { transform('', on); if (f === 'off') return no(new TypeError('network error')); if (f !== 'stuck') this.later(1, () => { transform('', on); ok(how === 'blob' ? { name: url } : how === 'json' ? structuredClone(f) : f); }, 'the rest of ' + url); }, 'the first of ' + url); }) }) }; }
   // A helper of the page runs its own text, and hears and is heard a little later. helper: 'refused' (the page may have none), 'dumb' (can't unpack), or what become() has made of all of them.
   worker(bitmap) {
     const page = this; return class { constructor({ parts: [text] }) { if (page.helper === 'refused') throw new Error('no helpers here'); page.helpers.push(this); if (page.helper === 'dead') page.become('dead'); this.hear = new Function('createImageBitmap', 'postMessage', `let onmessage; ${text}; return onmessage;`)(page.helper === 'dumb' ? async () => { throw new Error('how?'); } : bitmap, (data) => page.later(1, () => { if (!this.gone && !['dead', 'mute'].includes(page.helper)) this.onmessage({ data }); }, 'the helper answers')); }

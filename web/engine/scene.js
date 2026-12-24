@@ -53,7 +53,8 @@ function paint(w, V, ref, level, skip) {
     const t = openness(H.pos, c.D.hung); if (level === 0 && c.ready && t > .021) doors.push({ c, H, t, d: Math.hypot(H.pos[0], H.pos[2] - 3.2) }); else quad(c, H, 1);
   }
   if (level > 0) return;
-  if (w.parent) { const H = hungOut(w, V), out = H.pos[2] > 3.2; if (inSight(H, w.D.hung)) { frameOf(w, H, w, true); if (out) doors.push({ H, d: Math.hypot(H.pos[0], H.pos[2] - 3.2) }); } }
+  // The way back out. When the card has come back, the world outside hangs after this one; until then there is nothing to be seen through it.
+  if (w.parent) { const H = hungOut(w, V), out = H.pos[2] > 3.2 && w.parent.ready; if (inSight(H, w.D.hung)) { frameOf(w, H, w, true); if (out) doors.push({ H, d: Math.hypot(H.pos[0], H.pos[2] - 3.2) }); } }
   doors.sort((a, b) => a.d - b.d);
   for (const { c, H, t } of doors) {
     open(c ?? w, H, ref);

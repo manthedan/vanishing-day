@@ -63,7 +63,11 @@ canvas.addEventListener('pointermove', (e) => {
 for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, () => { drag = null; });
 document.addEventListener('pointerlockchange', () => document.body.classList.toggle('locked', document.pointerLockElement === canvas));
 // thumbs: which of the two round buttons are held down, forward and back.
-for (const n of ['hold', 'step']) { const b = $(n); b.addEventListener('pointerdown', (e) => { stopTour(); thumbs.add(n); b.setPointerCapture(e.pointerId); }); for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => thumbs.delete(n)); b.addEventListener('contextmenu', (e) => e.preventDefault()); }
+// Without a finger (a keyboard, a switch, a screen reader) there is only a click: that is a stride, and Enter held down walks on.
+for (const n of ['hold', 'step']) {
+  const b = $(n); let end = 0; const go = () => { stopTour(); thumbs.add(n); clearTimeout(end); }; b.addEventListener('pointerdown', (e) => { go(); b.setPointerCapture(e.pointerId); }); for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => thumbs.delete(n));
+  b.addEventListener('click', (e) => { if (!e.detail) { go(); end = setTimeout(() => thumbs.delete(n), 600); } }); b.addEventListener('contextmenu', (e) => e.preventDefault());
+}
 const want = () => { const down = new Set(keys.values()), k = (...n) => n.some((x) => down.has(x)); return { z: k('w', 'arrowup') - k('s', 'arrowdown') + thumbs.has('hold') - thumbs.has('step'), x: k('d') - k('a'), turn: k('arrowright') - k('arrowleft'), fast: k('shift') }; };
 
 // A blink between places, so that jumping across the building doesn't look like a fault.

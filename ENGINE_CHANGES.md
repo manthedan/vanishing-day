@@ -121,3 +121,10 @@ What seventeen worlds each wrote out for themselves is in the engine now, once. 
 - Gone, because nothing used them: `program`, `picture`, `pixels` (gl.js; `compile`, `hang()` and `pixelsInSteps` do that now), `sizeOf`, `drawMesh`, `emptyArray`; lines in shaders whose result nothing read.
 - paint.py has names for what every builder spelled out in OpenCV: `soften`, `scaled`, `dilate`, `carry` and so on (ENGINE.md). The builders write the same files as before, byte for byte.
 - `tools/look.sh tour` replaces the painters' own scripts that took stills of a guided walk.
+
+## Four that a second reader found
+All older than the last rewriting. Each failed in a test first.
+- **Safari: after the graphics card had been away, no picture ever opened again.** Safari's engine forgets that a page asked for KHR_parallel_shader_compile when the card goes, and answers `null` from then on; that was read as "still compiling". `compile()` asks for it with every program now, and only a plain "no" means still busy. Chrome never did this, so no test in Chrome could see it; the make-believe card of tests/invariants now forgets as Safari does.
+- **Every frame broke off** when the card came back while the visitor stood in the garden or the church and looked back out at the field: the inner world hangs first, and the way out was drawn into a field that wasn't there yet. The way out opens when the world outside is ready.
+- **A download that fell silent held up everything after it**, for ever. When nothing at all has come on any open line for half a minute, all are given up. What was given up or broke off is asked for once more, so a phone that changes from one network to another no longer loses a picture for the whole visit. `world.js` files are fetched by the browser itself (`import()`), and can still be waited for.
+- **The two round buttons did nothing without a finger.** From a keyboard, a switch or a screen reader each click is a stride, and Enter held down walks on.

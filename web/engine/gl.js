@@ -15,14 +15,14 @@ export const random = (seed) => { const next = new Int32Array([seed + 0x6D2B79F5
 // Texture slots, the same in every world. The uExtra slots are free for a world's own use.
 export const UNIT = { uPaint: 0, uAtlas: 1, uSprites: 2, uSky: 3, uGround: 4, uExtra: 5, uTab: 6, uImg: 7, uExtra2: 8, uExtra3: 9, uExtra4: 10 };
 
-const parallel = gl.getExtension('KHR_parallel_shader_compile');
 // With what a shader is told a number, by the kind it asks for: a list for a vec, one for any other.
 const TOLD = { [gl.FLOAT]: 'uniform1f', [gl.FLOAT_VEC2]: 'uniform2fv', [gl.FLOAT_VEC3]: 'uniform3fv', [gl.FLOAT_VEC4]: 'uniform4fv', [gl.INT_VEC3]: 'uniform3iv', [gl.INT_VEC4]: 'uniform4iv' };
 // Start compiling now; call .done() for the finished program once .busy() is false.
 export function compile([vs, fs], name = '') {
+  const late = gl.getExtension('KHR_parallel_shader_compile');           // ask every time: in Safari it goes with the card, and who still has the old one is told nothing, ever
   const p = gl.createProgram(), sh = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([t, s]) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); return o; }); gl.linkProgram(p);
   return {
-    busy: () => !!parallel && !gl.isContextLost() && !gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR),
+    busy: () => !!late && !gl.isContextLost() && gl.getProgramParameter(p, late.COMPLETION_STATUS_KHR) === false,
     done() {
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { if (gl.isContextLost()) return null; const log = sh.map((o) => gl.getShaderInfoLog(o)).join('') + gl.getProgramInfoLog(p); console.error('SHADER', name, log); throw new Error(`shader ${name}: ${log}`); }
       sh.forEach((o) => gl.deleteShader(o)); const u = {}, how = {};
@@ -101,8 +101,17 @@ let since = performance.now(); export async function breathe(ms = 6) { if (perfo
 // What is asked of the card is done later, in the order asked, and the next frame waits behind all of it. So wait until it has caught up before asking for more; not in a tab that nobody looks at, where there are no frames and timers come once a second.
 export async function caughtUp() { const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); await pause(); while (s && !document.hidden && !gl.isContextLost() && gl.getSyncParameter(s, gl.SYNC_STATUS) === gl.UNSIGNALED) await new Promise((r) => setTimeout(r)); gl.deleteSync(s); since = performance.now(); }
 // index.html has asked for the first picture already, before there was any code (window.early).
-const ask = async (url) => { const r = window.early?.[url]; if (!r) return fetch(url); delete window.early[url]; return r.catch(() => fetch(url)); };
-const got = (url, how) => ask(url).then((r) => { if (!r.ok) throw new Error(`${url} (${r.status})`); return r[how](); });
+const early = (url) => { const r = window.early?.[url]; if (r) delete window.early[url]; return r; };
+// A line can break off, or fall silent and never say so. Something always comes on a slow one, if not of this file then of another: so when for half a minute nothing at all has come, whatever is open is given up. What was given up or broke off is asked for once more; what the server hasn't got is not.
+const lines = new Set(); let watch = 0; const heard = () => { clearTimeout(watch); if (lines.size) watch = setTimeout(() => { for (const l of lines) l.abort(); }, 30000); };
+async function got(url, how, again = true) {
+  const line = new AbortController(), { signal } = line, silent = new Promise((_, no) => { signal.onabort = () => no(new Error(`${url}: nothing comes any more`)); }); silent.catch(() => {}); lines.add(line); heard();
+  try {
+    const r = await Promise.race([early(url) ?? fetch(url, { signal }), silent]); if (!r.ok) { again = false; throw new Error(`${url} (${r.status})`); }
+    return await Promise.race([new Response(r.body.pipeThrough(new TransformStream({ transform(bytes, on) { heard(); on.enqueue(bytes); } })), r)[how](), silent]);
+  } catch (e) { if (!again) throw e; } finally { lines.delete(line); heard(); }
+  await new Promise((r) => setTimeout(r, 1000)); return got(url, how, false);
+}
 export const file = (url) => got(url, 'blob');
 // Raw numbers ('x.bin') travel as text ('x.bin.json', packed by tools/pack_bins.py), because a hosted page may not serve raw files. Gives back the bytes of x.bin.
 export async function numbers(url) {

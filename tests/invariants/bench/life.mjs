@@ -14,6 +14,8 @@ export const EVENTS = {
   // Someone (a test, or whoever makes a recording) gives a world's memory back: the one being built, else the one before you.
   free: (p) => { const l = [...p.worlds?.values() ?? []]; (l.find((w) => w.building) ?? l.find((w) => w.ready))?.free(); },
   forward: (p) => { p.key('keydown', 'w'); }, stop: (p) => { p.key('keyup', 'w'); },
+  // The visitor stands in the picture inside another one, before the way back out, and looks through it.
+  within: (p) => { const w = [...p.worlds?.values() ?? []].find((w) => w.parent !== p.root); if (w?.ready) p.visitor.place(w, 0, w.D.ZC + 2, Math.PI, 0); },
   dead: (p) => p.become('dead'), mute: (p) => p.become('mute'),          // the helper that unpacks the pictures
 };
 // story: [[how many steps after the one before, event], ...]. at: the number of the call to the card during which it goes, if it does.
@@ -34,10 +36,10 @@ export default {
   async *cases(r, all) {
     const gaps = all ? [1, 2, 3, 4, 5, 6, 8, 10, 13, 17, 22, 30, 60] : [1, 2, 4, 9, 25], one = (a) => a[r() * a.length | 0];
     // taken away once, at every step of: opening the page, going to the far end, going into a picture inside another one
-    for (const nulls of [false, true]) for (const before of [[], [[90, 'far']], [[90, 'inner']], [[90, 'inner'], [60, 'back']], [[90, 'far'], [90, 'inner']]]) {
+    for (const nulls of [false, true]) for (const before of [[], [[90, 'far']], [[90, 'inner']], [[90, 'inner'], [60, 'back']], [[90, 'far'], [90, 'inner']], [[90, 'inner'], [400, 'within']]]) {
       const n = await length('small', before); for (let i = 0; i < n; i += all ? 1 : before.length || nulls ? 3 : 1) for (const g of all ? gaps : [one(gaps), one(gaps)]) yield { story: [...before, [i, 'lose'], [g, 'restore']], nulls };
     }
-    for (const nulls of [false, true]) for (const before of [[], [[90, 'far']]]) { const n = await length('small', before); for (let i = 0; i < n; i++) yield { story: [...before, [i, 'blink']], nulls }; }
+    for (const nulls of [false, true]) for (const before of [[], [[90, 'far']], [[90, 'inner'], [400, 'within']]]) { const n = await length('small', before); for (let i = 0; i < n; i++) yield { story: [...before, [i, 'blink']], nulls }; }
     { const n = await length('small', []); for (let i = 0; i < n; i++) for (const g of [1, 2, 3]) yield { story: [[i, 'blink'], [g, 'walk']] }; }      // and the visitor asks for something before what was being hung has come to its end
     // given back at every step of opening the page, and of going to the far end
     for (const before of [[], [[90, 'far']]]) { const n = await length('small', before); for (let i = 0; i < n; i += all ? 1 : 3) yield { story: [...before, [i, 'free']] }; }
