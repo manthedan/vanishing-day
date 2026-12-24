@@ -96,8 +96,8 @@ export class World {
   }
   async #build(me) {
     const gone = () => this.card !== me || gl.isContextLost(), jobs = {}, ahead = new Ahead(hand ? 0 : 3); let end = OFF, tasks = [];
-    try { if (!gone()) await this.#hang({ jobs, ahead, gone, over: me.over, tasks }); if (!gone()) end = READY; } catch (why) { if (!gone()) end = { is: 'failed', why }; }
-    ahead.end(); me.quit(); await Promise.allSettled(tasks); if (gone()) end = OFF;                      // it may have been dropped at the very end
+    try { if (!gone()) await this.#hang({ jobs, ahead, gone, over: me.over, tasks }); end = READY; } catch (why) { end = { is: 'failed', why }; }
+    ahead.end(); me.quit(); await Promise.allSettled(tasks); if (gone()) end = OFF;                      // however it ended: dropped is dropped, even at the very end
     if (this.card.done === me.done) this.card = end;                       // not if the next build is waiting already
     if (end !== READY) { for (const k in jobs) jobs[k].drop(); this.#clear(); } if (end.why) throw end.why; return end === READY;
   }

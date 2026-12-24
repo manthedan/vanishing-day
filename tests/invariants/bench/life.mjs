@@ -41,6 +41,8 @@ export default {
     { const n = await length('small', []); for (let i = 0; i < n; i++) for (const g of [1, 2, 3]) yield { story: [[i, 'blink'], [g, 'walk']] }; }      // and the visitor asks for something before what was being hung has come to its end
     // given back at every step of opening the page, and of going to the far end
     for (const before of [[], [[90, 'far']]]) { const n = await length('small', before); for (let i = 0; i < n; i += all ? 1 : 3) yield { story: [...before, [i, 'free']] }; }
+    // given back when the visitor has gone into a picture meanwhile, so that nobody hangs it again. The helper keeps silent, so it is still being hung by then
+    { const n = await length('large', []); for (let i = 0; i < n; i += all ? 1 : 3) yield { place: 'large', story: [[i, 'mute'], [0, 'inner'], [30, 'free']] }; }
     for (let i = 0; i < 40; i++) yield { story: [[i * 2, 'lose']], nulls: !!(i & 1) };
     // taken away in the middle of a step, at any call
     for (const nulls of [false, true]) for (let at = 1 + (r() * 9 | 0); at < 1500; at += all ? 1 : 13) yield { story: [], at, nulls };
