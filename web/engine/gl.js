@@ -190,3 +190,5 @@ const rot = (v, c, s) => [v[0] * c - v[2] * s, v[1], v[0] * s + v[2] * c];
 export const inward = (p, v) => rot([v[0] - p.x, v[1] - (p.y || 0), v[2] - p.z], Math.cos(p.yaw), Math.sin(p.yaw));
 export const outward = (p, v) => { const q = rot(v, Math.cos(p.yaw), -Math.sin(p.yaw)); return [q[0] + p.x, q[1] + (p.y || 0), q[2] + p.z]; };
 export const turnIn = (p, v) => rot(v, Math.cos(p.yaw), Math.sin(p.yaw)), turnOut = (p, v) => rot(v, Math.cos(p.yaw), -Math.sin(p.yaw));
+// What a camera V of the parent is in the pose's own space.
+export const seenIn = (p, V) => ({ ...V, pos: inward(p, V.pos), r: turnIn(p, V.r), u: turnIn(p, V.u), f: turnIn(p, V.f) });

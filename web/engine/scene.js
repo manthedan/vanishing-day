@@ -1,5 +1,5 @@
 // Worlds inside worlds. Each picture hangs in a parent (the gallery, or another painted world) at a pose, and is drawn through its frame with the stencil buffer.
-import { gl, canvas, compile, texture, sampled, cards, triangles, file, unpack, inward, outward, turnIn, turnOut, ease } from './gl.js';
+import { gl, canvas, compile, texture, sampled, cards, triangles, file, unpack, outward, turnOut, seenIn, ease } from './gl.js';
 import { hole, flat, finish } from './shaders.js';
 import { eyes } from './world.js';
 import { buildFrame, frameShader } from './frame.js';
@@ -11,7 +11,7 @@ const BARE = [.80, .765, .69, 2];                                     // a prime
 let P = null, target = null;
 
 // ---------- the same camera, seen from another space ----------
-const hungIn = (w, V) => ({ ...V, pos: inward(w.pose, V.pos), r: turnIn(w.pose, V.r), u: turnIn(w.pose, V.u), f: turnIn(w.pose, V.f) });       // parent -> hung metres
+const hungIn = (w, V) => seenIn(w.pose, V);       // parent -> hung metres
 const grow = (H, K, more) => ({ ...H, pos: H.pos.map((x) => x * K), k: H.k * K, ...more });                                                     // hung metres -> the world's own
 const hungOut = (w, V) => { const K = w.D.K; return { ...V, pos: V.pos.map((x) => x / K), k: V.k / K }; };                                         // the world's own -> hung metres
 const parentOf = (w, H, more) => ({ ...H, pos: outward(w.pose, H.pos), r: turnOut(w.pose, H.r), u: turnOut(w.pose, H.u), f: turnOut(w.pose, H.f), ...more });

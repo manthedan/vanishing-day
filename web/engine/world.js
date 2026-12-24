@@ -108,7 +108,7 @@ export class World {
   async #hang({ jobs, ahead, gone, over, tasks }) {
     const wait = (p) => Promise.race([p, over]), laid = this.load(); laid.catch(() => {}); await wait(this.bring()); if (gone()) return; const { D, def, files, on } = this;
     const PICTURES = [[UNIT.uPaint, 'paint'], [UNIT.uAtlas, 'atlas'], [UNIT.uSprites, 'sprites'], [UNIT.uSky, 'sky', { mips: false, wrapX: gl.REPEAT }], [UNIT.uGround, 'ground', { mips: false }]].filter(([, k]) => on[k]), room = gate(hand ? 1 : 3), pen = gate(1);      // on a phone never more than one unpacked at a time, as they are big
-    const put = async (u, i, o) => { if (gone()) return i.close?.(); await breathe(1); const t = await textureInSteps(i, o); i.close?.(); if (gone()) return gl.deleteTexture(t); this.tex.push([u, t]); return t; };
+    const put = async (u, i, o) => { if (gone()) return i.close?.(); await breathe(1); const t = await textureInSteps(i, o); i.close?.(); if (gone()) return gl.deleteTexture(t); this.tex[o?.first ? 'unshift' : 'push']([u, t]); return t; };
     const T = async (u, k, o) => { await wait(on[k]); if (gone()) return; await room(async () => { if (gone()) return; const i = await unpack(files[k], hand && BIG.has(k) ? 2048 : 0); await pen(() => put(u, i, o)); }); };
     tasks.push(...PICTURES.map((p) => T(...p))); for (const t of tasks) t.catch(() => {});
     const texts = (solids, sky, sprites) => {
@@ -124,7 +124,7 @@ export class World {
     while (!gone() && Object.values(jobs).some((j) => j.busy())) await new Promise((r) => setTimeout(r, 12)); if (gone()) return;
     const P = {}; for (const k in jobs) { P[k] = jobs[k].done(); await caughtUp(); if (gone()) return; }
     const B = { canvas: buffer(this.canvasData, [4, 4], true) }; if (this.solidData?.length) B.solids = buffer(this.solidData, [4, 4, 4, 4], true); if (this.skyData) B.sky = buffer(this.skyData, [4, 4, 1], true); if (this.spriteData) B.sprites = buffer(this.spriteData, [4, 4, 4], true, gl.DYNAMIC_DRAW);
-    // hang: another of the world's own pictures, by its name in files, into the slot of that name; most: its longest side; the rest as for texture(). Gives back the texture, or nothing when the world was given up meanwhile.
+    // hang: another of the world's own pictures, by its name in files, into the slot of that name; most: its longest side; first: this is what shows of the world from across the hall, instead of the painting; the rest as for texture(). Gives back the texture, or nothing when the world was given up meanwhile.
     this.P = P; this.B = B; await def.build?.(this, { gl, UNIT, texture, buffer, unpack: (blob, most) => ahead.take(blob, most), gone, addTexture: (u, t) => this.tex.push([u, t]), hang: async (slot, k, { most, ...o } = {}) => put(UNIT[slot], await ahead.take(files[k], most), o) });
   }
   // Nobody wants it there any more. True when all of it is, and can go now.
