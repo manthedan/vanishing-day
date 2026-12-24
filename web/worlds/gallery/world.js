@@ -1,8 +1,9 @@
 // The gallery: one long white hall under a skylight. Pictures hang low enough to step over the frame.
 // The first hangs on the end wall you start in front of, the last on the far end wall, and the rest face each other down the sides.
-import { gl, UNIT, texture, buffer, dims, inward, outward, clamp } from '../../engine/gl.js';
+import { gl, UNIT, texture, buffer, triangles, dims, inward, outward, clamp } from '../../engine/gl.js';
 import { common } from '../../engine/shaders.js';
-import { mesh, drawMesh } from '../../engine/frame.js';
+import { mesh } from '../../engine/frame.js';
+import { eyes } from '../../engine/world.js';
 
 export const X = 6.6, Z1 = 3.2, H = 4.6, BAY = 7.6, FIRST = -5.8, MAX = 24;
 const D0 = dims({ H: 759, HOR: 318, HW: 2.4 });                        // only the eye height matters here
@@ -110,9 +111,9 @@ export class Gallery {
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
   }
   draw(V) {
-    const { p, u } = this.P; gl.useProgram(p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.array); gl.activeTexture(gl.TEXTURE0 + UNIT.uExtra); gl.bindTexture(gl.TEXTURE_2D, this.label);
-    gl.uniform3fv(u.uP, V.pos); gl.uniform3fv(u.uR, V.r); gl.uniform3fv(u.uU, V.u); gl.uniform3fv(u.uFw, V.f); gl.uniform2fv(u.uFoc, V.foc); gl.uniform1f(u.uK, V.k); gl.uniform4fv(u['uPic[0]'], this.pics); gl.uniform3fv(u['uGlow[0]'], this.glow); gl.uniform3f(u.uHall, this.plan.Z0, this.plan.rows, this.hung.length);
-    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.depthFunc(gl.LEQUAL); drawMesh(this.B);
+    const { p, tell } = this.P; gl.useProgram(p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.array); gl.activeTexture(gl.TEXTURE0 + UNIT.uExtra); gl.bindTexture(gl.TEXTURE_2D, this.label);
+    tell({ ...eyes(V), uPic: this.pics, uGlow: this.glow, uHall: [this.plan.Z0, this.plan.rows, this.hung.length] });
+    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.depthFunc(gl.LEQUAL); triangles(this.B);
   }
   step(dt) { this.time += dt; }
   // Keep the visitor inside the walls and off the benches; the way out is through a picture.

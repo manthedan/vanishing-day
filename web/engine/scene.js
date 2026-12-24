@@ -1,10 +1,11 @@
 // Worlds inside worlds. Each picture hangs in a parent (the gallery, or another painted world) at a pose, and is drawn through its frame with the stencil buffer.
-import { gl, canvas, compile, texture, file, unpack, inward, outward, turnIn, turnOut, ease, clamp } from './gl.js';
+import { gl, canvas, compile, texture, sampled, cards, triangles, file, unpack, inward, outward, turnIn, turnOut, ease } from './gl.js';
 import { hole, flat, finish } from './shaders.js';
-import { emptyArray } from './world.js';
-import { buildFrame, frameShader, drawMesh } from './frame.js';
+import { eyes } from './world.js';
+import { buildFrame, frameShader } from './frame.js';
+import { vec } from './brush.js';
 
-const NOCLIP = [0, 0, 0, 1], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const NOCLIP = [0, 0, 0, 1], { dot } = vec;
 export const scene = { root: null, worlds: new Map(), frame: 0, scale: 1 };
 const BARE = [.80, .765, .69, 2];                                     // a primed canvas: what hangs in a frame whose picture hasn't come yet
 let P = null, target = null;
@@ -24,28 +25,26 @@ function inSight(H, { HW, YB, YT }) {
 }
 
 // ---------- drawing ----------
-function use({ p, u }, H, d) {
-  gl.useProgram(p); gl.uniform3fv(u.uP, H.pos); gl.uniform3fv(u.uR, H.r); gl.uniform3fv(u.uU, H.u); gl.uniform3fv(u.uFw, H.f); gl.uniform2fv(u.uFoc, H.foc); gl.uniform2fv(u.uRes, H.res); gl.uniform1f(u.uK, H.k); gl.uniform4f(u.uD, d.HW, d.YB, d.YT, d.ZC); return u;
-}
+const use = ({ p, tell }, H, { HW, YB, YT, ZC }, more) => { gl.useProgram(p); tell({ ...eyes(H), uD: [HW, YB, YT, ZC], ...more }); };
 const sample = (t) => { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t); };
 function quad(w, H, alpha) {
-  const u = use(P.flat, H, w.D.hung), t = w.ready && !w.def.whole ? w.tex[0][1] : w.small; if (t) sample(t); gl.uniform4f(u.uPlain, ...t ? [0, 0, 0, alpha] : BARE); gl.bindVertexArray(emptyArray());
+  const t = w.ready && !w.def.whole ? w.tex[0][1] : w.small; use(P.flat, H, w.D.hung, { uPlain: t ? [0, 0, 0, alpha] : BARE }); if (t) sample(t);
   if (alpha < 1) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.ALWAYS); gl.depthMask(false); }
-  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.disable(gl.BLEND); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
+  cards(null, 1); gl.disable(gl.BLEND); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
 }
 function frameOf(w, H, parent, outdoors, back) {
-  const u = use(P.frame, H, w.D.hung), [r, g, b] = parent?.def.light ?? [1, 1, 1]; gl.uniform4f(u.uLight, r, g, b, outdoors ? 1 : 0); drawMesh(w.frame.moulding); if (outdoors) drawMesh(w.frame.posts); if (back) drawMesh(back);
+  use(P.frame, H, w.D.hung, { uLight: [...parent?.def.light ?? [1, 1, 1], outdoors ? 1 : 0] }); triangles(w.frame.moulding); if (outdoors) triangles(w.frame.posts); if (back) triangles(back);
 }
 const only = (ref, op = gl.KEEP) => { gl.stencilFunc(gl.EQUAL, ref, 255); gl.stencilOp(gl.KEEP, gl.KEEP, op); };
 // Cut a hole in what has been drawn so far, and make its inside endlessly deep again.
 function open(w, H, ref) {
-  const u = use(P.hole, H, w.D.hung), tri = () => gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(emptyArray()); gl.colorMask(false, false, false, false);
-  only(ref, gl.INCR); gl.uniform1i(u.uWipe, 0); gl.depthMask(false); gl.depthFunc(gl.LEQUAL); tri();
-  only(ref + 1); gl.uniform1i(u.uWipe, 1); gl.depthMask(true); gl.depthFunc(gl.ALWAYS); tri(); gl.colorMask(true, true, true, true); gl.depthFunc(gl.LEQUAL);
+  use(P.hole, H, w.D.hung, { uWipe: 0 }); gl.colorMask(false, false, false, false);
+  only(ref, gl.INCR); gl.depthMask(false); gl.depthFunc(gl.LEQUAL); triangles();
+  only(ref + 1); P.hole.tell({ uWipe: 1 }); gl.depthMask(true); gl.depthFunc(gl.ALWAYS); triangles(); gl.colorMask(true, true, true, true); gl.depthFunc(gl.LEQUAL);
 }
 function seal(w, H, ref) {                                            // nothing drawn later may paint over it
-  const u = use(P.hole, H, w.D.hung); gl.bindVertexArray(emptyArray()); gl.colorMask(false, false, false, false); gl.depthMask(false); gl.depthFunc(gl.ALWAYS); only(ref + 1, gl.ZERO); gl.uniform1i(u.uWipe, 1);
-  gl.drawArrays(gl.TRIANGLES, 0, 3); gl.colorMask(true, true, true, true); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
+  use(P.hole, H, w.D.hung, { uWipe: 1 }); gl.colorMask(false, false, false, false); gl.depthMask(false); gl.depthFunc(gl.ALWAYS); only(ref + 1, gl.ZERO);
+  triangles(); gl.colorMask(true, true, true, true); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
 }
 function paint(w, V, ref, level, skip) {
   only(ref); w.draw(V); w.seen = scene.frame; const doors = [], outdoors = w !== scene.root;
@@ -74,8 +73,7 @@ function resize() {
   const c = rb(gl.RGBA8), z = rb(gl.DEPTH24_STENCIL8), fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
   gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, c); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, z);
   const t = gl.createTexture(), rf = gl.createFramebuffer(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
-  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, rf); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); target = { w, h, c, z, fb, t, rf };
+  sampled(gl.LINEAR); gl.bindFramebuffer(gl.FRAMEBUFFER, rf); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); target = { w, h, c, z, fb, t, rf };
 }
 // S: the visitor { world, x, y, z, yaw, pitch }.
 export function render(S) {
@@ -85,7 +83,7 @@ export function render(S) {
   paint(S.world, V, 1, 0);
   gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.disable(gl.DEPTH_TEST); gl.disable(gl.STENCIL_TEST);
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, target.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, target.rf); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_STENCIL_ATTACHMENT]);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.bindVertexArray(emptyArray()); gl.useProgram(P.finish.p); sample(target.t); gl.uniform2f(P.finish.u.uOut, canvas.width, canvas.height); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(P.finish.p); sample(target.t); P.finish.tell({ uOut: [canvas.width, canvas.height] }); triangles();
 }
 
 // ---------- hanging ----------

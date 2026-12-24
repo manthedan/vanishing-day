@@ -13,6 +13,8 @@ export const random = (seed) => { const next = new Int32Array([seed + 0x6D2B79F5
 export const UNIT = { uPaint: 0, uAtlas: 1, uSprites: 2, uSky: 3, uGround: 4, uExtra: 5, uTab: 6, uImg: 7, uExtra2: 8, uExtra3: 9, uExtra4: 10 };
 
 const parallel = gl.getExtension('KHR_parallel_shader_compile');
+// With what a shader is told a number, by the kind it asks for: a list for a vec, one for any other.
+const TOLD = { [gl.FLOAT]: 'uniform1f', [gl.FLOAT_VEC2]: 'uniform2fv', [gl.FLOAT_VEC3]: 'uniform3fv', [gl.FLOAT_VEC4]: 'uniform4fv', [gl.INT_VEC3]: 'uniform3iv', [gl.INT_VEC4]: 'uniform4iv' };
 // Start compiling now; call .done() for the finished program once .busy() is false.
 export function compile([vs, fs], name = '') {
   const p = gl.createProgram(), sh = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([t, s]) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); return o; }); gl.linkProgram(p);
@@ -20,34 +22,36 @@ export function compile([vs, fs], name = '') {
     busy: () => !!parallel && !gl.isContextLost() && !gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR),
     done() {
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { if (gl.isContextLost()) return null; const log = sh.map((o) => gl.getShaderInfoLog(o)).join('') + gl.getProgramInfoLog(p); console.error('SHADER', name, log); throw new Error(`shader ${name}: ${log}`); }
-      sh.forEach((o) => gl.deleteShader(o)); const u = {}; for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); }
-      gl.useProgram(p); for (const k in UNIT) if (u[k]) gl.uniform1i(u[k], UNIT[k]);
-      return { p, u };
+      sh.forEach((o) => gl.deleteShader(o)); const u = {}, how = {}; for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const { name, type, size } = gl.getActiveUniform(p, i), n = name.replace('[0]', ''); u[name] = u[n] = gl.getUniformLocation(p, name); how[n] = type === gl.FLOAT && size > 1 ? 'uniform1fv' : TOLD[type] ?? 'uniform1i'; }
+      // Tells the shader numbers by the names it has for them, while it is the one in use. What it doesn't ask for is passed over.
+      const tell = (values) => { for (const k in values) if (u[k]) gl[how[k]](u[k], values[k]); };
+      gl.useProgram(p); tell(UNIT); return { p, u, tell };
     },
     drop() { for (const o of sh) gl.deleteShader(o); gl.deleteProgram(p); },
   };
 }
 export const program = (pair, name) => compile(pair, name).done();
-export function texture(src, { mips = true, wrapX = gl.CLAMP_TO_EDGE, inner = gl.RGBA8, data = false } = {}) {
+// src: a picture, or with data: [width, height] a list of numbers, four to a pixel. mips: smaller ones for far away. near: only ever one pixel, nothing in between.
+export function texture(src, { data, mips = !data, near = !!data, inner = data ? gl.RGBA32F : gl.RGBA8, ...wrap } = {}) {
   const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
-  if (data) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, data[0], data[1], 0, gl.RGBA, gl.FLOAT, src); mips = false; } else if (src.data) gl.texImage2D(gl.TEXTURE_2D, 0, inner, src.width, src.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, src.data); else gl.texImage2D(gl.TEXTURE_2D, 0, inner, gl.RGBA, gl.UNSIGNED_BYTE, src);
-  return finish(t, mips, wrapX, data);
+  if (data) gl.texImage2D(gl.TEXTURE_2D, 0, inner, ...data, 0, gl.RGBA, gl.FLOAT, src); else if (src.data) gl.texImage2D(gl.TEXTURE_2D, 0, inner, src.width, src.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, src.data); else gl.texImage2D(gl.TEXTURE_2D, 0, inner, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  return finish(t, { mips, near, ...wrap });
 }
-function finish(t, mips, wrapX, data) {
-  if (mips) gl.generateMipmap(gl.TEXTURE_2D);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, data ? gl.NEAREST : mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, data ? gl.NEAREST : gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrapX); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+// How the texture bound last is read: made smaller, made larger, and past its sides.
+export function sampled(min, mag = gl.LINEAR, wrapX = gl.CLAMP_TO_EDGE, wrapY = gl.CLAMP_TO_EDGE) { for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, min], [gl.TEXTURE_MAG_FILTER, mag], [gl.TEXTURE_WRAP_S, wrapX], [gl.TEXTURE_WRAP_T, wrapY]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
+function finish(t, { mips = true, near = false, wrapX, wrapY }) {
+  if (mips) gl.generateMipmap(gl.TEXTURE_2D); sampled(near ? gl.NEAREST : mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR, near ? gl.NEAREST : gl.LINEAR, wrapX, wrapY);
   const an = mips && gl.getExtension('EXT_texture_filter_anisotropic'); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 4);
   return t;
 }
 // A big picture goes to the card a strip at a time, so that the frame being drawn doesn't have to wait for all of it.
-export async function textureInSteps(src, { mips = true, wrapX = gl.CLAMP_TO_EDGE } = {}) {
-  const { width: w, height: h } = src, t = gl.createTexture(), rows = Math.max(64, 2 ** 20 / w | 0), bind = () => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); }; bind(); gl.texStorage2D(gl.TEXTURE_2D, mips ? 1 + Math.log2(Math.max(w, h)) | 0 : 1, gl.RGBA8, w, h);
+export async function textureInSteps(src, how = {}) {
+  const { width: w, height: h } = src, t = gl.createTexture(), rows = Math.max(64, 2 ** 20 / w | 0), bind = () => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); }; bind(); gl.texStorage2D(gl.TEXTURE_2D, how.mips === false ? 1 : 1 + Math.log2(Math.max(w, h)) | 0, gl.RGBA8, w, h);
   for (let y = 0; y < h; y += rows) {
     bind(); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); const n = Math.min(rows, h - y);
     if (src.data) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, n, gl.RGBA, gl.UNSIGNED_BYTE, src.data, y * w * 4); else { gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, n, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); } await caughtUp(); if (gl.isContextLost()) return t;
   }
-  bind(); finish(t, mips, wrapX, false); await caughtUp(); return t;
+  bind(); finish(t, how); await caughtUp(); return t;
 }
 export function buffer(data, layout, instanced, usage = gl.STATIC_DRAW) {
   const a = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(a); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, usage);
@@ -55,6 +59,17 @@ export function buffer(data, layout, instanced, usage = gl.STATIC_DRAW) {
   layout.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride, off); if (instanced) gl.vertexAttribDivisor(i, 1); off += n * 4; });
   gl.bindVertexArray(null); return { a, b, n: data.length * 4 / stride };
 }
+// Other numbers into a buffer that is there already; of a long list only the first so many.
+export const refill = ({ b }, data, count = data.length) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, count); };
+let empty = null; canvas.addEventListener('webglcontextlost', () => { empty = null; });
+const array = (b) => gl.bindVertexArray(b ? b.a : empty ??= gl.createVertexArray());
+// Draw strokes: one for each row of b, or only for the first n, each a strip of so many corners. Without b (null) the shader makes them up from their numbers alone.
+export const cards = (b, n = b.n, corners = 4) => { array(b); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, corners, n); };
+// Draw the triangles of b, or n corners that the shader makes up: without anything, the one triangle that covers the screen.
+export const triangles = (b = null, n = b ? b.n : 3) => { if (!n) return; array(b); gl.drawArrays(gl.TRIANGLES, 0, n); };
+// Paint that lets through what is behind it, and leaves no depth. Afterwards the strokes are solid again.
+export const glaze = (own = gl.SRC_ALPHA, behind = gl.ONE_MINUS_SRC_ALPHA) => { gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(own, behind); gl.depthMask(false); };
+export const solid = () => { gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); };
 // Long jobs call breathe() now and then, so the picture on screen keeps moving while a new world is prepared. A message lets everybody else have a turn as a timer does, but comes back at once: not after four milliseconds, nor after a whole second in a tab that nobody looks at.
 const bell = new MessageChannel(), turns = []; bell.port1.onmessage = () => turns.shift()(); const pause = () => new Promise((r) => { turns.push(r); bell.port2.postMessage(0); });
 let since = performance.now(); export async function breathe(ms = 6) { if (performance.now() - since < ms) return; await pause(); since = performance.now(); }

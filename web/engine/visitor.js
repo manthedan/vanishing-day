@@ -1,5 +1,5 @@
 // The visitor: where they stand, how they move, what stops them, and the guided walks.
-import { clamp, mix, ease, inward, outward } from './gl.js';
+import { clamp, mix, inward, outward } from './gl.js';
 import { scene } from './scene.js';
 
 export const S = { world: null, x: 0, y: 1.6, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, tour: null, frozen: false };

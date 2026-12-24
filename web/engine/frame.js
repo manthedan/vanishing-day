@@ -1,5 +1,5 @@
 // The frame round every picture: a moulding, two posts when it stands outdoors, and the back of the canvas.
-import { gl, buffer } from './gl.js';
+import { buffer } from './gl.js';
 import { common } from './shaders.js';
 export function mesh() {
   const v = [], quad = (a, b, c, d, n, m, uv = [[0, 0], [1, 0], [1, 1], [0, 1]]) => { for (const i of [0, 1, 2, 0, 2, 3]) v.push(...[a, b, c, d][i], ...n, m, ...uv[i]); };
@@ -54,4 +54,3 @@ void main() {
   o = vec4(col * (uLight.a > .5 ? uLight.rgb * .95 : vec3(1.)), 1.);
 }`];
 export function buildFrame({ hung }) { const L = [3, 3, 3], b = (v) => buffer(new Float32Array(v), L, false); return { moulding: b(moulding(hung)), posts: b(posts(hung)), back: b(back(hung)) }; }
-export const drawMesh = (b) => { if (!b.n) return; gl.bindVertexArray(b.a); gl.drawArrays(gl.TRIANGLES, 0, b.n); };
