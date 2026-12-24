@@ -1,10 +1,10 @@
 // Paul Cézanne, Mont Sainte-Victoire. A mountain, a valley and a pine, built out of planes: small groups of parallel strokes, each group turning one way.
-import { clamp, mix, ease, random, breathe, textureInSteps } from '../../engine/gl.js';
-import { vec } from '../../engine/brush.js';
+import { clamp, mix, random, breathe, cards } from '../../engine/gl.js';
+import { vec, looks, closest, tinted, members, overhead } from '../../engine/brush.js';
 import { land, E2 } from './land.js';
 import { grow } from './things.js';
 import { pictures } from '../../museum.js';
-import { bristles, corner, edge, f, inputs, pushed, soFar, toAtlas, unlaid } from '../../engine/shaders.js';
+import { bristles, corner, edge, f, inputs, pushed, soFar, swap, toAtlas, unlaid } from '../../engine/shaders.js';
 const lie = land.toString().replace(/^[\s\S]*?=>/, '').replace(/\bz < 18\. \? \.16 : 1\./, 'z < 18. ? .16 : 1.');
 const EY2 = land(E2.x, E2.z) + 1.6, SKY2 = [.54, .59, .54], X0 = -130, Z0 = -70, EXT = 260;
 
@@ -68,25 +68,23 @@ export default {
   }`,
 
   programs(D, def, sh, R) {
-    const swap = (s, a, b) => { if (!s.includes(a)) throw new Error('the engine has changed: ' + a); return s.replace(a, b); }, ground = sh.groundStrokes(D, def, R);
-    ground[0] = swap(ground[0], 'float seenOnly = guard(X, L, e.y);', 'float seenOnly = max(guard(X, L, e.y), X.z > 30. ? smoothstep(.03, .10, moved(X) + (e.y - .5) * .04) : 0.);');      // he could not see the valley from up here, so it need not wait
-    const plain = [swap(sh.atlasFrag(D), 'in vec3 vTint;', 'in vec3 vTint, vOwn;')].map((s) => swap(s, 'o = vec4(t.rgb * vTint * (1. + br * .16 * mag), a);', 'float k = dot(t.rgb, vec3(.3, .6, .1)) / max(dot(vOwn, vec3(.3, .6, .1)), .02); o = vec4(max(vTint * k + (t.rgb - vOwn * k) * .55, 0.) * (1. + br * .16 * mag), a);'))[0];   // for strokes that change colour a good deal: the new colour, with the old stroke's lights and hairs
-    ground[0] = swap(ground[0], 'target = mix(target, seen, .5 * (1. - blue));', '');                                    // and the map already has his colours
-
-    const sky = sh.skyStrokes(D, def), common = sh.common(D, def.terrain), frag = sh.atlasFrag(D);
+    const [gv, gf] = sh.groundStrokes(D, def, R), [sv] = sh.skyStrokes(D, def), [cv, cf] = sh.canvasStrokes(D, def), common = sh.common(D, def.terrain), frag = sh.atlasFrag(D);
+    const plain = swap(frag, ['in vec3 vTint;', 'in vec3 vTint, vOwn;'], ['o = vec4(t.rgb * vTint * (1. + br * .16 * mag), a);', 'float k = dot(t.rgb, vec3(.3, .6, .1)) / max(dot(vOwn, vec3(.3, .6, .1)), .02); o = vec4(max(vTint * k + (t.rgb - vOwn * k) * .55, 0.) * (1. + br * .16 * mag), a);']);   // for strokes that change colour a good deal: the new colour, with the old stroke's lights and hairs
     const guard = `float held(vec3 X, float seed, float span) {                                                  // stay out of the painter's own view until somebody is inside
       vec2 q = onCanvas(X); if (X.z > ZC && q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) return uMode == 0 ? 0. : smoothstep(0., 1., (uP.z - ZC) / 3. - seed * .6 + abs(uP.x) * .2);
       if (uMode == 0) { float o = max(max(-q.x, q.x - 1.) * IMG.x, max(-q.y, q.y - 1.) * IMG.y); return X.z < ZC + .5 ? 0. : mix(smoothstep(.45, 1., o * X.z / (F * span * .5)), 1., smoothstep(.1, 1.3, uP.z / K)); } return 1.; }`;
-    const cv = sh.canvasStrokes(D, def);
-    cv[0] = swap(swap(cv[0], 'uniform float uShow;', 'uniform float uShow; out vec3 vLook;'), 'vQ = q; vG = g; vSeed = h.z;', `vLook = vec3(1.);
+    const look = `vLook = vec3(1.);
   if (a1.z == 8. && uMode > 0) {                                      // the mountain is looked at again: each plane of it turns a little warmer or cooler as you move
     vec2 p = mat2(.9, .43, -.43, .9) * a0.xy / vec2(92., 60.); float ph = hash3(ivec3(ivec2(floor(p + .3 * h.xy)), 91)).x * 6.283, da = atan(X.x - uP.x, X.z - uP.z) - atan(X.x - E.x, X.z - E.z), turn = sin(da * 11. + distance(uP, E) * .035 + ph) - sin(ph);
     turn += .3 * sin(uTime * .13 * uCalm + ph) * smoothstep(.01, .05, moved(X)); vLook = (1. + vec3(.075, .012, -.065) * turn) * (1. + .03 * turn);
   }
-  vQ = q; vG = g; vSeed = h.z;`); cv[1] = swap(swap(cv[1], 'vAsp, vField;', 'vAsp, vField; in vec3 vLook;'), 'o = vec4(c, a);', 'o = vec4(c * vLook, a);');
+  vQ = q; vG = g; vSeed = h.z;`;
     return {
-      ground, canvas: [swap(cv[0], 'float g = sky ? 1. :', 'float g = sky ? 1. - smoothstep(0., .25, morph() * 1.6 - .1 - h.x) :'), cv[1]],      // his blue sky of 1904 makes way as you come to the other one
-      sky: [sky[0].replaceAll('400.', '820.').replace('(ph - .5) * a1.x * .6', '(ph - .5) * a1.x * .3'), plain],
+      // he could not see the valley from up here, so it need not wait; and the map already has his colours
+      ground: [swap(gv, ['float seenOnly = guard(X, L, e.y);', 'float seenOnly = max(guard(X, L, e.y), X.z > 30. ? smoothstep(.03, .10, moved(X) + (e.y - .5) * .04) : 0.);'], ['target = mix(target, seen, .5 * (1. - blue));', '']), gf],
+      // his blue sky of 1904 makes way as you come to the other one
+      canvas: [swap(cv, ['uniform float uShow;', 'uniform float uShow; out vec3 vLook;'], ['vQ = q; vG = g; vSeed = h.z;', look], ['float g = sky ? 1. :', 'float g = sky ? 1. - smoothstep(0., .25, morph() * 1.6 - .1 - h.x) :']), swap(cf, ['vAsp, vField;', 'vAsp, vField; in vec3 vLook;'], ['o = vec4(c, a);', 'o = vec4(c * vLook, a);'])],
+      sky: [swap(sv.replaceAll('400.', '820.'), ['(ph - .5) * a1.x * .6', '(ph - .5) * a1.x * .3']), plain],
       // The mountain. Every stroke knows its place in both pictures, and passes from one to the other as you walk between the two spots.
       mount: [common + spot + guard + `
 ${inputs(8)}
@@ -138,7 +136,7 @@ void main() { if (vUV.x < .002 || vUV.x > .998 || vUV.y < .003 || vUV.y > .997) 
     };
   },
   async setup(w) {
-    const at = w.scene.atlas, R = at.ranges;
+    const { atlas } = w.scene;
     {                                                                   // the mountain's strokes, unpacked
       const d = new DataView(w.files.mount), n = d.byteLength / 36, o = w.state.mount = new Float32Array(n * 32), r = random(3), s = (i) => (d.getUint8(i) - 128) / 127;
       for (let i = 0; i < n; i++) { if (!(i & 255)) await breathe(); const b = i * 36, p = (k) => d.getInt16(b + k * 2, true) / 50, q = b + 12, fl = d.getUint8(q + 19), L = d.getUint16(b + 34, true) / 100; o.set([p(0), p(1), p(2), r(), p(3), p(4), p(5), d.getUint16(b + 32, true), s(q), s(q + 1), s(q + 2), L, s(q + 3), s(q + 4), s(q + 5), (fl >> 1) / 8, s(q + 6), s(q + 7), s(q + 8), d.getUint8(q + 18) / 255, s(q + 9), s(q + 10), s(q + 11), fl & 1, d.getUint8(q + 12) / 255, d.getUint8(q + 13) / 255, d.getUint8(q + 14) / 255, 0, d.getUint8(q + 15) / 255, d.getUint8(q + 16) / 255, d.getUint8(q + 17) / 255, 0], i * 32); }
@@ -146,27 +144,26 @@ void main() { if (vUV.x < .002 || vUV.x > .998 || vUV.y < .003 || vUV.y > .997) 
     await breathe();
     { const u = new Uint16Array(w.files.view2), o = w.state.view2 = new Float32Array(u.length); for (let i = 0; i < u.length; i += 8) { if (!(i & 8191)) await breathe(); o.set([u[i] / 10, u[i + 1] / 10, u[i + 2] / 1000, u[i + 3] / 10, u[i + 4] / 10, u[i + 5] / 100, u[i + 6], u[i + 7]], i); } }
     // The sky: groups of parallel strokes over the whole dome, each group one colour of the painter's sky, shifting in steps.
-    const { w: W, h: H, d: px } = await w.pixels('sky'), half = H / 2, rnd = random(9), list = ['sky_blue', 'sky_teal', 'sky_green'].flatMap((n) => Array.from({ length: R[n][1] }, (_, i) => R[n][0] + i)), out = []; const { packTint } = await import('../../engine/brush.js');
+    const sky = await w.pixels('sky'), rnd = random(9), list = members(atlas, ['sky_blue', 'sky_teal', 'sky_green']), all = looks(atlas), out = [];
     for (const [N, L, Wd, m] of [[620, .20, .078, 8], [1500, .118, .044, 8]]) for (let i = 0; i < N; i++) {
       if (!(i & 63)) await breathe(); const s = mix(-.05, .9995, (i + rnd()) / N), az = (i * 2.399963 + rnd() * .2) % (2 * Math.PI) - Math.PI, el = Math.asin(s), d = [Math.cos(el) * Math.sin(az), s, Math.cos(el) * Math.cos(az)], east = vec.unit([d[2], 0, -d[0]]); let north = vec.cross(d, east); if (north[1] < 0) north = north.map((v) => -v);
-      const ix = Math.min(W - 1, ((az / 2 / Math.PI + .5) * W) | 0), iy = clamp(((90 - el * 180 / Math.PI) / 96 * half) | 0, 0, half - 1), a = (iy * W + ix) * 4, b = ((iy + half) * W + ix) * 4, own = .5 * Math.atan2(px[b + 1] / 127.5 - 1, px[b] / 127.5 - 1), th = mix(own, rnd() < .7 ? 1.0 : 2.2, .45) + (rnd() - .5) * .5, ca = Math.cos(th), sa = Math.sin(th), j0 = 1 + (rnd() - .5) * .2, tw = rnd(), turn = tw < .16 ? [1.35, 1.03, .92] : tw < .30 ? [1.4, .97, 1.02] : tw < .42 ? [.8, .92, 1] : [1, 1, 1], way = rnd() < .5 ? -1 : 1;
+      const [red, green, blue, own] = overhead(sky, az, el), th = mix(own, rnd() < .7 ? 1.0 : 2.2, .45) + (rnd() - .5) * .5, ca = Math.cos(th), sa = Math.sin(th), j0 = 1 + (rnd() - .5) * .2, tw = rnd(), turn = tw < .16 ? [1.35, 1.03, .92] : tw < .30 ? [1.4, .97, 1.02] : tw < .42 ? [.8, .92, 1] : [1, 1, 1], way = rnd() < .5 ? -1 : 1;
       for (let j = 0; j < m; j++) {
-        const u = ((j >> 1) - (m / 2 - 1) / 2) * Wd * .82, v = ((j & 1) - .5) * L * .8 + (rnd() - .5) * L * .4, e = ca * v - sa * u, n = sa * v + ca * u, q = vec.unit([0, 1, 2].map((k) => d[k] + east[k] * e + north[k] * n)), st = way * ((j >> 1) / (m / 2 - 1) - .5), f = j0 * (1 + st * .17), col = [px[a] * f * turn[0] + st * 9, px[a + 1] * f * turn[1], px[a + 2] * f * turn[2] - st * 7]; let best = 1e9, pick = 0;
-        for (let k = 0; k < 9; k++) { const c = list[rnd() * list.length | 0], t = at.strokes[c], er = Math.abs(t[4] - col[0]) + Math.abs(t[5] - col[1]) + Math.abs(t[6] - col[2]) + rnd() * 14; if (er < best) { best = er; pick = c; } }
-        const t = at.strokes[pick]; out.push(...q, th + (rnd() - .5) * .14, L * (.75 + .5 * rnd()), Wd * (.85 + .4 * rnd()), pick, rnd(), packTint(...[0, 1, 2].map((k) => clamp(mix(1, col[k] / Math.max(t[4 + k], 12), .8), .4, 1.7))));
+        const u = ((j >> 1) - (m / 2 - 1) / 2) * Wd * .82, v = ((j & 1) - .5) * L * .8 + (rnd() - .5) * L * .4, e = ca * v - sa * u, n = sa * v + ca * u, q = vec.unit(vec.add(vec.add(d, east, e), north, n)), st = way * ((j >> 1) / (m / 2 - 1) - .5), f = j0 * (1 + st * .17), col = [red * f * turn[0] + st * 9, green * f * turn[1], blue * f * turn[2] - st * 7], pick = closest(all, list, rnd, 9, ...col, 14);
+        out.push(...q, th + (rnd() - .5) * .14, L * (.75 + .5 * rnd()), Wd * (.85 + .4 * rnd()), pick, rnd(), tinted(atlas.strokes[pick], ...col, .8, .4, 1.7));
       }
     }
     w.skyData = new Float32Array(out);
   },
-  *solids(b, w) { yield* grow(b, w); },
-  async build(w, { buffer, UNIT, unpack, addTexture }) {
+  solids: grow,
+  async build(w, { buffer, hang }) {
     w.B.mount = buffer(w.state.mount, [4, 4, 4, 4, 4, 4, 4, 4], true); await breathe(1); w.B.line = buffer(new Float32Array(w.state.lines), [4, 4, 4], true); w.B.view2 = buffer(w.state.view2, [4, 4], true);
-    const i = await unpack(w.files.courtauld, matchMedia('(pointer: coarse)').matches ? 1600 : 0); await breathe(1); addTexture(UNIT.uExtra, await textureInSteps(i)); i.close?.();
+    await hang('uExtra', 'courtauld', { most: matchMedia('(pointer: coarse)').matches ? 1600 : 0 });
   },
-  uniforms(u, w, V, gl) { if (u.uSkyB) { gl.uniform3fv(u.uSkyA, w.scene.skyA); gl.uniform3fv(u.uSkyB, SKY2); } },
-  draw(w, V, gl) {
-    if (V.t <= .3) return; const inst = (n, b) => { w.use(w.P[n], V); gl.bindVertexArray(b.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b.n); }; inst('mount', w.B.mount);
-    if (V.mode) { w.use(w.P.line, V); gl.bindVertexArray(w.B.line.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 18, w.B.line.n); if (Math.hypot(V.pos[0] - E2.x, V.pos[2] - E2.z) < 11) inst('view2', w.B.view2); }
+  uniforms: (u, w) => ({ uSkyA: w.scene.skyA, uSkyB: SKY2 }),
+  draw(w, V) {
+    if (V.t <= .3) return; const lay = (n, corners) => { w.use(w.P[n], V); cards(w.B[n], w.B[n].n, corners); }; lay('mount');
+    if (V.mode) { lay('line', 18); if (Math.hypot(V.pos[0] - E2.x, V.pos[2] - E2.z) < 11) lay('view2'); }
   },
   // Nobody walks through a trunk, a wall or a tree, or off the edge of the picture.
   walk(x, z, S, w) {

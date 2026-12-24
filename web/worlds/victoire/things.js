@@ -1,10 +1,10 @@
 // Everything that stands up: trees, the pine of the Courtauld picture, houses, the viaduct, far hills. All of it in groups of parallel patches.
-import { clamp, mix, ease } from '../../engine/gl.js';
+import { clamp, mix } from '../../engine/gl.js';
 import { vec } from '../../engine/brush.js';
 import { land, E2 } from './land.js';
 const { add, unit, cross } = vec, C2 = Math.cos(E2.yaw), S2 = Math.sin(E2.yaw), EY2 = land(E2.x, E2.z) + 1.6;
 // The place seen at (px, py) in the Courtauld picture, d metres in front of Cézanne.
-export const at2 = (px, py, d) => { const a = (px - 800) / E2.F * d; return [E2.x + a * C2 + d * S2, EY2 + (E2.HOR - py) / E2.F * d, E2.z - a * S2 + d * C2]; };
+const at2 = (px, py, d) => { const a = (px - 800) / E2.F * d; return [E2.x + a * C2 + d * S2, EY2 + (E2.HOR - py) / E2.F * d, E2.z - a * S2 + d * C2]; };
 const at1 = (px, py, d) => [(px - 800) / 1505.88 * d, 2.4 + (800 - py) / 1505.88 * d, d];
 
 export function* grow(b, w) {
@@ -80,10 +80,10 @@ export function* grow(b, w) {
   yield;
 
   // ---------- the valley ----------
-  const V = (px, py, d) => at2(px, py, d), O = { cover: 1.9 };
-  for (const [px, d, h, kind] of [[1130, 95, 7, 'round'], [1165, 94, 7.5, 'tall'], [1290, 97, 6.5, 'round'], [1330, 95, 6, 'round'], [1385, 98, 5.5, 'round'], [1220, 93, 4, 'bush'], [1420, 101, 5, 'round'], [1480, 99, 4.6, 'bush'], [1550, 100, 4.6, 'round'], [980, 99, 5.5, 'tall'], [1010, 99, 5, 'tall'], [1050, 100, 5, 'round'], [900, 101, 4.4, 'round'], [840, 104, 4.4, 'round'], [780, 108, 4.6, 'round'], [700, 104, 4, 'bush'], [650, 104, 3.6, 'bush'], [915, 86, 3, 'bush'], [1115, 84, 2.6, 'bush'], [1200, 82, 2.6, 'bush'], [1375, 74, 2.2, 'bush'], [1400, 73, 2.4, 'bush'], [1087, 58, 2.4, 'tall'], [1103, 57.6, 2.5, 'tall']]) { const p = V(px, 700, d); tree(p[0], p[2], h, kind, P.copse, O); if (h > 5) yield; }
+  const O = { cover: 1.9 };
+  for (const [px, d, h, kind] of [[1130, 95, 7, 'round'], [1165, 94, 7.5, 'tall'], [1290, 97, 6.5, 'round'], [1330, 95, 6, 'round'], [1385, 98, 5.5, 'round'], [1220, 93, 4, 'bush'], [1420, 101, 5, 'round'], [1480, 99, 4.6, 'bush'], [1550, 100, 4.6, 'round'], [980, 99, 5.5, 'tall'], [1010, 99, 5, 'tall'], [1050, 100, 5, 'round'], [900, 101, 4.4, 'round'], [840, 104, 4.4, 'round'], [780, 108, 4.6, 'round'], [700, 104, 4, 'bush'], [650, 104, 3.6, 'bush'], [915, 86, 3, 'bush'], [1115, 84, 2.6, 'bush'], [1200, 82, 2.6, 'bush'], [1375, 74, 2.2, 'bush'], [1400, 73, 2.4, 'bush'], [1087, 58, 2.4, 'tall'], [1103, 57.6, 2.5, 'tall']]) { const p = at2(px, 700, d); tree(p[0], p[2], h, kind, P.copse, O); if (h > 5) yield; }
   yield;
-  for (const [px, d, h] of [[470, 51, 4.6], [540, 49, 4.4], [610, 47, 5.2], [700, 45, 4.6], [780, 46, 5], [860, 48, 4.6], [660, 54, 3.6], [430, 58, 4], [330, 55, 4], [290, 62, 4], [60, 53, 5], [-40, 60, 5.5], [110, 58, 4.2]]) { const p = V(px, 900, d); tree(p[0], p[2], h, rnd() < .5 ? 'round' : 'bush', P.shrubs, { groups: G.light, light: .08, ...O }); yield; }
+  for (const [px, d, h] of [[470, 51, 4.6], [540, 49, 4.4], [610, 47, 5.2], [700, 45, 4.6], [780, 46, 5], [860, 48, 4.6], [660, 54, 3.6], [430, 58, 4], [330, 55, 4], [290, 62, 4], [60, 53, 5], [-40, 60, 5.5], [110, 58, 4.2]]) { const p = at2(px, 900, d); tree(p[0], p[2], h, rnd() < .5 ? 'round' : 'bush', P.shrubs, { groups: G.light, light: .08, ...O }); yield; }
   yield;
   // along the way down, and to both sides
   for (const [x, z, h, kind, pal] of [[7.8, 28, 5.6, 'pine', 'tc'], [10.4, 33, 6.4, 'pine', 'tb'], [-3.4, 34, 5, 'round', 'thick'], [-6, 40, 6.2, 'pine', 'ta'], [6.8, 44, 5.6, 'round', 'tb'], [3.6, 52, 4.6, 'bush', 'thick'], [-13, 50, 5.4, 'round', 'tb'], [-15, 37, 6.6, 'pine', 'tc'], [15, 46, 7, 'pine', 'ta'], [18, 60, 5, 'round', 'tb'], [22, 38, 7.6, 'pine', 'wood'], [28, 50, 6.4, 'round', 'tc'], [9.6, 62, 4, 'bush', 'tb'], [-22, 47, 4.4, 'bush', 'shrubs'], [32, 66, 6, 'round', 'tb'], [42, 58, 7, 'pine', 'tc'],
@@ -110,13 +110,13 @@ export function* grow(b, w) {
     const hole = (u, h0, w0, h, v, col) => { const z = v < 0 ? -hd - .05 : hd + .05; for (let j = 0; j < 7; j++) b.stroke(at(u + jit(w0 * .5), h0 + h * (.25 + .5 * rnd()), z), [jit(.12), 1, 0], h * (.6 + .3 * rnd()), { W: w0 * .42, n: X(0, v), groups: ['earth_blue', 'mount_blue'], rgb: lit(col, .8 + .4 * rnd()), pull: .9 }); edge(at(u - w0 / 2, h0, z), at(u - w0 / 2, h0 + h, z), 1); edge(at(u - w0 / 2, h0 + h, z), at(u + w0 / 2, h0 + h, z), 1); };
     for (const [t] of doors) hole(mix(-hw, hw, t), 0, .95, 2.05, -1, [70, 86, 104]); for (const [t, h, v = -1] of windows) hole(mix(-hw, hw, t), h, .75, 1.05, v, [66, 92, 118]);
   }
-  const hs = (px, d, ...r) => { const p = V(px, 900, d); house(p[0], p[2], ...r); };
+  const hs = (px, d, ...r) => { const p = at2(px, 900, d); house(p[0], p[2], ...r); };
   hs(330, 76, 4.7, 5, 5.7, .15, OCHRE, PALE, { hip: true, roof: 1.7, over: .8, windows: [[.3, 3.4], [.72, 3.4]], doors: [] }); hs(376, 74.6, 3.4, 4.6, 3.6, .15, [226, 176, 108], [218, 156, 104], { roof: .9, doors: [[.3]], windows: [] }); yield;
-  yield; hs(588, 85, 4, 3.4, 2.7, .15, [206, 190, 150], TILE, { roof: .7 }); hs(1062, 77, 3.4, 3.4, 2.8, .1, CREAM, [150, 150, 150], { roof: .8 }); hs(1030, 53, 1.8, 1.9, 2.3, .15, ROSE, CREAM, { roof: .4, doors: [], windows: [] }); hs(800, 67, 3, 2.6, 2.1, .3, CREAM, RED, { roof: .8 }); yield;
-  yield; house(16.6, 82.5, 8.5, 5.6, 4.6, -.35, CREAM, RED, { roof: 1.5, doors: [[.42]], windows: [[.15, 2.7], [.42, 2.8], [.75, 2.7], [.75, .9], [.3, 2.7, 1], [.7, 2.7, 1]] }); house(22.2, 80.6, 4, 4.6, 3, -.35, ROSE, TILE, { roof: 1.1, doors: [[.5]] }); house(3.6, 103, 6, 4.4, 3.6, .3, OCHRE, RED, { roof: 1.3, windows: [[.2, 1.9], [.8, 1.9]] }); yield;
-  yield; house(60, 116, 7, 5, 4.2, -.5, CREAM, RED, { roof: 1.5, windows: [[.2, 2.4], [.8, 2.4]] }); house(-24, 137, 6, 4.4, 3.6, .1, CREAM, TILE, { roof: 1.3, windows: [[.25, 1.9], [.75, 1.9]] }); house(-60, 118, 5, 4, 3, .3, ROSE, RED, { roof: 1.2 }); house(40, 74, 5, 4.4, 3.4, -.6, OCHRE, TILE, { roof: 1.2, windows: [[.2, 1.7], [.8, 1.7]] }); yield;
+  hs(588, 85, 4, 3.4, 2.7, .15, [206, 190, 150], TILE, { roof: .7 }); hs(1062, 77, 3.4, 3.4, 2.8, .1, CREAM, [150, 150, 150], { roof: .8 }); hs(1030, 53, 1.8, 1.9, 2.3, .15, ROSE, CREAM, { roof: .4, doors: [], windows: [] }); hs(800, 67, 3, 2.6, 2.1, .3, CREAM, RED, { roof: .8 }); yield;
+  house(16.6, 82.5, 8.5, 5.6, 4.6, -.35, CREAM, RED, { roof: 1.5, doors: [[.42]], windows: [[.15, 2.7], [.42, 2.8], [.75, 2.7], [.75, .9], [.3, 2.7, 1], [.7, 2.7, 1]] }); house(22.2, 80.6, 4, 4.6, 3, -.35, ROSE, TILE, { roof: 1.1, doors: [[.5]] }); house(3.6, 103, 6, 4.4, 3.6, .3, OCHRE, RED, { roof: 1.3, windows: [[.2, 1.9], [.8, 1.9]] }); yield;
+  house(60, 116, 7, 5, 4.2, -.5, CREAM, RED, { roof: 1.5, windows: [[.2, 2.4], [.8, 2.4]] }); house(-24, 137, 6, 4.4, 3.6, .1, CREAM, TILE, { roof: 1.3, windows: [[.25, 1.9], [.75, 1.9]] }); house(-60, 118, 5, 4, 3, .3, ROSE, RED, { roof: 1.2 }); house(40, 74, 5, 4.4, 3.4, -.6, OCHRE, TILE, { roof: 1.2, windows: [[.2, 1.7], [.8, 1.7]] }); yield;
   { // the farm's hedge, on its wall
-    const p = V(472, 900, 78); for (const u of [-3, 0, 3]) crown([p[0] + u * C2, land(p[0], p[2]) + 2.7, p[2] - u * S2], [2.1, 2.9, 1.7], P.copse, { L: 1.0, groups: G.dark, slant: 1.4, light: -.12, ...O }); blocks.push([p[0] - 3, p[2] + .4, 1.9], [p[0], p[2], 1.9], [p[0] + 3, p[2] - .4, 1.9]); const q = V(402, 925, 74.5), e = V(546, 925, 74), h = 1.0; plane([q[0], land(q[0], q[2]) - .1, q[2]], [e[0] - q[0], land(e[0], e[2]) - land(q[0], q[2]), e[2] - q[2]], [0, h, 0], CREAM, WG, { L: .6 }); }
+    const p = at2(472, 900, 78); for (const u of [-3, 0, 3]) crown([p[0] + u * C2, land(p[0], p[2]) + 2.7, p[2] - u * S2], [2.1, 2.9, 1.7], P.copse, { L: 1.0, groups: G.dark, slant: 1.4, light: -.12, ...O }); blocks.push([p[0] - 3, p[2] + .4, 1.9], [p[0], p[2], 1.9], [p[0] + 3, p[2] - .4, 1.9]); const q = at2(402, 925, 74.5), e = at2(546, 925, 74), h = 1.0; plane([q[0], land(q[0], q[2]) - .1, q[2]], [e[0] - q[0], land(e[0], e[2]) - land(q[0], q[2]), e[2] - q[2]], [0, h, 0], CREAM, WG, { L: .6 }); }
 
   // ---------- the viaduct ----------
   { const A = [12, 163], B = [96, 141], n = 19, y0 = -.9, u = [B[0] - A[0], 0, B[1] - A[1]], len = vec.len(u), U = unit(u), side = unit([u[2], 0, -u[0]]).map((v) => -v), p1 = len / n, half = .74, R = p1 / 2 - half, sp = 2.7, col = [196, 178, 142], GR = ['mount_cream', 'mount_grey', 'earth_light'];
