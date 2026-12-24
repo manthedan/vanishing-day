@@ -1,9 +1,10 @@
 // Claude Monet, Wheatstacks. One field, two stacks, four of his canvases: the light and the year turn as you walk round them.
 // Seasons: 0 late summer, 1 white frost at sunrise, 2 snow under a golden sky, 3 snow in violet haze, and round to 0 again.
-import { clamp, mix, ease, random, breathe, textureInSteps } from '../../engine/gl.js';
-import { emptyArray } from '../../engine/world.js';
+import { gl, clamp, mix, lerp, ease, random, breathe, inward, outward, cards, triangles } from '../../engine/gl.js';
+import { vec } from '../../engine/brush.js';
 import { pictures } from '../../museum.js';
-import { cell, comesAndGoes, corner, cutEdge, depthOf, fromHall, full, inputs, pushed, ring, through, toAtlas, unlaid } from '../../engine/shaders.js';
+import { cell, comesAndGoes, corner, cutEdge, depthOf, fromHall, full, inputs, pushed, ring, swap, through, toAtlas, unlaid } from '../../engine/shaders.js';
+const BARE = 11, PROF = 12;                                            // two texture slots more than the engine has names for
 const PI = Math.PI, TAU = 2 * PI, RH = 170, RT = 56, SKY_STROKES = 30000, EASEL = 1.15;            // EASEL: how far each standing canvas is from its painter's eye
 const BL = [-11.6, 4.6], PLACES = new Float32Array([BL[0], -.16, BL[1], 1.2, -13.6, 0, 7.4, -1.95, -13.25, 0, 9.0, -1.75]);                       // Blanche; the canvases leaning in the grass, and the way they face
 const CUTS = new Float32Array([.0039, .0029, .9766, .7478, .002, .7507, .498, .9919, .502, .7507, .998, .9912]), wrap = (a, m = TAU) => ((a % m) + m) % m, four = (f) => [0, 1, 2, 3].map(f);
@@ -78,7 +79,7 @@ vec3 tintTo(vec3 want, vec3 own, float pull) { return clamp(mix(vec3(1.), want /
 `;
 
 // ---------- under the paint ----------
-const ground0 = (D, sh, R) => [sh.common(D) + full, sh.common(D) + sh.rays + depthOf('.05') + shared(R) + `
+const bare = `
 uniform sampler2D uPaint, uSky; out vec4 o;
 vec3 skyAt(int i, vec3 d) { float el = degrees(asin(clamp(d.y, -1., 1.))); return textureLod(uSky, vec2(atan(d.x, d.z) / 6.2831853 + .5, (float(i) + clamp((90. - el) / 96., .01, .99)) * .25), 0.).rgb; }
 // The far country in dabs, for the chinks between the strokes.
@@ -96,14 +97,14 @@ void main() {
   if (allowed(X, vec3(0), 0., .5, 0) < .5) far = 1.;
   if (uMode == 0) { ${through} ${fromHall} { vec3 Y = uP + d * (E.y / max(uP.y, .1)) * kg; if (kg < 90. && uT > .6) { vec2 p = inPicture(0, X, local(0, X.xz)); if (p.y > IMG.y - 14. && p.x > 0. && p.x < 1600.) c = textureLod(uPaint, vec2(p.x, IMG.y - 14. - abs(p.y - IMG.y + 14.)) / IMG, 0.).rgb; } } if (uT < .99) far = 1.; }
   gl_FragDepth = far; o = vec4(c, 1.);
-}`];
+}`;
 // The dark heart of each stack, so nothing shows through between the straws.
-const heart = (D, sh, R) => [sh.common(D) + shared(R) + `
+const heart = [`
 out vec3 vX; out vec2 vS; flat out int vK;
 void main() {
   int cell = gl_VertexID / 6, c = gl_VertexID % 6; vec2 g = vec2(cell % 48, cell / 48) + vec2(c == 1 || c == 2 || c == 4, c == 2 || c == 4 || c == 5); vec4 S = uStack[gl_InstanceID]; float az = g.x / 48. * 6.2831853, h = g.y / 14.;
   float r = S.z * wide(h) * .93; vX = vec3(S.x + sin(az) * r, h * S.w * .97, S.y + cos(az) * r); vS = vec2(az, h); vK = gl_InstanceID; float s = uMode == 0 ? flatten(max(vX.z, .1)) : 1.; gl_Position = proj(toView(E + (vX - E) * s)); if (cut(vX)) gl_Position = vec4(2, 2, 2, 1);
-}`, sh.common(D) + shared(R) + `
+}`, `
 in vec3 vX; in vec2 vS; flat in int vK; out vec4 o;
 void main() {
   float seed = vnoise(vec2(vS.x * 26. + 3. * vnoise(vS * 7.), vS.y * 15.)), w; if (allowed(vX, vec3(sin(vS.x), 0., cos(vS.x)), .12, seed, 1) < .5) discard; int i = season(vX, moment(vec2(vS.x * 1.5, vS.y * 4.), seed), seed, w);
@@ -111,7 +112,7 @@ void main() {
 }`];
 
 // ---------- the field ----------
-const field = (D, sh, R) => [sh.common(D) + shared(R) + brush + `
+const field = `
 uniform int uN, uLevel; uniform float uCell, uR0, uR1, uCov;
 void main() {
   ${unlaid}
@@ -137,11 +138,11 @@ void main() {
   float ${pushed}; vec2 q = ${corner};
   gl_Position = projCard(C, (a * q.x * L * .5 + vec2(-a.y, a.x) * q.y * W * w * .5) * fl, 0.); if (toView(C).z < .12) gl_Position = vec4(2, 2, 2, 1);
   vUV = r.xy + (vec2(q.x, q.y * (k.y < .5 ? -1. : 1.)) * .5 + .5) * r.zw; vQ = q; vG = g; vSeed = e.y;
-}`, sh.atlasFrag(D)];
+}`;
 
 // ---------- what stands in it: stacks, trees, hills, easels ----------
 // a0: kind, two coordinates on its surface, rank. a1: length, thinness, seed, extra. a2, a3: place, colour, direction, for kinds that don't move.
-const things = (D, sh, R) => [sh.common(D) + shared(R) + brush + `
+const things = (R) => `
 ${inputs(4)} uniform float uFull, uFig;
 void main() {
   ${unlaid}
@@ -173,10 +174,10 @@ void main() {
     gl_Position = proj(p); vec4 b = proj(vec3(p.xy, max(p.z - (.015 + .05 * seed) * fl - .002 * p.z * seed, .055))); gl_Position.z = b.z / b.w * gl_Position.w;
   }
   vUV = r.xy + (q * vec2(1., seed < .5 ? -1. : 1.) * .5 + .5) * r.zw; vQ = q; vG = g; vSeed = seed;
-}`, sh.atlasFrag(D)];
+}`;
 
 // ---------- the sky ----------
-const heaven = (D, sh, R) => [sh.common(D) + shared(R) + brush + `
+const heaven = `
 ${inputs(2)} layout(location = 2) in float a2; uniform sampler2D uSky, uGround;   // direction, seed | length, thinness, two seeds
 void main() {
   ${unlaid}
@@ -189,14 +190,14 @@ void main() {
   vec3 east = normalize(vec3(dir.z, 0., -dir.x)), north = cross(dir, east); if (north.y < 0.) north = -north; vec2 q = ${corner};
   vec2 ax = vec2(cos(th), sin(th)), off = ax * (q.x * L * .5 + (ph - .5) * L * .6) + vec2(-ax.y, ax.x) * q.y * W * .5; float fl = uMode == 0 ? flatten(max(dir.z * 400., .1)) : 1.; vec3 base = uMode == 0 ? E : uP, C = base + dir * 400. * fl, P = C + (east * off.x + north * off.y) * 400. * fl, a = toView(C); if (a.z < .1) return;
   gl_Position = proj(toView(P)); vec4 ac = proj(a); gl_Position.z = ac.z / ac.w * gl_Position.w; vUV = r.xy + (q * .5 + .5) * r.zw; vQ = q; vSeed = seed; vG = g * fade;
-}`, sh.atlasFrag(D)];
+}`;
 
 // ---------- Monet's canvases ----------
 // The one you came in by, drawn by the engine: only the strokes on and right behind a stack's outline (kind 12) go sooner, and the edge begins to fray as you step in.
-const first = (D, def, sh, R) => { const [v, f] = sh.canvasStrokes(D, def), swap = (s, a, b) => { if (!s.includes(a)) console.warn('stacks: the engine changed', a); return s.replace(a, b); };
-  return [swap(swap(swap(v, 'mix(1., fray, over())', 'mix(1., fray, uMode == 0 ? smoothstep(.0, .5, uP.z / K) : 1.)'), 'float g = sky ? 1. :', 'float g = sky ? 1. : a1.z == 12. ? 1. - smoothstep(.2, .5, distance(uP, E) * smoothstep(.55, 1., uT) + (h.x - .5) * .4) :'), 'else g *= mix(1., clamp((min(a0.x, IMG.x - a0.x) - 10. - 110. * h.z) / 14., 0., 1.), over());', 'else { float fr = uMode == 0 ? smoothstep(.0, .5, uP.z / K) : 1.; g *= mix(1., clamp((min(a0.x, IMG.x - a0.x) - (10. + 110. * h.z) * fr) / 14., 0., 1.), min(1., fr * 8.)); }'), f]; };
+const first = [['mix(1., fray, over())', 'mix(1., fray, uMode == 0 ? smoothstep(.0, .5, uP.z / K) : 1.)'], ['float g = sky ? 1. :', 'float g = sky ? 1. : a1.z == 12. ? 1. - smoothstep(.2, .5, distance(uP, E) * smoothstep(.55, 1., uT) + (h.x - .5) * .4) :'],
+  ['else g *= mix(1., clamp((min(a0.x, IMG.x - a0.x) - 10. - 110. * h.z) / 14., 0., 1.), over());', 'else { float fr = uMode == 0 ? smoothstep(.0, .5, uP.z / K) : 1.; g *= mix(1., clamp((min(a0.x, IMG.x - a0.x) - (10. + 110. * h.z) * fr) / 14., 0., 1.), min(1., fr * 8.)); }']];
 // The other three.
-const canvases = (D, def, sh, R) => [sh.common(D) + shared(R) + `
+const canvases = `
 layout(location = 0) in vec4 a0; layout(location = 1) in vec3 a1; uniform int uWhich; uniform vec4 uHide; uniform float uOpen, uNear;       // place, angle, length | width, depth, kind and layer
 out vec2 vUV, vQ; out float vG, vSeed, vAsp, vField;
 void main() {
@@ -209,11 +210,11 @@ void main() {
   if (sky && layer > .5) { float ph = fract(uTime * mix(.03, .055, h.y) * uCalm + h.x); off += dir * (dir.x < 0. ? -1. : 1.) * (ph - .5) * len * .55; g *= ${comesAndGoes}; }
   vec3 W = X + (right * off.x + vec3(0., off.y, 0.)) / S.w * z, v = toView(W), a = toView(X); if (a.z < .06) return; gl_Position = proj(v); vec4 ac = proj(vec3(a.xy, a.z * (1. - .0006 * layer))); gl_Position.z = ac.z / ac.w * gl_Position.w;
   vQ = q; vG = g; vSeed = h.z; vAsp = len / wid;
-}`, sh.canvasStrokes(D, def)[1].replaceAll('uPaint', 'uPic')];
+}`;
 // The same three as they stand on their easels. Come close and the canvas opens: what it shows is exactly what stands behind it.
-const panels = (D, sh, R) => [sh.common(D) + shared(R) + `
+const panels = [`
 uniform int uWhich; out vec2 vPx; out vec3 vX;
-void main() { vec2 q = ${corner}; vec4 S = uSA[uWhich], T = uSB[uWhich]; vPx = (q * .5 + .5) * vec2(1636., T.w + 36.) - 18.; vX = vec3(S.x, S.z, S.y) + (vec3(T.x, 0., -T.y) * (vPx.x - 800.) / S.w + vec3(0., (T.z - vPx.y) / S.w, 0.) + vec3(T.y, 0., T.x)) * ${EASEL}; gl_Position = cut(vX) || (uMode == 0 && vX.z < ZC + .1) ? vec4(2, 2, 2, 1) : proj(toView(vX)); }`, sh.common(D) + shared(R) + `
+void main() { vec2 q = ${corner}; vec4 S = uSA[uWhich], T = uSB[uWhich]; vPx = (q * .5 + .5) * vec2(1636., T.w + 36.) - 18.; vX = vec3(S.x, S.z, S.y) + (vec3(T.x, 0., -T.y) * (vPx.x - 800.) / S.w + vec3(0., (T.z - vPx.y) / S.w, 0.) + vec3(T.y, 0., T.x)) * ${EASEL}; gl_Position = cut(vX) || (uMode == 0 && vX.z < ZC + .1) ? vec4(2, 2, 2, 1) : proj(toView(vX)); }`, `
 uniform int uWhich; uniform sampler2D uPic; uniform float uOpen; in vec2 vPx; in vec3 vX; out vec4 o;
 void main() {
   vec4 T = uSB[uWhich]; vec2 e = min(vPx, vec2(1600., T.w) - vPx); float edge = min(e.x, e.y), n = vnoise(vPx * vec2(.012, .05) + 3.) * .75 + .25 * vnoise(vPx * vec2(.05, .2)); vec3 c; bool back = dot(uP - vX, vec3(T.y, 0., T.x)) > 0.;
@@ -225,14 +226,14 @@ void main() {
 
 // ---------- the surprise ----------
 // Blanche Hoschedé, who carried his canvases across the fields for him, at her own easel; and two more of his stacks leaning in the grass.
-const figures = (D, sh) => [sh.common(D) + `
+const figures = [`
 uniform vec4 uAt[3], uCut[3]; out vec2 vUV, vP; flat out int vK;                                                           // place, half width; for the canvases the way they face | where in the sheet
 void main() {
   vec2 q = ${corner}; int k = gl_InstanceID; vec4 A = uAt[k], c = uCut[k]; vec2 t = q * .5 + .5; vec3 X; vUV = vec2(mix(c.x, c.z, t.x), mix(c.w, c.y, t.y)); vP = q; vK = k;
   if (k == 0) { vec3 r = normalize(vec3(uR.x, 0., uR.z)); X = vec3(A.x, A.y, A.z) + r * q.x * A.w + vec3(0., t.y * 2. * A.w / .98, 0.); }
   else { float a = A.w; vec3 r = vec3(-cos(a), 0., sin(a)), up = normalize(vec3(-sin(a) * .28, 1., -cos(a) * .28)); X = vec3(A.x, .05, A.z) + r * q.x * .66 + up * t.y * .86 + up * A.y; }
   gl_Position = cut(X) ? vec4(2, 2, 2, 1) : proj(toView(X));
-}`, sh.common(D) + `
+}`, `
 uniform sampler2D uSprites; uniform float uFig; in vec2 vUV, vP; flat in int vK; out vec4 o;
 void main() {
   vec4 t = texture(uSprites, vUV); float n = vnoise(vUV * vec2(26., 60.) + 9.) * .8 + .2 * vnoise(vUV * 200.); if (uFig * 1.1 < n) discard; vec3 c = t.rgb;
@@ -240,7 +241,7 @@ void main() {
   ${cutEdge} if (a < .1) discard; o = vec4(c, a);
 }`];
 // What hangs in the air: dust over the stubble, glints on the frost, and in the last picture a little snow.
-const air = (D, sh, R) => [sh.common(D) + shared(R) + brush + `
+const air = `
 uniform float uQuiet;
 void main() {
   ${unlaid}
@@ -251,22 +252,22 @@ void main() {
   if (uMode == 0) { if (X.z < ZC + .1) return; g *= over(); } vec3 v = toView(X); if (v.z < .7 || w < .1) return; for (int j = 0; j < 2; j++) if (distance(X.xz, uStack[j].xy) < uStack[j].z) return; float edge = length(X.xz - uP.xz); g *= (1. - smoothstep(5.5, 7.4, edge)) * smoothstep(1., 2.8, v.z) * (1. - uQuiet); if (g < .05) return; L *= .6 + .8 * k.z; if (i != 1) L *= g;
   int s = pick(i == 0 ? FIELD[0] : FIELD[3], want, me, 5); vec4 r = texelFetch(uTab, ivec2(s, 0), 0), c = texelFetch(uTab, ivec2(s, 1), 0); vTint = tintTo(want, c.rgb, .9); vec2 q = ${corner}; float a = k.y * 6.28 + (i > 1 ? t * .6 * (k.x - .5) : 0.);
   gl_Position = projCard(X, (vec2(cos(a), sin(a)) * q.x * L + vec2(-sin(a), cos(a)) * q.y * L * .5) * .5, 0.); vUV = r.xy + (q * .5 + .5) * r.zw; vQ = q; vG = i == 1 ? g : 1.; vSeed = h.x;
-}`, sh.atlasFrag(D)];
+}`;
 
 // ---------- where in the year ----------
 function lay(w) {
   const S = w.scene, [mx, mz] = S.middle, cv = S.canvases, st = w.state; st.mid = S.middle; st.phi = cv.map((c) => Math.atan2(c.x - mx, c.z - mz)); st.at = [...st.phi.map((p) => wrap(st.phi[0] - p)), TAU]; st.calm = [16, 15, 9, 9, 16].map((d) => d * PI / 180);
   const { D } = w, X = D.HW + .42, edge = [[-X, 0], [X, 0], [-X, D.YT + .45], [X, D.YT + .45]].map(([x, y]) => [x, y, D.ZC]);              // where the entrance frame falls in each of the other pictures
-  st.hide = []; st.near = []; cv.forEach((c, i) => { const q = edge.map(([x, y, z]) => { const a = x - c.x, b = z - c.z, cs = Math.cos(c.yaw), sn = Math.sin(c.yaw), l = a * sn + b * cs; return [800 + (a * cs - b * sn) / l * c.F, c.hor - (y - c.eye) / l * c.F, l]; }), at = (k) => q.map((v) => v[k]); st.hide[i] = [Math.min(...at(0)), Math.max(...at(0)), Math.min(...at(1)), Math.max(...at(1))]; st.near[i] = Math.min(...at(2)) - .4; });
+  st.hide = []; st.near = []; cv.forEach((c, i) => { const q = edge.map((p) => { const [a, y, l] = inward(c, p); return [800 + a / l * c.F, c.hor - (y - c.eye) / l * c.F, l]; }), at = (k) => q.map((v) => v[k]); st.hide[i] = [Math.min(...at(0)), Math.max(...at(0)), Math.min(...at(1)), Math.max(...at(1))]; st.near[i] = Math.min(...at(2)) - .4; });
   st.sun = [...cv.map((c) => [...c.sun]), [...cv[0].sun]]; for (let i = 1; i < 5; i++) while (st.sun[i][0] > st.sun[i - 1][0]) st.sun[i][0] -= TAU;
   st.A = new Float32Array(cv.flatMap((c) => [c.x, c.z, c.eye, c.F])); st.B = new Float32Array(cv.flatMap((c) => [Math.cos(c.yaw), Math.sin(c.yaw), c.hor, c.H])); st.shade = new Float32Array(S.shades.flat().map((v) => v / 255));
 }
 function yearAt(w, x, z) { const { at, calm, phi, mid } = w.state, a = wrap(phi[0] - Math.atan2(x - mid[0], z - mid[1])); for (let k = 0; k < 4; k++) if (a <= at[k + 1]) return k + clamp((a - at[k] - calm[k]) / (at[k + 1] - calm[k + 1] - at[k] - calm[k]), 0, 1); return 0; }
-function stacksAt(w, s) { const cv = w.scene.canvases, k = Math.floor(s) % 4, t = s - Math.floor(s), u = t * t * (3 - 2 * t); return [0, 1].map((j) => cv[k].stacks[j].map((v, i) => mix(v, cv[(k + 1) % 4].stacks[j][i], u))); }
+function stacksAt(w, s) { const cv = w.scene.canvases, k = Math.floor(s) % 4, u = ease(0, 1, s - Math.floor(s)); return [0, 1].map((j) => lerp(cv[k].stacks[j], cv[(k + 1) % 4].stacks[j], u)); }
 function now(w, V) {
   const st = w.state; if (st.V === V) return st; st.V = V; const s = st.year = V.mode === 0 ? 0 : wrap(st.s ?? yearAt(w, V.pos[0], V.pos[2]), 4), k = Math.floor(s) % 4, t = s - Math.floor(s);
   st.gate = new Float32Array(four((i) => { const d = Math.abs(s - i); return clamp(1.04 - 2.2 * Math.min(d, 4 - d), 0, 1); })); st.stacks = new Float32Array(stacksAt(w, s).flat()); st.open = w.scene.canvases.map((c, i) => i && V.mode ? st.gate[i] * ease(2.9, 1.2, Math.hypot(V.pos[0] - c.x, V.pos[2] - c.z)) : 0); st.figure = st.s === null ? +(V.mode === 1 && s > 3.12) : st.fig;
-  const az = mix(st.sun[k][0], st.sun[k + 1][0], t), el = mix(st.sun[k][1], st.sun[k + 1][1], t); st.light = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el), 1 / Math.tan(el)]; return st;
+  const [az, el] = lerp(st.sun[k], st.sun[k + 1], t); st.light = [...vec.aim(az, el), 1 / Math.tan(el)]; return st;
 }
 
 export default {
@@ -274,47 +275,43 @@ export default {
   files: { sky: 'sky.jpg', sprites: 'figures.webp', ground: 'skydir.webp', bare: 'bare.webp', maps: 'maps.webp', p1: 'frost.jpg', p2: 'gold.jpg', p3: 'violet.jpg', c1: 'frost.bin', c2: 'gold.bin', c3: 'violet.bin' },
   fade: 'vec2 fadeOf(float kind) { return kind == 13. ? vec2(.10, .26) : kind == 8. || kind == 9. ? vec2(.24, .52) : vec2(.40, .74); }', sky: false, skyish: 0, sway: 'float swayOf(float kind, vec3 X) { return kind == 7. ? .25 : 0.; }', sound: { wind: .5, leaves: .15 }, light: [1, .97, .92], full: 18,
   eye(x, z) { let d = 9; const st = this.state_; if (st) for (const [a, b] of st) d = Math.min(d, Math.hypot(x - a, z - b)); return mix(1.72, 2.2, ease(3.4, 6.4, d)) + .08 * ease(6, 1.5, Math.hypot(x - 9.76, z - 20.06)); },
-  background: (D, def, sh) => ground0(D, sh, def.ranges),
-  programs: (D, def, sh, R) => ({ canvas: first(D, def, sh, R), ground: field(D, sh, R), solids: things(D, sh, R), sky: heaven(D, sh, R), heart: heart(D, sh, R), canvases: canvases(D, def, sh, R), panels: panels(D, sh, R), figures: figures(D, sh), air: air(D, sh, R) }),
+  background: (D, def, sh) => [sh.common(D) + full, sh.common(D) + sh.rays + depthOf('.05') + shared(def.ranges) + bare],
+  programs(D, def, sh, R) {
+    const plain = sh.common(D), all = plain + shared(R), [v, f] = sh.canvasStrokes(D, def), after = (head, texts) => texts.map((t) => head + t), stroke = (text) => [all + brush + text, sh.atlasFrag(D)];
+    return { canvas: [swap(v, ...first), f], ground: stroke(field), solids: stroke(things(R)), sky: stroke(heaven), heart: after(all, heart), canvases: [all + canvases, f.replaceAll('uPaint', 'uPic')], panels: after(all, panels), figures: after(plain, figures), air: stroke(air) };
+  },
   async setup(w) {
     lay(w); const r = random(11), S = w.scene, st = w.state, out = []; w.def.ranges = S.atlas.ranges; w.def.state_ = S.canvases[0].stacks; st.s = null;
     const put = (kind, u, v, L, thin = 1, extra = 0, p = [0, 0, 0], shade = 1, dir = [0, 1, 0]) => out.push(kind, u, v, r(), L, thin, r(), extra, ...p, shade, ...dir, 0);
     for (const k of [0, 1]) {                                          // the stacks: strokes evenly over the slope, twice: broad ones below, small ones above
-      const [, , R, top] = S.canvases[0].stacks[k], n = Math.round(R * R * 2100);
+      const [, , R] = S.canvases[0].stacks[k], n = Math.round(R * R * 2100);
       for (let i = 0; i < n; i++) { if (!(i & 511)) await breathe(4); const v = r(), roof = v > .375, wide = roof ? 1 - (v - .375) / .625 : .94, big = i < n * .16; if (r() > Math.max(wide, .07) * (roof ? 1.12 : 1)) continue; put(k, r() * TAU, v, (roof ? .31 : .25) * (big ? 1.7 : .75 + .5 * r()) * (R / 2.7) * (v > .9 ? .6 : 1), 1); }
       for (let i = 0; i < 520; i++) put(k, r() * TAU, .38, .16 + .14 * r(), .8, 1);
     }
-    for (let i = 0; i < 9000; i++) { if (!(i & 511)) await breathe(4); put(2, r() * TAU, Math.pow(r(), .9) * 1.0, 7 + 7 * r(), 1); }                                                    // hills
-    for (let i = 0; i < 13000; i++) { if (!(i & 511)) await breathe(4); put(3, r() * TAU, r(), .9 + 1.0 * r(), 1.1, r()); }                                                          // trees
+    for (let i = 0; i < 9000; i++) { if (!(i & 511)) await breathe(4); put(2, r() * TAU, r() ** .9, 7 + 7 * r(), 1); }                                                    // hills
+    for (let i = 0; i < 13000; i++) { if (!(i & 511)) await breathe(4); put(3, r() * TAU, r(), .9 + r(), 1.1, r()); }                                                          // trees
     const pole = (a, b, shade, kind = 4, step = .05, L = .16) => { const d = b.map((v, i) => v - a[i]), l = Math.hypot(...d), n = Math.ceil(l / step); for (let i = 0; i < n; i++) for (const m of [0, 1, 2]) { const t = (i + r()) / n; put(kind, 0, 0, L, .42, 1, a.map((v, j) => v + d[j] * t + (r() - .5) * .01), shade * (.8 + .45 * r()), d.map((v) => v / l)); } };
     for (const c of S.canvases.slice(1)) {                               // three easels
       await breathe(4);
-      const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw), at = (a, y, d) => [c.x + a * cs + d * sn, y, c.z - a * sn + d * cs], hw = 800 / c.F * EASEL, lo = c.eye - (c.H - c.hor) / c.F * EASEL, hi = c.eye + c.hor / c.F * EASEL;
-      pole(at(-hw * .66, 0, EASEL - .1), at(-hw * .3, lo - .1, EASEL + .05), 1); pole(at(hw * .66, 0, EASEL - .1), at(hw * .3, lo - .1, EASEL + .05), 1); pole(at(0, 0, EASEL + 1.1), at(0, lo - .1, EASEL + .12), .75); for (const d of [0, .022, .044]) pole(at(-hw * .7, lo - .045 - d, EASEL - .02), at(hw * .7, lo - .045 - d, EASEL - .02), 1.2 - d * 9, 4, .05, .15);
+      const at = (...p) => outward(c, p), hw = 800 / c.F * EASEL, lo = c.eye - (c.H - c.hor) / c.F * EASEL;
+      for (const k of [-hw, hw]) pole(at(k * .66, 0, EASEL - .1), at(k * .3, lo - .1, EASEL + .05), 1); pole(at(0, 0, EASEL + 1.1), at(0, lo - .1, EASEL + .12), .75); for (const d of [0, .022, .044]) pole(at(-hw * .7, lo - .045 - d, EASEL - .02), at(hw * .7, lo - .045 - d, EASEL - .02), 1.2 - d * 9, 4, .05, .15);
     }
     await breathe(2); w.solidData = new Float32Array(out); await breathe(2); const sky = new Float32Array(SKY_STROKES * 9);
     for (let i = 0; i < SKY_STROKES; i++) { if (!(i & 1023)) await breathe(4); const s = mix(-.03, .9995, (i + r()) / SKY_STROKES), az = i * 2.399963 % TAU - PI, c = Math.sqrt(1 - s * s), big = r() < .25; sky.set([c * Math.sin(az), s, c * Math.cos(az), r(), (big ? .082 : .038 + .03 * r()) * (.85 + .4 * s), 1, r(), r(), 0], i * 9); } w.skyData = sky;
   },
-  async build(w, { gl, UNIT, texture, unpack, addTexture }) {
-    const F = w.files, small = matchMedia('(pointer: coarse)').matches ? 1600 : 0, up = async (u, f, o, most = 0) => { const i = await unpack(f, most); addTexture(u, await textureInSteps(i, o)); i.close?.(); };
-    await up(UNIT.uExtra, F.maps, { mips: false }); await up(11, F.bare, { mips: false }); await up(UNIT.uExtra2, F.p1, {}, small); await up(UNIT.uExtra3, F.p2, {}, small); await up(UNIT.uExtra4, F.p3, {}, small);
-    const p = new Float32Array(4096); for (let i = 0; i < 1024; i++) p.set([w.scene.hills[i], w.scene.trees[i], 0, 0], i * 4); addTexture(12, texture(p, { data: [1024, 1] }));
-    for (const k of ['c1', 'c2', 'c3']) {
-      const data = new Uint16Array(F[k]), a = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(a); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-      for (const [i, n, off] of [[0, 4, 0], [1, 3, 8]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.UNSIGNED_SHORT, false, 14, off); gl.vertexAttribDivisor(i, 1); } gl.bindVertexArray(null); w.B[k] = { a, b, n: data.length / 7 };
-    }
+  async build(w, { texture, buffer, addTexture, hang }) {
+    const most = matchMedia('(pointer: coarse)').matches ? 1600 : 0; await hang('uExtra', 'maps', { mips: false }); await hang(BARE, 'bare', { mips: false }); await hang('uExtra2', 'p1', { most }); await hang('uExtra3', 'p2', { most }); await hang('uExtra4', 'p3', { most });
+    addTexture(PROF, texture(new Float32Array(w.scene.hills.flatMap((h, i) => [h, w.scene.trees[i], 0, 0])), { data: [1024, 1] }));
+    for (const k of ['c1', 'c2', 'c3']) w.B[k] = buffer(new Uint16Array(w.files[k]), [4, 3], true);
   },
-  uniforms(u, w, V, gl) {
-    if (!u['uSA[0]'] && !u['uStack[0]']) return; const s = now(w, V), four4 = (n, v) => u[n] && gl.uniform4fv(u[n], v); four4('uSA[0]', s.A); four4('uSB[0]', s.B); four4('uStack[0]', s.stacks); four4('uSun', s.light); if (u.uSeason) gl.uniform1f(u.uSeason, s.year);
-    if (u['uGate[0]']) gl.uniform1fv(u['uGate[0]'], s.gate); if (u.uMid) gl.uniform2fv(u.uMid, s.mid); if (u['uShade[0]']) gl.uniform3fv(u['uShade[0]'], s.shade); if (u.uBare) gl.uniform1i(u.uBare, 11); if (u.uProf) gl.uniform1i(u.uProf, 12); if (u.uFig) gl.uniform1f(u.uFig, s.figure);
-  },
-  show(w) { return w.state.gate?.[0] ?? 1; },
-  draw(w, V, gl) {
-    const { P, B, D } = w, s = now(w, V); if (V.t > .3) { w.use(P.heart, V); gl.bindVertexArray(emptyArray()); gl.drawArraysInstanced(gl.TRIANGLES, 0, 48 * 14 * 6, 2); } if (V.t < 1) return;       // from the hall: his easels and the dust, once you stand where he stood
-    let u = V.mode && w.use(P.canvases, V); for (const i of [1, 2, 3]) if (V.mode && s.gate[i] > 0) { gl.uniform1i(u.uWhich, i); gl.uniform4fv(u.uHide, s.hide[i]); gl.uniform1f(u.uNear, s.near[i]); gl.uniform1f(u.uOpen, s.open[i]); gl.uniform1i(u.uPic, 7 + i); gl.bindVertexArray(B['c' + i].a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, B['c' + i].n); }
-    u = w.use(P.panels, V); gl.bindVertexArray(emptyArray()); for (const i of [1, 2, 3]) { const open = s.open[i]; gl.uniform1i(u.uWhich, i); gl.uniform1i(u.uPic, 7 + i); gl.uniform1f(u.uOpen, open); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
-    if (s.figure > 0) { u = w.use(P.figures, V); gl.uniform4fv(u['uAt[0]'], PLACES); gl.uniform4fv(u['uCut[0]'], CUTS); gl.uniform1f(u.uFig, s.figure); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 3); }
-    u = w.use(P.air, V); gl.uniform1f(u.uQuiet, Math.max(...s.open)); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 900);
+  uniforms(u, w, V) { const s = now(w, V); return { uSA: s.A, uSB: s.B, uStack: s.stacks, uSun: s.light, uSeason: s.year, uGate: s.gate, uMid: s.mid, uShade: s.shade, uBare: BARE, uProf: PROF, uFig: s.figure }; },
+  show: (w) => w.state.gate[0],
+  draw(w, V) {
+    const { P, B } = w, s = now(w, V), each = [1, 2, 3], told = (i) => ({ uWhich: i, uPic: 7 + i, uOpen: s.open[i], uNear: s.near[i], uHide: s.hide[i] }); if (V.t > .3) { w.use(P.heart, V); triangles(null, 48 * 14 * 6, 2); } if (V.t < 1) return;       // from the hall: his easels and the dust, once you stand where he stood
+    if (V.mode) { w.use(P.canvases, V); for (const i of each) if (s.gate[i] > 0) { P.canvases.tell(told(i)); cards(B['c' + i]); } }
+    w.use(P.panels, V); for (const i of each) { P.panels.tell(told(i)); cards(null, 1); }
+    if (s.figure > 0) { w.use(P.figures, V, { uAt: PLACES, uCut: CUTS }); cards(null, 3); }
+    w.use(P.air, V, { uQuiet: Math.max(...s.open) }); cards(null, 900);
   },
   reset(w) { w.def.state_ = w.scene.canvases[0].stacks; w.state.s = null; w.state.fig = 0; w.state.round = false; w.state.V = null; },
   step(w, dt, me) {
