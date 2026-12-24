@@ -1,6 +1,7 @@
 // Geometry: the rounded people, and the few things that are built from scratch.
-import { D, TWO, WATER, DECK, height, land, shore, world2 } from './plan.js';
-const c2 = Math.cos(TWO.yaw), s2 = Math.sin(TWO.yaw);
+import { vec } from '../../engine/brush.js';
+import { D, TWO, DECK, height, land, world2 } from './plan.js';
+const { add, sub, cross, unit } = vec;
 // Two shells for every cut-out: the near one lies exactly on the painter's lines of sight, the far one bulges straight back.
 export class Bodies {
   constructor(rims) { this.v = []; this.i = []; this.at = {}; this.rims = rims; }
@@ -8,11 +9,10 @@ export class Bodies {
   add(f, relief, start, name = f.n, rows = [-1e4, 1e4]) {
     const { box, g, nx, ny, top, uv, ub = uv, z } = f, two = f.w === 'b', F = two ? TWO.F : D.F, H = two ? TWO.HOR : D.HOR, k = uv[2] / (box[2] - box[0]), per = z / F / k, first = this.i.length, base = this.v.length / 8, id = new Int32Array(nx * ny * 3).fill(-1), V = this.v; let n = base, r = this.rims + f.rim * 2; const ox = new Float32Array(nx * ny), oy = new Float32Array(nx * ny), full = (i, j) => i >= 0 && j >= 0 && i < nx - 1 && j < ny - 1 ? relief[start + j * nx + i] & 1 : 0;
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const c = full(i - 1, j - 1) + full(i, j - 1) + full(i - 1, j) + full(i, j); if (c > 0 && c < 4) { ox[j * nx + i] = (relief[r++] << 24 >> 24) / 64 * g; oy[j * nx + i] = (relief[r++] << 24 >> 24) / 64 * g; } }   // the rim, pulled in to the outline
-    const ground = (x, zz) => (two ? .35 + (H - f.foot) / F * z : f.foot > 0 && !f.wet ? height(x, zz) : -9);
     const low = f.foot ? 1.6 + (H - f.foot) / F * z : -9, put = (i, j, far) => {
       const q = (j * nx + i) * 3 + far; if (id[q] >= 0) return id[q]; const t = (relief[start + j * nx + i] >> 1) / 127 * top, px = box[0] + i * g + ox[j * nx + i], py = box[1] + j * g + oy[j * nx + i], dx = (px - 800) / F, dy = (H - py) / F, zz = far ? z : z - t; let x = dx * zz, y = 1.6 + dy * zz, w = far ? z + t : zz;
       if (far && f.foot && py > f.foot - 26) { let last = j; while (last + 1 < ny && relief[start + (last + 1) * nx + i] & 1) last++; if (j >= last - 1 && y - low < .16) y = Math.min(y, low - .02); }
-      if (two) { const a = x, b = w; x = TWO.x + a * c2 + b * s2; w = TWO.z - a * s2 + b * c2; y += TWO.y - 1.6; }
+      if (two) { [x, w] = world2(x, w); y += TWO.y - 1.6; }
       const u = far === 1 ? ub : uv; V.push(x, y, w, (far ? t : -t) / per, u[0] + (px - box[0]) * k, u[1] + (py - box[1]) * k, far && 1, per); return (id[q] = n++);
     };
     for (let j = 0; j < ny - 1; j++) { const py = box[1] + j * g; if (py < rows[0] || py >= rows[1]) continue; for (let i = 0; i < nx - 1; i++) { if (!(relief[start + j * nx + i] & 1)) continue; for (const s of [0, 1]) { const a = put(i, j, s), b = put(i + 1, j, s), c = put(i, j + 1, s), d = put(i + 1, j + 1, s); this.i.push(a, b, c, b, d, c); }
@@ -27,7 +27,7 @@ export class Built {
   tri(a, b, c, na, nb, nc, k, r) { for (const [p, n] of [[a, na], [b, nb], [c, nc]]) this.d.push(...p, k, ...n, r); }
   quad(a, b, c, d, n, k) { const r = this.rnd(); this.tri(a, b, c, n, n, n, k, r); this.tri(a, c, d, n, n, n, k, r); }
   tube(pts, rad, k, sides = 7, own = .5) {
-    const ring = pts.map((p, i) => { const a = pts[Math.max(i - 1, 0)], b = pts[Math.min(i + 1, pts.length - 1)]; let d = b.map((v, j) => v - a[j]); const l = Math.hypot(...d); d = d.map((v) => v / l); let u = Math.abs(d[1]) > .9 ? [1, 0, 0] : [0, 1, 0]; const w = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]], m = Math.hypot(...w); const e = w.map((v) => v / m), h = [d[1] * e[2] - d[2] * e[1], d[2] * e[0] - d[0] * e[2], d[0] * e[1] - d[1] * e[0]]; return Array.from({ length: sides + 1 }, (_, s) => { const q = s / sides * 2 * Math.PI, n = e.map((v, j) => v * Math.cos(q) + h[j] * Math.sin(q)); return [p.map((v, j) => v + n[j] * rad[i]), n]; }); });
+    const ring = pts.map((p, i) => { const d = unit(sub(pts[Math.min(i + 1, pts.length - 1)], pts[Math.max(i - 1, 0)])), e = unit(cross(d, Math.abs(d[1]) > .9 ? [1, 0, 0] : [0, 1, 0])), h = cross(d, e); return Array.from({ length: sides + 1 }, (_, s) => { const q = s / sides * 2 * Math.PI, n = e.map((v, j) => v * Math.cos(q) + h[j] * Math.sin(q)); return [add(p, n, rad[i]), n]; }); });
     for (let i = 0; i + 1 < ring.length; i++) for (let s = 0; s < sides; s++) { const [a, na] = ring[i][s], [b, nb] = ring[i][s + 1], [c, nc] = ring[i + 1][s], [d, nd] = ring[i + 1][s + 1]; this.tri(a, b, c, na, nb, nc, k, own); this.tri(b, d, c, nb, nd, nc, k, own); }
   }
   // o: corner, u v w: edges

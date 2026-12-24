@@ -1,7 +1,6 @@
 // What the eye rests on: the sky, the grass, the river, the far shore. All of it in separate dots.
 import { dip, ball, terrainParts } from './paint.js';
 import { corner, fromHall, full, through } from '../../engine/shaders.js';
-export const TERRAIN = 'return 0.;';
 
 // ---------- sky ----------
 export const sky = (D, def, sh) => [sh.common(D) + full, sh.common(D) + sh.rays + terrainParts + `
@@ -22,7 +21,7 @@ void main() {
 }`];
 
 // ---------- the ground colour under the dots ----------
-export const base = (D, def, sh) => [sh.common(D) + terrainParts + `
+export const base = (D, sh) => [sh.common(D) + terrainParts + `
 out vec3 vX; const int NA = 96;
 void main() {
   int q = gl_VertexID / 6, c = gl_VertexID % 6; ivec2 k = ivec2(q % NA, q / NA) + ivec2(c == 1 || c == 2 || c == 4 ? 1 : 0, c == 2 || c == 4 || c == 5 ? 1 : 0);
@@ -40,7 +39,7 @@ void main() {
 }`];
 
 // ---------- the dots on the ground and on the water ----------
-export const ground = (D, def, sh) => [sh.common(D) + dip + `
+export const ground = (D, sh) => [sh.common(D) + dip + `
 uniform ivec4 uRect; uniform vec4 uRing; uniform int uSalt;              // which cells | size of a cell, from, to, height of the eye
 out vec3 vUV; out vec2 vQ, vHalf; flat out vec4 vS;                    // flat: a dot's colour is drawn from vS.x, which must be the same number in every pixel and every frame
 void main() {
@@ -71,7 +70,7 @@ void main() {
 }`];
 
 // ---------- the other shore, all the way round ----------
-export const ring = (D, def, sh) => [sh.common(D) + `out vec3 vX; void main() { int q = gl_VertexID / 6, c = gl_VertexID % 6; float a = (float(q) + (c == 1 || c == 2 || c == 4 ? 1. : 0.)) / 128. * 6.2831853, t = c == 2 || c == 4 || c == 5 ? 1. : 0.; vX = vec3(sin(a) * 410., mix(-1.4, 34., t), cos(a) * 410.); float fl = uMode == 0 ? flatten(max(vX.z, .1)) : 1.; gl_Position = proj(toView(E + (vX - E) * fl)); if (uMode == 0 && vX.z < 1.) gl_Position = vec4(2, 2, 2, 1); }`,
+export const ring = (D, sh) => [sh.common(D) + `out vec3 vX; void main() { int q = gl_VertexID / 6, c = gl_VertexID % 6; float a = (float(q) + (c == 1 || c == 2 || c == 4 ? 1. : 0.)) / 128. * 6.2831853, t = c == 2 || c == 4 || c == 5 ? 1. : 0.; vX = vec3(sin(a) * 410., mix(-1.4, 34., t), cos(a) * 410.); float fl = uMode == 0 ? flatten(max(vX.z, .1)) : 1.; gl_Position = proj(toView(E + (vX - E) * fl)); if (uMode == 0 && vX.z < 1.) gl_Position = vec4(2, 2, 2, 1); }`,
 sh.common(D) + dip + `in vec3 vX; out vec4 o;
 float wall(float a) { return 3.9 + .5 * step(.5, vnoise(vec2(a * 9., 1.))); }
 float top(float a, out float what) {                                   // how high it reaches here, and with what: 1 leaves, 2 house

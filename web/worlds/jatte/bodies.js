@@ -7,8 +7,11 @@ const fig = `uniform sampler2D uExtra; vec4 fig(vec2 p, float lod) { vec2 s = ve
 `;
 const DOT = (D, sh) => sh.common(D) + `in vec2 vQ; in vec4 vC; out vec4 o; void main() { float r = length(vQ) + (vnoise(vQ * 2.2 + vC.w * 50.) - .5) * .4, a = clamp((.85 - r) / max(fwidth(r), .02) + .5, 0., 1.); if (a < .1) discard; o = vec4(clamp(vC.rgb, 0., 1.), a); }`;
 
+// Where X lands on the screen; what stands before the canvas is not there for the hall.
+const placed = 'float fl = uMode == 0 ? flatten(max(X.z, .1)) : 1.; gl_Position = proj(toView(E + (X - E) * fl)); if (uMode == 0 && X.z < ZC + .1) gl_Position = vec4(2, 2, 2, 1);';
+
 // ---------- people ----------
-export const people = (D, def, sh) => [sh.common(D) + `
+export const people = (D, sh) => [sh.common(D) + `
 ${inputs(2)}      // place, depth | paint (x, y in the sheet), far side, metres to one pixel of the sheet
 uniform vec4 uFrom, uTo; uniform vec3 uHow;                             // turned about this point by so much | put here at this size | mirrored, turn of hue, above this row no turn
 out vec3 vP, vX; out vec2 vK; out float vNear;
@@ -42,11 +45,11 @@ void main() {
 }`];
 
 // ---------- leaves ----------
-export const leaves = (D, def, sh) => [sh.common(D) + `
+export const leaves = (D, sh) => [sh.common(D) + `
 layout(location = 0) in vec3 p; layout(location = 1) in vec4 a1; layout(location = 2) in vec4 a2; uniform float uShell; out vec3 vX, vN; out vec2 vT;
 ${bump}void main() {
   vec3 n = normalize(p / a2.xyz), X = a1.xyz + p * a2.xyz * (mix(.80, 1., uShell) + .17 * bump(p, a1.w + uShell * .13)); vX = X; vN = n; vT = vec2(a2.w, a1.w); if (cut(a1.xyz)) { gl_Position = vec4(2, 2, 2, 1); return; }
-  float fl = uMode == 0 ? flatten(max(X.z, .1)) : 1.; gl_Position = proj(toView(E + (X - E) * fl)); if (uMode == 0 && X.z < ZC + .1) gl_Position = vec4(2, 2, 2, 1);
+  ${placed}
 }`, sh.common(D) + dip + ball + leaf + `
 uniform float uShell; in vec3 vX, vN; in vec2 vT; out vec4 o; const vec3 SUN = ${SUNDIR};
 void main() {
@@ -60,7 +63,7 @@ void main() {
 
 // Loose dots round the edge of every crown, against the sky.
 export const FRINGE = [420, 200, 72];                                   // how many round a crown that is near, further, far
-export const fringe = (D, def, sh) => [sh.common(D) + dip + leaf + bump + `
+export const fringe = (D, sh) => [sh.common(D) + dip + leaf + bump + `
 layout(location = 0) in vec4 a1; layout(location = 1) in vec4 a2; uniform ivec3 uMany; out vec2 vQ; out vec4 vC; const vec3 SUN = ${SUNDIR};
 void main() {
   gl_Position = vec4(2, 2, 2, 1); vQ = vec2(0); vC = vec4(0); int i = gl_InstanceID % uMany.x + uMany.y; vec3 h = hash3(ivec3(i, int(a1.w * 997.), 5)), k = hash3(ivec3(i, int(a1.w * 997.), 6)); float y = 1. - 2. * (float(i) + h.x) / float(uMany.z), a = float(i) * 2.39996 + h.y; vec3 n = vec3(sqrt(max(1. - y * y, 0.)) * vec2(cos(a), sin(a)), y).xzy;
@@ -71,9 +74,9 @@ void main() {
 
 // ---------- built things ----------
 // kinds: 0 bark, 1 planks, 2 white wall, 3 tiles, 4 a rail
-export const built = (D, def, sh) => [sh.common(D) + `
+export const built = (D, sh) => [sh.common(D) + `
 ${inputs(2)} out vec3 vX, vN; out vec2 vT;   // place, kind | which way it faces, a random number
-void main() { vec3 X = a0.xyz; vX = X; vN = a1.xyz; vT = vec2(a0.w, a1.w); float fl = uMode == 0 ? flatten(max(X.z, .1)) : 1.; gl_Position = proj(toView(E + (X - E) * fl)); if (uMode == 0 && X.z < ZC + .1) gl_Position = vec4(2, 2, 2, 1); }`,
+void main() { vec3 X = a0.xyz; vX = X; vN = a1.xyz; vT = vec2(a0.w, a1.w); ${placed} }`,
 sh.common(D) + dip + ball + fig + `
 uniform vec4 uLit, uDim, uBark[14]; in vec3 vX, vN; in vec2 vT; out vec4 o; const vec3 SUN = ${SUNDIR};
 vec3 dab(vec3 r, float lit, float lod) {
@@ -88,5 +91,5 @@ void main() {
 }`];
 
 // ---------- things in the air: smoke, butterflies ----------
-export const motes = (D, def, sh) => [sh.common(D) + `${inputs(2)} out vec2 vQ; out vec4 vC; void main() { vQ = ${corner}; vec3 X = a0.xyz; vC = a1; float fl = uMode == 0 ? flatten(max(X.z, .1)) : 1.; gl_Position = projCard(E + (X - E) * fl, vQ * vec2(a0.w, a0.w * .8) * fl, .05 * fl); if (toView(X).z < .1 || cut(X) || a0.w <= 0. || (uMode == 0 && X.z < ZC)) gl_Position = vec4(2, 2, 2, 1); }`,
+export const motes = (D, sh) => [sh.common(D) + `${inputs(2)} out vec2 vQ; out vec4 vC; void main() { vQ = ${corner}; vec3 X = a0.xyz; vC = a1; float fl = uMode == 0 ? flatten(max(X.z, .1)) : 1.; gl_Position = projCard(E + (X - E) * fl, vQ * vec2(a0.w, a0.w * .8) * fl, .05 * fl); if (toView(X).z < .1 || cut(X) || a0.w <= 0. || (uMode == 0 && X.z < ZC)) gl_Position = vec4(2, 2, 2, 1); }`,
 DOT(D, sh)];
