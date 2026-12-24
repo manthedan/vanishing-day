@@ -1,8 +1,8 @@
 // Vincent van Gogh, The Church at Auvers. The whole church stands here, built on the painting's own leaning lines, with the village below it and the wheat above.
-import { clamp, mix, ease, random, breathe, textureInSteps, pixelsInSteps } from '../../engine/gl.js';
+import { clamp, mix, lerp, ease, random, breathe, textureInSteps, pixelsInSteps, cards, triangles } from '../../engine/gl.js';
 import { vec, looks, closest, tinted } from '../../engine/brush.js';
 import { pictures } from '../../museum.js';
-import { bristles, corner, edge, guard, inputs, pushed } from '../../engine/shaders.js';
+import { bristles, corner, edge, guard, inputs, pushed, swap } from '../../engine/shaders.js';
 const X0 = -72, Z0 = -58, EXT = 172;                                   // the ground plan covers this square, in metres
 const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * .25; };
 // The same formula three times: here, in GLSL below, and in paintings/church/land.py.
@@ -151,15 +151,15 @@ export default {
       }
     }
     yield; const lay = new Int16Array(w.bricks), nrm = (x, z) => unit([height(x - .3, z) - height(x + .3, z), .6, height(x, z - .3) - height(x, z + .3)]);
-    for (let i = 0; i < lay.length; i += 4) { if (!(i & 2047)) yield; const x = lay[i] / 200, z = lay[i + 1] / 200, a = lay[i + 2] / 5000, n = nrm(x, z), h = [Math.sin(a), 0, Math.cos(a)], c = lay[i + 3] ? mixc([176, 92, 34], [150, 100, 46], r()) : mixc([168, 142, 62], [132, 122, 56], r()); b.stroke([x, height(x, z) + .05, z], add(h, n, -dot(h, n)), .40 * (.75 + .5 * r()), { n, W: .088 * (.8 + .5 * r()), groups: lay[i + 3] ? ['path_brown'] : ['path_olive', 'path_brown'], rgb: c, pull: .75 }); }
+    for (let i = 0; i < lay.length; i += 4) { if (!(i & 2047)) yield; const x = lay[i] / 200, z = lay[i + 1] / 200, a = lay[i + 2] / 5000, n = nrm(x, z), h = [Math.sin(a), 0, Math.cos(a)], c = lay[i + 3] ? lerp([176, 92, 34], [150, 100, 46], r()) : lerp([168, 142, 62], [132, 122, 56], r()); b.stroke([x, height(x, z) + .05, z], add(h, n, -dot(h, n)), .40 * (.75 + .5 * r()), { n, W: .088 * (.8 + .5 * r()), groups: lay[i + 3] ? ['path_brown'] : ['path_olive', 'path_brown'], rgb: c, pull: .75 }); }
     // the rose in the west front, his way: pale tracery on dark blue glass
     { const [c, e] = scene.rose, up = [0, 1, 0], n = unit(cross(up, e)), on = (x, y, k) => add(add(add(c, e, x), up, y), n, k + .16), R = 1.18; yield;
-      for (let i = 0; i < 200; i++) { const a = r() * 6.283, q = Math.sqrt(r()) * R * .95; b.stroke(on(Math.cos(a) * q, Math.sin(a) * q, .05), add(e.map((v) => -v * Math.sin(a)), up, Math.cos(a)), .42, { n, W: .15, groups: ['sky_dark', 'mound_blue'], rgb: mixc([28, 40, 96], [44, 70, 150], r()), hidden: true, rank: r() * .5 }); }
+      for (let i = 0; i < 200; i++) { const a = r() * 6.283, q = Math.sqrt(r()) * R * .95; b.stroke(on(Math.cos(a) * q, Math.sin(a) * q, .05), add(e.map((v) => -v * Math.sin(a)), up, Math.cos(a)), .42, { n, W: .15, groups: ['sky_dark', 'mound_blue'], rgb: lerp([28, 40, 96], [44, 70, 150], r()), hidden: true, rank: r() * .5 }); }
       const ring = (q, W, groups, rgb, k, m) => { for (let i = 0; i < m; i++) { const a = i / m * 6.283 + r() * .05; b.stroke(on(Math.cos(a) * q, Math.sin(a) * q, k), add(e.map((v) => -v * Math.sin(a)), up, Math.cos(a)), 6.283 * q / m * 1.5, { n, W, groups, rgb, hidden: true, rank: r() * .4 }); } };
       ring(R + .1, .13, ['line'], LINE, .06, 26); ring(R - .04, .17, ['edge'], CREAM, .10, 24); ring(R * .36, .07, ['edge'], CREAM, .12, 9); for (let i = 0; i < 8; i++) { const a = i * .7854 + .2; for (const [q, l] of [[.55, .45], [.8, .45]]) b.stroke(on(Math.cos(a) * q * R, Math.sin(a) * q * R, .11), add(e.map((v) => v * Math.cos(a)), up, Math.sin(a)), l, { n, W: .07, groups: ['edge'], rgb: CREAM, hidden: true, rank: 0 }); } }
     // and its door: dark boards under a pointed arch
     { const [c, e] = scene.door, up = [0, 1, 0], n = unit(cross(up, e)), on = (x, y, k) => add(add(add(c, e, x), up, y), n, k + .16), Wd = 1.02, Hs = 1.9, side = (t) => { const a = t * 1.0472; return t < 0 ? [Wd, Hs * (1 + t)] : [Wd * (2 * Math.cos(a) - 1), Hs + 2 * Wd * Math.sin(a)]; };
-      for (let i = 0; i < 320; i++) { const x = (r() * 2 - 1) * Wd, y = r() * 3.6, lim = y < Hs ? 0 : Math.acos(Math.min(1, (Math.abs(x) + Wd) / (2 * Wd))); if (y > Hs + 2 * Wd * Math.sin(lim) - .1) continue; b.stroke(on(x, y, .06), [0, 1, 0], .55, { n, W: .13, groups: ['mound_blue', 'path_brown', 'line'], rgb: mixc([34, 38, 62], r() < .3 ? [96, 66, 44] : [52, 66, 104], r()), hidden: true, rank: r() * .5 }); }
+      for (let i = 0; i < 320; i++) { const x = (r() * 2 - 1) * Wd, y = r() * 3.6, lim = y < Hs ? 0 : Math.acos(Math.min(1, (Math.abs(x) + Wd) / (2 * Wd))); if (y > Hs + 2 * Wd * Math.sin(lim) - .1) continue; b.stroke(on(x, y, .06), [0, 1, 0], .55, { n, W: .13, groups: ['mound_blue', 'path_brown', 'line'], rgb: lerp([34, 38, 62], r() < .3 ? [96, 66, 44] : [52, 66, 104], r()), hidden: true, rank: r() * .5 }); }
       for (const g of [-1, 1]) for (const [k, W, grp, rgb, z] of [[1.16, .15, ['line'], LINE, .09], [1.04, .20, ['edge'], CREAM, .13], [.94, .09, ['line'], LINE, .15]]) for (let t = -1; t < 1; t += .11) { const [x, y] = side(t), [x2, y2] = side(t + .1); b.stroke(on(g * x * k, y * (y > Hs ? (k + 1) / 2 : 1), z), add(e.map((v) => v * g * (x2 - x)), up, y2 - y), .36, { n, W, groups: grp, rgb, hidden: true, rank: r() * .3 }); } }
     yield;
     const spot = (x, y, z) => [(x - 800) / D.F * z, D.EYE + (D.HOR - y) / D.F * z, z];
@@ -171,27 +171,27 @@ export default {
       for (let i = 0; i < 44; i++) { const t = i / 44, a = r() * 6.283, q = .16 * (1.5 - t); b.stroke([x + Math.cos(a) * q, g + t * (h - R), z + Math.sin(a) * q], [.1 * Math.sin(i), 1, .1], 1.1, { W: .2, groups: i % 3 ? ['mound', 'line'] : ['path_brown'], rgb: i % 3 ? [38, 38, 40] : [96, 70, 48] }); }
       for (const [dx, dy, dz, s, tall] of lobes) {
         yield;        const c = [x + dx, g + dy, z + dz], rad = [R * s, R * s * tall, R * s];
-        b.blob(c, rad, { L: L * 1.3, per: 1.75 / (L * L * 1.69 * .3), depth: .25, sway: .5, groups: ['tree_dark', 'mound'], colour: (n) => mixc([26, 50, 48], [66, 112, 66], clamp(n[1] * .6 + .45 - n[0] * .25 + (r() - .5) * .3, 0, 1)), dir: (n) => unit(add(cross(n, [.2, 1, .1]), [0, 1, 0], Math.sin(n[0] * 3 + n[1] * 4) * .8)) });
-        yield; const before = b.out.length; b.blob(c, rad.map((v) => v * 1.02), { L: L * .62, per: .85 / (L * L * .38 * .3), depth: .05, sway: .5, low: -.6, groups: ['tree_light', 'lawn_olive'], colour: (n) => (lit(n, c) > .1 ? mixc([84, 126, 60], [156, 176, 78], clamp(lit(n, c) * .7 - .1 + (r() - .5) * .5, 0, 1)) : [0, 0, 0]), dir: (n) => { const k = Math.sin(n[0] * 6 + n[1] * 8); return unit(add(cross(n, [0, 1, 0]), [0, 1, 0], k)); } });
+        b.blob(c, rad, { L: L * 1.3, per: 1.75 / (L * L * 1.69 * .3), depth: .25, sway: .5, groups: ['tree_dark', 'mound'], colour: (n) => lerp([26, 50, 48], [66, 112, 66], clamp(n[1] * .6 + .45 - n[0] * .25 + (r() - .5) * .3, 0, 1)), dir: (n) => unit(add(cross(n, [.2, 1, .1]), [0, 1, 0], Math.sin(n[0] * 3 + n[1] * 4) * .8)) });
+        yield; const before = b.out.length; b.blob(c, rad.map((v) => v * 1.02), { L: L * .62, per: .85 / (L * L * .38 * .3), depth: .05, sway: .5, low: -.6, groups: ['tree_light', 'lawn_olive'], colour: (n) => (lit(n, c) > .1 ? lerp([84, 126, 60], [156, 176, 78], clamp(lit(n, c) * .7 - .1 + (r() - .5) * .5, 0, 1)) : [0, 0, 0]), dir: (n) => { const k = Math.sin(n[0] * 6 + n[1] * 8); return unit(add(cross(n, [0, 1, 0]), [0, 1, 0], k)); } });
         dark(b, before, c, rad, lit);
       }
     }
     // the far side of the valley of the Oise, blue with distance; wheat to the skyline on the other side, and a line of far trees
-    b.band(150, -10, (az) => -10 + 24 * ease(1., 1.65, Math.abs(az)) * (.86 + .14 * Math.sin(az * 5 + 1) + .07 * Math.sin(az * 11)), { rank: 0, L: 4.2, per: .24, groups: ['mound_blue', 'tree_dark', 'sky_mid'], colour: (az, t) => mixc([70, 104, 84], [70, 112, 176], clamp(t * 1.3 - .1 + .3 * (r() - .5), 0, 1)), dir: () => [1, .12] });
+    b.band(150, -10, (az) => -10 + 24 * ease(1., 1.65, Math.abs(az)) * (.86 + .14 * Math.sin(az * 5 + 1) + .07 * Math.sin(az * 11)), { rank: 0, L: 4.2, per: .24, groups: ['mound_blue', 'tree_dark', 'sky_mid'], colour: (az, t) => lerp([70, 104, 84], [70, 112, 176], clamp(t * 1.3 - .1 + .3 * (r() - .5), 0, 1)), dir: () => [1, .12] });
     yield; const rim = (az) => height(6 + 128 * Math.sin(az), 32 + 128 * Math.cos(az)), north = (az) => ease(1.95, 1.5, Math.abs(az)), top = (az) => 1.7 + .35 * Math.sin(az * 5 + 1) + .25 * Math.sin(az * 13);
-    yield; b.band(230, (az) => rim(az) - 2, (az) => rim(az) - 2 + north(az) * (3.2 + 2.4 * Math.max(0, Math.sin(az * 7 + 2)) + 2.6 * Math.max(0, Math.sin(az * 3.1 + 1)) * (.7 + .3 * Math.sin(az * 47))), { at: [6, 32], rank: 0, L: 3.6, per: .2, groups: ['tree_dark', 'mound_blue'], colour: (az, t) => mixc([54, 82, 74], [72, 108, 132], r()), dir: () => [.4, 1], jitter: .6 });
-    yield; b.band(128, (az) => rim(az) - 3.2, (az) => rim(az) + top(az), { at: [6, 32], rank: 0, L: 1.9, per: 1., groups: ['wheat_gold', 'wheat_brown', 'lawn_olive'], colour: (az, t) => (Math.sin(az * 9 + 2) > mix(-1.2, .55, north(az)) ? mixc([120, 140, 52], [150, 160, 66], r()) : mixc([196, 154, 44], [226, 186, 72], r())), dir: () => [.35, 1], jitter: .5 });
+    yield; b.band(230, (az) => rim(az) - 2, (az) => rim(az) - 2 + north(az) * (3.2 + 2.4 * Math.max(0, Math.sin(az * 7 + 2)) + 2.6 * Math.max(0, Math.sin(az * 3.1 + 1)) * (.7 + .3 * Math.sin(az * 47))), { at: [6, 32], rank: 0, L: 3.6, per: .2, groups: ['tree_dark', 'mound_blue'], colour: (az, t) => lerp([54, 82, 74], [72, 108, 132], r()), dir: () => [.4, 1], jitter: .6 });
+    yield; b.band(128, (az) => rim(az) - 3.2, (az) => rim(az) + top(az), { at: [6, 32], rank: 0, L: 1.9, per: 1., groups: ['wheat_gold', 'wheat_brown', 'lawn_olive'], colour: (az, t) => (Math.sin(az * 9 + 2) > mix(-1.2, .55, north(az)) ? lerp([120, 140, 52], [150, 160, 66], r()) : lerp([196, 154, 44], [226, 186, 72], r())), dir: () => [.35, 1], jitter: .5 });
     yield;
     // two plain stones against the wall, under one blanket of ivy
     const PALE = [204, 200, 180], stone = (x, z, wd, hg, tilt, word, L = .17) => {
-      const g = height(x, z), top = (s, t) => { t += .05; return Math.abs(s - .5) < .45 && (t < .68 || ((s - .5) / .46) ** 2 + ((t - .68) / .32) ** 2 < 1); }, tone = (s, t) => mixc(PALE, r() < .3 ? [142, 160, 172] : [186, 172, 132], r() * .8), T = .14, o = { L, groups: ['path_white', 'edge', 'path_cream'], colour: tone, dir: () => [.12, 1], pull: .6, inside: top, hidden: true };
+      const g = height(x, z), top = (s, t) => { t += .05; return Math.abs(s - .5) < .45 && (t < .68 || ((s - .5) / .46) ** 2 + ((t - .68) / .32) ** 2 < 1); }, tone = (s, t) => lerp(PALE, r() < .3 ? [142, 160, 172] : [186, 172, 132], r() * .8), T = .14, o = { L, groups: ['path_white', 'edge', 'path_cream'], colour: tone, dir: () => [.12, 1], pull: .6, inside: top, hidden: true };
       b.face([x + wd / 2, g - .1, z], [-wd, 0, 0], [tilt, hg, .03], o); b.face([x - wd / 2, g - .1, z + T], [wd, 0, 0], [tilt, hg, .0], o);
       for (let i = 0; i <= 40; i++) { const a = Math.PI * i / 40, e = i / 40; let px, py; if (e < .3) { px = wd / 2; py = hg * .68 * e / .3; } else if (e > .7) { px = -wd / 2; py = hg * .68 * (1 - e) / .3; } else { const q = Math.PI * (e - .3) / .4; px = wd / 2 * Math.cos(q); py = hg * (.68 + .32 * Math.sin(q)); } const slope = [e < .3 || e > .7 ? 0 : -Math.sin(Math.PI * (e - .3) / .4) * wd / 2, e < .3 || e > .7 ? 1 : Math.cos(Math.PI * (e - .3) / .4) * hg * .32, 0]; for (const dz of [0, .5, 1]) b.stroke([x + px + tilt * py / hg, g - .1 + py, z + T * dz], slope, .2, { W: dz === .5 ? .13 : .034, groups: dz === .5 ? ['path_white', 'mound_blue'] : ['line'], rgb: dz === .5 ? [150, 160, 166] : LINE, hidden: true }); }
       if (word) { const H = .105, Wd = .052, gap = .075, x0 = x - (word.length * gap - (gap - Wd)) / 2; [...word].forEach((ch, i) => LETTERS[ch].forEach(([a, c, d, e]) => { const p = [x0 + i * gap + a * Wd, g + hg * .56 + c * H, z - .05], q = [x0 + i * gap + d * Wd, g + hg * .56 + e * H, z - .05], v = sub(q, p); b.stroke(add(p, v, .5), v, len(v) * 1.35, { n: [0, 0, -1], W: .021, groups: ['line'], rgb: [30, 34, 52], pull: .6, hidden: true, rank: 0 }); })); }
     };
     const [gx, hx, gz] = GRAVES, gy = height(22, gz - 1); stone(gx, gz, .62, 1.0 + height(hx, gz) - height(gx, gz), 0, 'VINCENT'); stone(hx, gz, .62, 1.0, .02, 'THEO'); yield;
-    const leaf = (n) => mixc([26, 60, 36], [128, 166, 66], clamp(n[1] * .7 + (r() - .5) * 1.1, 0, 1));
-    for (let i = 0; i < 420; i++) { const a = r() * 6.283, q = Math.sqrt(r()), y = (1 - q * q) * .3; b.stroke([22 + Math.cos(a) * q * 1.5, gy + .03 + y, gz - 1.15 + Math.sin(a) * q * 1.2], [Math.cos(i), 0, Math.sin(i)], .42, { n: unit([Math.cos(a) * q * .4, 1, Math.sin(a) * q * .4]), W: .17, groups: ['tree_dark', 'mound'], rgb: mixc([26, 62, 34], [44, 88, 40], r()), hidden: true, rank: 0 }); }   // the shade under the leaves
+    const leaf = (n) => lerp([26, 60, 36], [128, 166, 66], clamp(n[1] * .7 + (r() - .5) * 1.1, 0, 1));
+    for (let i = 0; i < 420; i++) { const a = r() * 6.283, q = Math.sqrt(r()), y = (1 - q * q) * .3; b.stroke([22 + Math.cos(a) * q * 1.5, gy + .03 + y, gz - 1.15 + Math.sin(a) * q * 1.2], [Math.cos(i), 0, Math.sin(i)], .42, { n: unit([Math.cos(a) * q * .4, 1, Math.sin(a) * q * .4]), W: .17, groups: ['tree_dark', 'mound'], rgb: lerp([26, 62, 34], [44, 88, 40], r()), hidden: true, rank: 0 }); }   // the shade under the leaves
     b.blob([22, gy + .02, gz - 1.15], [1.55, .42, 1.25], { L: .17, per: 260, low: -.05, depth: .12, sway: .12, groups: ['tree_dark', 'tree_light', 'lawn_olive', 'mound'], colour: leaf, hidden: true });
     for (let i = 0; i < 260; i++) { const x = 20.7 + 2.6 * r(), t = r() * r(); b.stroke([x, gy + .1 + .55 * t * (1.2 - Math.min(Math.abs(x - gx), Math.abs(x - hx)) * 1.2), gz - .05 - .12 * r()], [r() - .5, r() - .3, 0], .16, { groups: ['tree_dark', 'tree_light'], rgb: leaf([0, r(), 0]), sway: .12, hidden: true }); }
     for (const [x, z, k] of [[13.4, 96, 0], [15.2, 96.3, 1], [13.6, 101, 1], [15.8, 101.4, 0], [28.6, 95.6, 1], [30.4, 95.9, 0], [28.4, 100.6, 0], [30.6, 101, 1], [13.2, 106.4, 0], [16., 106.8, 1]]) {   // others, long forgotten
@@ -200,9 +200,9 @@ export default {
   },
   programs: (D, def, sh, R) => {
     // the ground behind the church needs neither the guard nor the painting's colour: the painter never saw it
-    const ground = sh.groundStrokes(D, def, R); ground[0] = ground[0].replace('guard(X, L, e.y);', 'max(guard(X, L, e.y), smoothstep(.3, .7, unseen(xz)));').replace('mix(target, seen, .5 * (1. - blue))', 'mix(target, seen, .5 * (1. - unseen(xz)))');
-    const sky = sh.skyStrokes(D, def).map((t) => t.replaceAll('400.', '860.')); sky[0] = sky[0].replace('if (a.z < .1 ||', 'vec2 oc = onCanvas(X); if (all(greaterThan(oc, vec2(0))) && all(lessThan(oc, vec2(1)))) vG *= smoothstep(0., .3, distance(uP, E) - .3 - 1.8 * fract(a1.w * 13.3));   // from his spot the canvas has all the strokes it needs\n  if (a.z < .1 ||');   // behind his own sky, which hangs 600 m off, so that both keep together as you walk
-    const canvas = sh.canvasStrokes(D, def); canvas[0] = canvas[0].replace('(h.x - .5) * .16', '(h.x - .5) * (a1.z == 2. ? .004 : .16)').replace('fd = fadeOf(a1.z);', 'fd = a1.z == 2. && z < 400. ? vec2(.045, .11) : fadeOf(a1.z);');   // sky strokes that carry a bit of outline all go in the first steps
+    const ground = sh.groundStrokes(D, def, R); ground[0] = swap(ground[0], ['guard(X, L, e.y);', 'max(guard(X, L, e.y), smoothstep(.3, .7, unseen(xz)));'], ['mix(target, seen, .5 * (1. - blue))', 'mix(target, seen, .5 * (1. - unseen(xz)))']);
+    const sky = sh.skyStrokes(D, def).map((t) => t.replaceAll('400.', '860.')); sky[0] = swap(sky[0], ['if (a.z < .1 ||', 'vec2 oc = onCanvas(X); if (all(greaterThan(oc, vec2(0))) && all(lessThan(oc, vec2(1)))) vG *= smoothstep(0., .3, distance(uP, E) - .3 - 1.8 * fract(a1.w * 13.3));   // from his spot the canvas has all the strokes it needs\n  if (a.z < .1 ||']);   // behind his own sky, which hangs 600 m off, so that both keep together as you walk
+    const canvas = sh.canvasStrokes(D, def); canvas[0] = swap(canvas[0], ['(h.x - .5) * .16', '(h.x - .5) * (a1.z == 2. ? .004 : .16)'], ['fd = fadeOf(a1.z);', 'fd = a1.z == 2. && z < 400. ? vec2(.045, .11) : fadeOf(a1.z);']);   // sky strokes that carry a bit of outline all go in the first steps
     return {
       ground, sky, canvas,
       mesh: [sh.common(D, terrain) + `
@@ -234,16 +234,15 @@ void main() {
 }`],
     };
   },
-  background: (D, def, sh) => { const s = sh.background(D, def); s[1] = s[1].replace('d.y < .06', 'd.y < .17').replace('gl_FragDepth = k > 0. && (uMode > 0 || uT > .99) ? depthOf(REACH * 1.3) : 1.;', `
+  background: (D, def, sh) => { const [v, s] = sh.background(D, def); return [v, swap(s, ['d.y < .06', 'd.y < .17'], ['gl_FragDepth = k > 0. && (uMode > 0 || uT > .99) ? depthOf(REACH * 1.3) : 1.;', `
   // bare ground hides what stands far behind it (the bands on the horizon), except where his own strokes lie
   float zb = REACH * 3.4; vec3 G = uP + d * k; vec2 gq = onCanvas(G); if (k < REACH && !(G.z > ZC && all(greaterThan(gq, vec2(0))) && all(lessThan(gq, vec2(1))))) zb = min(zb, (k * 1.7 + 6.) * dot(d, uFw)); if (uMode == 0) { float m = dot(d, uFw) / max(d.z, .01), Z = uP.z + zb / m; zb = (Z * flatten(Z) - uP.z) * m; }   // as deep as everything else that stands there while the picture opens
-  gl_FragDepth = k > 0. && (uMode > 0 || uT > .3) ? depthOf(zb) : 1.;`).replace('c = tone(X);', 'c = tone(X); if (k >= REACH) c = mix(c, vec3(.26, .40, .42), .8 * smoothstep(60., -10., X.z));').replace('if (X.z > ZC - .2 &&', 'if (unseen(X.xz) < .5 && X.z > ZC - .2 &&'); return s; },
-  async build(w, { buffer, texture, addTexture, unpack, UNIT }) { w.B.mesh = buffer(w.meshData, [3, 2, 4], false); await breathe(1); w.B.wall = buffer(w.wallData, [4, 4, 4, 4, 4], true); await breathe(1); const i = await unpack(w.files.church); addTexture(UNIT.uExtra, texture(i)); i.close?.();
-    if (w.thumb) { await breathe(1); w.tex.unshift([UNIT.uImg, await textureInSteps(w.thumb)]); } },   // painting.jpg has lost the woman, so from across the hall you see the untouched one
-  draw(w, V, gl) {
-    if (V.t <= .3) return; w.use(w.P.mesh, V); gl.bindVertexArray(w.B.mesh.a); gl.drawArrays(gl.TRIANGLES, 0, w.B.mesh.n);
-    const u = w.use(w.P.wall, V); gl.uniform1f(u.uFull, 20); gl.bindVertexArray(w.B.wall.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w.B.wall.n);
+  gl_FragDepth = k > 0. && (uMode > 0 || uT > .3) ? depthOf(zb) : 1.;`], ['c = tone(X);', 'c = tone(X); if (k >= REACH) c = mix(c, vec3(.26, .40, .42), .8 * smoothstep(60., -10., X.z));'], ['if (X.z > ZC - .2 &&', 'if (unseen(X.xz) < .5 && X.z > ZC - .2 &&'])]; },
+  async build(w, { buffer, hang, UNIT }) {
+    w.B.mesh = buffer(w.meshData, [3, 2, 4], false); await breathe(1); w.B.wall = buffer(w.wallData, [4, 4, 4, 4, 4], true); await hang('uExtra', 'church');
+    if (w.thumb) { await breathe(1); w.tex.unshift([UNIT.uImg, await textureInSteps(w.thumb)]); }        // painting.jpg has lost the woman, so from across the hall you see the untouched one
   },
+  draw(w, V) { if (V.t <= .3) return; w.use(w.P.mesh, V); triangles(w.B.mesh); w.use(w.P.wall, V, { uFull: 20 }); cards(w.B.wall); },
 
   // ---------- walls stop you ----------
   walk(x, z, S, w) {
@@ -265,6 +264,5 @@ void main() {
 
   tour: [[0, 0, -3.5, 0, 0.06], [3.1, 0, 0, 0, 0.09], [4.6, 0, 0, 0, 0.09], [6.33, 0.16, 1.04, 0.035, 0.091], [8.07, 0.66, 3.75, 0.087, 0.102], [9.8, 1.48, 6.54, 0.1, 0.12], [11.53, 2.77, 9.15, 0.051, 0.149], [13.27, 4.57, 11.42, -0.027, 0.175], [15, 6.51, 13.59, -0.164, 0.196], [16.73, 8.43, 15.79, -0.369, 0.196], [18.47, 10.27, 18.04, -0.646, 0.177], [20.2, 11.99, 20.39, -0.999, 0.143], [21.93, 13.57, 22.84, -1.456, 0.108], [23.66, 15.1, 25.32, -1.972, 0.075], [25.4, 16.67, 27.77, -2.36, 0.051], [27.13, 18.24, 30.22, -2.548, 0.04], [28.86, 19.66, 32.76, -2.371, 0.068], [30.6, 20.78, 35.44, -2.055, 0.102], [32.33, 21.48, 38.27, -1.598, 0.133], [34.06, 21.67, 41.17, -1.55, 0.15], [35.8, 21.39, 44.06, -1.55, 0.16], [37.53, 20.71, 46.9, -1.722, 0.167], [39.26, 19.69, 49.62, -2.002, 0.17], [41, 18.38, 52.22, -2.283, 0.167], [42.73, 17.01, 54.79, -2.45, 0.16], [44.46, 15.84, 57.45, -2.214, 0.13], [46.2, 15.36, 60.31, -1.713, 0.085], [47.93, 15.73, 63.19, -0.892, 0.036], [49.66, 16.33, 66.04, -0.268, 0.024], [51.4, 16.97, 68.88, 0.144, 0.02], [53.13, 17.73, 71.69, 0.255, 0.02], [54.86, 18.61, 74.47, 0.318, 0.02], [56.59, 19.56, 77.22, 0.325, 0.019], [58.33, 20.51, 79.97, 0.272, 0.011], [60.06, 21.29, 82.77, 0.201, 0], [61.79, 21.78, 85.64, 0.112, -0.011], [63.53, 22, 88.55, 0.041, -0.02], [65.26, 22.04, 91.46, 0.014, -0.024], [66.99, 22.01, 94.37, 0.001, -0.028], [68.73, 21.99, 97.28, 0, -0.042], [70.46, 22, 100.19, 0, -0.072], [72.19, 22.01, 102.95, 0, -0.131], [73.93, 22, 104, 0, -0.16], [75.33, 22, 104, 0, -0.16]],
 };
-const mixc = (a, b, t) => [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * t);
 // Takes back the light strokes that fell on the shady side of a tree.
 const dark = (b, from, c, rad, lit) => { const keep = []; for (let i = from; i < b.out.length; i += 16) { const n = vec.unit([(b.out[i] - c[0]) / rad[0], (b.out[i + 1] - c[1]) / rad[1], (b.out[i + 2] - c[2]) / rad[2]]); if (lit(n, c) > .1) for (let k = 0; k < 16; k++) keep.push(b.out[i + k]); } b.out.length = from; for (const v of keep) b.out.push(v); };
