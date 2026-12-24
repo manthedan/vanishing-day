@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // How long a visitor waits. See README.md.
 //
-//   node tests/speed/run.mjs                      the museum as it is, about ten minutes
+//   node tests/speed/run.mjs                      the museum as it is, about half an hour
 //   node tests/speed/run.mjs --old DIR            and an older one in turns with it (DIR has a folder web/ in it)
 //   node tests/speed/run.mjs open stroll          only these: open worlds stroll still memory
 //   --setting full,home,phone    --turns N (10)   --world a,b     --zip: the server packs text, as most hosts do

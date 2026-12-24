@@ -1,7 +1,7 @@
 # How long a visitor waits
 
-    node tests/speed/run.mjs                     the museum as it is, about ten minutes
-    node tests/speed/run.mjs --old DIR           an older one in turns with it, about half an hour; DIR/web/ holds it
+    node tests/speed/run.mjs                     the museum as it is, about half an hour
+    node tests/speed/run.mjs --old DIR           an older one in turns with it, about an hour; DIR/web/ holds it
     node tests/speed/run.mjs open --setting home one thing, one kind of visitor
 
 An older one to compare with: `mkdir -p /tmp/old && git archive main web | tar -x -C /tmp/old`.

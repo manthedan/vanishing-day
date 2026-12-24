@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Does every law notice when it is broken? For each one, a copy of a file from web/ in which what upholds the law has been taken out, and the law must fail, by its own name.
 //
-//   node tests/invariants/witness.mjs             all of them, about ten minutes
+//   node tests/invariants/witness.mjs             all of them, most of an hour
 //   node tests/invariants/witness.mjs desk loss   those of these families
 //   node tests/invariants/witness.mjs --law sound those whose law has this in it
 import { execFile } from 'node:child_process';

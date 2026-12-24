@@ -7,7 +7,7 @@
     node tests/invariants/run.mjs wiring --world sun one world (families that run in the page)
     node tests/invariants/run.mjs life --replay '…'  one case, as printed by a failure
     EVERY=1 node tests/invariants/run.mjs            every case there is, about forty minutes
-    node tests/invariants/witness.mjs                does every law notice when it is broken? about a quarter of an hour
+    node tests/invariants/witness.mjs                does every law notice when it is broken? most of an hour
 
 A failure is made as small as it goes, and printed with the command that repeats it. The same seed gives the same cases.
 
