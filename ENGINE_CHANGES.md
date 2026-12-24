@@ -28,3 +28,6 @@
 - A new card gets nothing until the work for the last one has ended (`open()` in main.js), and nothing is drawn or walked in that isn't ready (`show()`).
 - Only what may stay is hung (`stock()`): standing still between many pictures no longer builds and frees for ever.
 - visitor.js: a guided walk starts from standing, and ends before a picture that can't be had. Walking goes in steps of a centimetre at most (times the size of the world), so `walk()` in your world is called several times a frame, about four at a walk. What it does must depend on where the visitor is and wants to go, not on how often it is asked: a pull of so much per call (harbour had one) becomes several times as strong. And whoever you put back to a wall stands on its very edge, where rounding may say "inside": give a rule like "never hold somebody who is already in there" a centimetre of slack (murnau let everybody into its houses for want of it). `node tests/invariants/run.mjs push --world <name>` finds both.
+
+## One state at a time
+- world.js: how much of a world is on the card is one thing now, `w.card`: off, hanging, dropped, ready or failed. `w.ready`, `w.building` and `w.failed` still say so, but can only be read. `w.turn` is gone: your `build(w, { …, gone })` asks `gone()` after every `await` instead. `build()` on a world that is ready does nothing.

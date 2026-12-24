@@ -5,7 +5,7 @@ const CELL = 14;                                                       // pixels
 const pose = (w) => ({ ...w.pose, y: w.pose.y || 0 });
 // Stand before the picture with the eye at the painter's height, whatever the ground does there.
 function stand(w, { x, z, yaw = 0, pitch = 0 }) { before(w, x, z, yaw, pitch); S.y = pose(w).y + 1.6; fresh(); S.y = pose(w).y + 1.6; }
-const flat = (w, draw) => { const was = w.ready; w.ready = false; try { return draw(); } finally { w.ready = was; } };
+const flat = (w, draw) => { const was = w.card; w.card = { is: 'off' }; try { return draw(); } finally { w.card = was; } };
 // The painting as the painter saw it: for every pixel of a view from E its colour on the untouched canvas, and how far away the thing is that is painted there.
 function painted(w) {
   stand(w, { x: 0, z: 0 }); const open = see(true), canvas = flat(w, see), { HW, YB, YT } = w.D.hung, spots = [];

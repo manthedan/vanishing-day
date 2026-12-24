@@ -109,9 +109,9 @@ export default {
     s.sheets = new Float32Array((STREAM + s.first.length + VIEWS) * 12); s.shapeUV = new Float32Array(of('shape').slice(0, 18).flatMap((c) => c.uv)); s.wind4 = new Float32Array(4); s.hatAt = new Float32Array([0, 0, 0, 0]); s.hatQ = new Float32Array([0, 0, 0, 1]);
   },
 
-  async build(w, { gl, UNIT, texture, buffer, unpack, addTexture }) {
-    const s = w.state, turn = w.turn, put = async (u, k, o) => { const i = await unpack(w.files[k]); if (w.turn !== turn) return i.close?.(); const t = await textureInSteps(i, o); i.close?.(); if (w.turn !== turn) gl.deleteTexture(t); else addTexture(UNIT[u], t); return t; };
-    await put('uGround', 'map'); const grain = await put('uExtra', 'grain', { wrapX: gl.REPEAT }); await put('uExtra4', 'views'); if (w.turn !== turn) return;
+  async build(w, { gl, UNIT, texture, buffer, unpack, addTexture, gone }) {
+    const s = w.state, put = async (u, k, o) => { const i = await unpack(w.files[k]); if (gone()) return i.close?.(); const t = await textureInSteps(i, o); i.close?.(); if (gone()) gl.deleteTexture(t); else addTexture(UNIT[u], t); return t; };
+    await put('uGround', 'map'); const grain = await put('uExtra', 'grain', { wrapX: gl.REPEAT }); await put('uExtra4', 'views'); if (gone()) return;
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, grain); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT); addTexture(UNIT.uTab, texture(s.shapes, { data: [s.shapes.length / 4, 1] })); await breathe();
     const cut = w.tex.find(([u]) => u === UNIT.uSprites); if (cut) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cut[1]); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LOD, 3); }
     Object.assign(w.B, { reeds: buffer(s.reeds, [4, 4], true), cards: buffer(s.cards, [4, 4, 4, 4], true), ribbons: buffer(s.ribbons, [4, 4, 4]), built: buffer(s.built, [4, 4, 4, 4]), sheets: buffer(s.sheets, [4, 4, 4], true, gl.DYNAMIC_DRAW) });

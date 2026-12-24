@@ -24,7 +24,9 @@ A failure is made as small as it goes, and printed with the command that repeats
 | `files` | What Python wrote is what the page reads: files, sizes, frames, strokes, packed numbers (both ways a browser can unpack them), colours, order. | Every world and every packed file. |
 | `sound` | The button says what you hear, and the last click counts, however long the browser takes to let the page be heard, and whether it does or not. | Every order of up to seven clicks and answers, the answers in either order; a computer that can't play anything. |
 
-The worlds in the first, third and fourth are toys (`toys.mjs`) with the habits of the real ones on the card, and next to nothing in them.
+| `card` | A world is on the card, on its way there, given up on its way, not there, or impossible to hang; it ends up as it was last asked to be, everybody who asked gets the answer, and only what is ready has anything on the card. | One world, hung, given back, broken and wanted again, the card gone and back: at every step of being hung, and in between, before the page itself gets a turn. |
+
+The worlds in all but `places` and `files` are toys (`toys.mjs`) with the habits of the real ones on the card, and next to nothing in them.
 
 ## In the page: `page/`
 

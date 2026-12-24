@@ -14,9 +14,13 @@ export function laySky(...bs) { gl.depthMask(false); bs.forEach(quads); gl.depth
 // Strokes of a canvas, sky and land mixed: first the sky, then the rest. u: the uniforms of a program made from canvasStrokes().
 export function layStrokes(u, b) { if (!u.uPart) return quads(b); gl.uniform1i(u.uPart, 1); laySky(b); gl.uniform1i(u.uPart, 2); quads(b); }
 
+// card: how much of a world is on the graphics card. Only one of these at a time, and what goes with it only then:
+// off (nothing), hanging (on its way; done: when that ends), dropped (given up on its way: stops at its next pause and gives back what it made; done), ready (all of it), failed (nothing; why).
+const OFF = { is: 'off' }, READY = { is: 'ready' };
+
 export class World {
   // def: the default export of worlds/<name>/world.js. See ENGINE.md.
-  constructor(name, def) { Object.assign(this, { name, def, D: dims(def.frame), base: `worlds/${name}/`, kids: [], parent: null, pose: null, ready: false, loading: null, building: null, turn: 0, time: 0, B: {}, P: {}, tex: [], state: {} }); }
+  constructor(name, def) { Object.assign(this, { name, def, D: dims(def.frame), base: `worlds/${name}/`, kids: [], parent: null, pose: null, loading: null, card: OFF, time: 0, B: {}, P: {}, tex: [], state: {} }); }
   height(x, z) { return this.def.height?.(x, z) ?? 0; }
   // How high the visitor's eye is above the ground at (x, z): the painter's height at the frame, coming down to 1.6 further in.
   eye(x, z) { const { D, def } = this; if (def.eye) return def.eye(x, z); if (D.K === 1) return 1.6; const t = clamp((z - D.ZC) / (D.ZC * 2.5), 0, 1), u = z < D.ZC ? 0 : t * t * (3 - 2 * t); return mix(D.EYE, 1.6, u); }
@@ -27,7 +31,7 @@ export class World {
       await this.prepare(); await this.def.setup?.(this);
       if (this.def.solids || this.scene.behind) { const b = this.brush = new Brush(this.scene.atlas, { hidden: (p, L) => this.hidden(p, L) }); await this.layBehind(b); const job = this.def.solids?.(b, this); if (job?.next) while (!job.next().done) await breathe(); this.solidData = b.data; this.brush = null; }
       this.laid = true; return this;
-    })().catch((e) => { this.failed = e; console.error('world', this.name, e); throw e; });
+    })().catch((e) => { this.card = { is: 'failed', why: e }; console.error('world', this.name, e); throw e; });
   }
   // The pixels of one of this world's pictures, for reading in setup().
   async pixels(name) { const i = await unpack(this.files[name]), p = await pixelsInSteps(i); i.close?.(); return p; }
@@ -69,17 +73,20 @@ export class World {
     }
     return inOrder(out, random(11));                                    // shuffled, so that no pattern shows in how they overlap
   }
-  // Put everything on the graphics card, a piece at a time. Runs again if the card drops out and comes back.
-  // One build at a time: when one was overtaken (freed, or the card went) and the world is wanted again, the next one waits for it to end, so that two never work on the same world.
+  get ready() { return this.card.is === 'ready'; }
+  get building() { return !!this.card.done; }
+  get failed() { return this.card.why; }
+  // Put everything on the graphics card, a piece at a time. True once the world is ready, false when it was given up on the way; then, or when it can't be built, nothing of it stays on the card.
+  // One build at a time: when one was dropped and the world is wanted again, the next one waits for it to end, so that two never work on the same world.
   build() {
-    if (this.building?.turn === this.turn) return this.building.done; const before = this.building?.done.catch(() => {}), turn = ++this.turn, job = this.building = { turn };
-    return job.done = Promise.resolve(before).then(() => this.#build(turn)).finally(() => { if (this.building === job) this.building = null; });
+    const { is, done } = this.card; if (is === 'ready') return Promise.resolve(true); if (is === 'hanging') return done;
+    const me = this.card = { is: 'hanging' }; return me.done = Promise.resolve(done).then(() => this.#build(me));
   }
-  // True once the world is ready, false when it was overtaken; then, or when it can't be built, nothing of it stays on the card.
-  async #build(turn) {
-    const gone = () => turn !== this.turn || gl.isContextLost(), jobs = {}; this.ready = false; if (gone()) return false;
-    try { await this.#hang(jobs, gone); this.ready = !gone(); } catch (e) { if (!gone()) throw e; } finally { if (!this.ready) { for (const k in jobs) jobs[k].drop(); this.#clear(); } }
-    return this.ready;
+  async #build(me) {
+    const gone = () => this.card !== me || gl.isContextLost(), jobs = {}; let end = OFF;
+    try { if (!gone()) await this.#hang(jobs, gone); if (!gone()) end = READY; } catch (why) { if (!gone()) end = { is: 'failed', why }; }
+    if (this.card.done === me.done) this.card = end;                       // not if the next build is waiting already
+    if (end !== READY) { for (const k in jobs) jobs[k].drop(); this.#clear(); } if (end.why) throw end.why; return end === READY;
   }
   async #hang(jobs, gone) {
     const { D, def, files, scene } = this, R = scene.atlas?.ranges;
@@ -89,17 +96,20 @@ export class World {
     if (this.skyData) text.sky = sh.skyStrokes(D, def); if (this.spriteData) text.sprites = sh.sprites(D, def);
     Object.assign(text, def.programs?.(D, def, sh, R));                      // a world may bring its own instead of one of these: compile only what will be used
     for (const k in text) jobs[k] = compile(text[k], k);
-    this.tex = []; await T(UNIT.uPaint, 'paint'); await T(UNIT.uAtlas, 'atlas'); await T(UNIT.uSprites, 'sprites'); await T(UNIT.uSky, 'sky', { mips: false, wrapX: gl.REPEAT }); await T(UNIT.uGround, 'ground', { mips: false }); if (gone()) return; if (this.tab) this.tex.push([UNIT.uTab, texture(this.tab, { data: [512, 2] })]);
+    await T(UNIT.uPaint, 'paint'); await T(UNIT.uAtlas, 'atlas'); await T(UNIT.uSprites, 'sprites'); await T(UNIT.uSky, 'sky', { mips: false, wrapX: gl.REPEAT }); await T(UNIT.uGround, 'ground', { mips: false }); if (gone()) return; if (this.tab) this.tex.push([UNIT.uTab, texture(this.tab, { data: [512, 2] })]);
     while (!gone() && Object.values(jobs).some((j) => j.busy())) await new Promise((r) => setTimeout(r, 12)); if (gone()) return;
     const P = {}; for (const k in jobs) P[k] = jobs[k].done(); await breathe(1); if (gone()) return;
     const B = { canvas: buffer(this.canvasData, [4, 4], true) }; if (this.solidData?.length) B.solids = buffer(this.solidData, [4, 4, 4, 4], true); if (this.skyData) B.sky = buffer(this.skyData, [4, 4, 1], true); if (this.spriteData) B.sprites = buffer(this.spriteData, [4, 4, 4], true, gl.DYNAMIC_DRAW);
-    this.P = P; this.B = B; await def.build?.(this, { gl, UNIT, texture, buffer, unpack, addTexture: (u, t) => this.tex.push([u, t]) });
+    this.P = P; this.B = B; await def.build?.(this, { gl, UNIT, texture, buffer, unpack, gone, addTexture: (u, t) => this.tex.push([u, t]) });
   }
-  // Give up what is being built for a card that has gone. Resolves once nothing works on this world any more.
-  stop() { this.turn++; this.ready = false; return this.building?.done.catch(() => {}); }
-  // Give the card's memory back. load() has kept the files, so build() can hang it again quickly. While a build is at work, what it has made stays with it; it stops at its next pause, and gives everything back then.
-  free() { this.turn++; this.ready = false; if (!this.building) this.#clear(); }
-  #clear() { this.def.free?.(this); for (const [, t] of this.tex) gl.deleteTexture(t); for (const k in this.B) { gl.deleteBuffer(this.B[k].b); gl.deleteVertexArray(this.B[k].a); } for (const k in this.P) if (this.P[k]) gl.deleteProgram(this.P[k].p); this.tex = []; this.B = {}; this.P = {}; }
+  // Nobody wants it there any more. True when all of it is, and can go now.
+  #drop() { const { is, done } = this.card; if (is === 'hanging') this.card = { is: 'dropped', done }; if (is === 'ready') this.card = OFF; return is === 'ready'; }
+  // The card has gone, and whatever was on it. Resolves once nothing works on this world any more.
+  stop() { const { done } = this.card; if (this.#drop()) this.#forget(); return done; }
+  // Give the card's memory back. load() has kept the files, so build() can hang it again quickly. While a build is at work, what it has made stays with it until it stops.
+  free() { if (this.#drop()) this.#clear(); }
+  #forget() { this.tex = []; this.B = {}; this.P = {}; }
+  #clear() { this.def.free?.(this); for (const [, t] of this.tex) gl.deleteTexture(t); for (const k in this.B) { gl.deleteBuffer(this.B[k].b); gl.deleteVertexArray(this.B[k].a); } for (const k in this.P) if (this.P[k]) gl.deleteProgram(this.P[k].p); this.#forget(); }
   // Pictures standing in this world, for trodden() in the ground shader: canvas centre, half width, facing.
   doors() { const d = this.doorData ??= new Float32Array(16); d.fill(0); this.kids.slice(0, 4).forEach(({ pose: p, D }, i) => d.set([p.x + 3.2 * Math.sin(p.yaw), p.z + 3.2 * Math.cos(p.yaw), D.hung.HW, p.yaw], i * 4)); return d; }
   updateSprites() { if (this.B.sprites) { gl.bindBuffer(gl.ARRAY_BUFFER, this.B.sprites.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.spriteData); } }
