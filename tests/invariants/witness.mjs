@@ -105,7 +105,7 @@ export const WITNESSES = [
   ['loss', 'errors on the page', [MAIN, 'if (S.frozen || lost || gl.isContextLost()) return;', 'if (S.frozen || lost) return;'], 'keitele', { inside: true, back: 0 }],
   ['loss', 'given up', [WORLD, 'if (gone()) end = OFF; ', ''], 'sun'],
   ['loss', 'is not as it was in the beginning', [WORLD, "[UNIT.uAtlas, 'atlas'], ", "...this.once ? [] : (this.once = true, [[UNIT.uAtlas, 'atlas']]), "], 'sun', { inside: true, back: 0 }],
-  ['halfway', 'stay behind', [WORLD, 'free() { if (this.#drop()) this.#clear(); }', 'free() { this.#drop(); this.#clear(); }'], 'rocket', { at: .749 }],
+  ['halfway', 'stay behind', [WORLD, 'free() { if (this.#drop()) this.#clear(); }', 'free() { this.#drop(); this.#clear(); }'], 'jatte', { at: .692 }],
   ['halfway', 'ready all the same', [WORLD, 'if (gone()) end = OFF; ', ''], [WORLD, 'if (this.card.done === me.done) this.card = end;', 'this.card = end;'], 'sun', { at: .5 }],
   ['pick', 'errors on the page', [MAIN, 'if (ready) { move(dt, want()); render(S); }', '{ move(dt, want()); render(S); }'], 'garden', {}],
   ['pick', 'and not before', [MAIN, 'const before = (w, back = 4.1) => { stopTour();', 'const before = (w, back = 4.1) => {'], 'sun', { walk: true }],
