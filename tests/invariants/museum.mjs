@@ -77,10 +77,10 @@ process.on('unhandledRejection', (e) => { if (current) current.errors.push('unha
 export const settle = () => new Promise((ok) => setImmediate(ok));
 
 export class Page {
-  now = 0; seq = 0; tasks = []; frame = null; errors = []; said = []; calm = 0; steps = 0; wrongs = [];
+  now = 0; seq = 0; tasks = []; helpers = []; frame = null; errors = []; said = []; calm = 0; steps = 0; wrongs = [];
   // defs: { name: source text of a world.js }, or null for the worlds in web/. museum: { hall, inside, pictures }. files(url): what the server answers (null: there is no such file; 'cut': the line breaks; 'never': nothing, ever; { late, then }: this, after so many milliseconds). over: a folder whose files come before those in web/.
-  constructor({ defs = null, museum = null, files, over = null, hand = false, nulls = false, search = '?full', tick = 50, eager = false }) {
-    Object.assign(this, { defs, museum, files, tick, dirs: [...over ? [path.resolve(over)] : [], path.join(ROOT, 'web')], over, hand, search, eager }); this.hung = 0; this.clock = 0;
+  constructor({ defs = null, museum = null, files, over = null, hand = false, nulls = false, search = '?full', tick = 50, eager = false, helper = '' }) {
+    Object.assign(this, { defs, museum, files, tick, dirs: [...over ? [path.resolve(over)] : [], path.join(ROOT, 'web')], over, hand, search, eager, helper }); this.hung = 0; this.clock = 0;
     this.card = new Card({ nulls, onlost: () => this.later(0, () => { this.told = this.view.fire('webglcontextlost').prevented; }, 'the page hears that the card has gone') });
     this.ids = {}; this.thing('note').hidden = true; this.view = this.thing('view'); this.view.id = 'view'; this.window = new Thing('window', this); this.document = new Thing('document', this); this.audio = [];
   }
@@ -88,18 +88,25 @@ export class Page {
   guard(f, what) { try { return f(); } catch (e) { this.errors.push(`${what}: ${e.message}`); this.trace ??= e.stack; } }
   later(ms, run, what) { const t = { at: this.now + ms, n: this.seq++, run, what }; this.tasks.push(t); return t.n + 1; }
   globals() {
-    const page = this, el = (t) => new Thing(t, page), loc = { search: this.search, hash: '' };
+    const page = this, bitmap = (b) => new Promise((ok) => page.later(3, () => ok({ width: 64, height: 64, close() {} }), 'unpack ' + b?.name)), el = (t) => new Thing(t, page), loc = { search: this.search, hash: '' };
     // Asked for the time, the clock always says that a long while has passed, so that every place in the code that may pause does (eager: that none does).
     const performance = { now: () => (page.eager ? page.now : page.clock += 1000) };
     return { document: Object.assign(this.document, { getElementById: (id) => page.thing(id), createElement: el, body: this.thing('body'), pointerLockElement: null }), location: loc, matchMedia: (q) => ({ matches: q.includes('coarse') ? page.hand : false }), addEventListener: (w, f) => page.window.addEventListener(w, f), devicePixelRatio: 1, innerWidth: 640, innerHeight: 360, performance,
       requestAnimationFrame: (f) => { page.frame = { at: Math.max(page.now + page.tick, 0), run: f }; return 1; }, setTimeout: (f, ms = 0) => page.later(Math.max(1, ms), f, `timer ${ms}`), clearTimeout: (id) => { page.tasks = page.tasks.filter((t) => t.n + 1 !== id); },
       fetch: (url) => new Promise((ok, no) => page.later(page.files(url)?.late ?? 5, () => { let f = page.files(url); f = f?.then ?? f; if (f === 'never') return; if (f === 'cut') return no(new TypeError('Failed to fetch')); const body = (v) => new Promise((ok) => page.later(1, () => ok(v), 'body ' + url)); ok({ ok: f !== null, status: f === null ? 404 : 200, blob: () => body({ name: url }), json: () => body(structuredClone(f)), text: () => body(f) }); }, 'download ' + url)),
-      createImageBitmap: (b) => new Promise((ok) => page.later(3, () => ok({ width: 64, height: 64, close() {} }), 'unpack ' + b?.name)), AudioContext: class extends FakeAudio { constructor() { if (page.asked === 'none') throw new Error('no loudspeaker'); super(); page.audio.push(this); } resume() { return page.asked ? new Promise((ok, no) => page.asked.push({ yes: () => super.resume().then(ok), no: () => no(new Error('not now')) })) : super.resume(); } }, URLSearchParams, URL, structuredClone,
+      createImageBitmap: bitmap, Worker: this.worker(bitmap), URL: class extends URL { static createObjectURL(b) { return b; } static revokeObjectURL() {} }, AudioContext: class extends FakeAudio { constructor() { if (page.asked === 'none') throw new Error('no loudspeaker'); super(); page.audio.push(this); } resume() { return page.asked ? new Promise((ok, no) => page.asked.push({ yes: () => super.resume().then(ok), no: () => no(new Error('not now')) })) : super.resume(); } }, URLSearchParams, structuredClone,
       // Numbers are unpacked by the browser: what goes through it comes out later, whole, or as a fault.
       Blob: class { constructor(parts) { this.parts = parts; } stream() { return { pipeThrough: ({ how }) => ({ how, parts: this.parts }) }; } }, DecompressionStream: class { constructor(how) { this.how = how; } },
       Response: class { constructor({ how, parts }) { this.arrayBuffer = () => new Promise((ok, no) => page.later(1, () => { try { if (how !== 'deflate') throw new TypeError(`Unsupported compression format: '${how}'`); ok(new Uint8Array(inflateSync(Buffer.concat(parts))).buffer); } catch (e) { no(e); } }, 'unpack numbers')); } },
       console: { log() {}, warn: (...a) => page.said.push(a.map((x) => x?.message ?? x).join(' ')), error: (...a) => page.said.push(a.map((x) => x?.message ?? x).join(' ')) } };
   }
+  // A helper of the page runs its own text, and hears and is heard a little later. helper: 'refused' (the page may have none), 'dumb' (can't unpack), or what become() has made of all of them.
+  worker(bitmap) {
+    const page = this; return class { constructor({ parts: [text] }) { if (page.helper === 'refused') throw new Error('no helpers here'); page.helpers.push(this); if (page.helper === 'dead') page.become('dead'); this.hear = new Function('createImageBitmap', 'postMessage', `let onmessage; ${text}; return onmessage;`)(page.helper === 'dumb' ? async () => { throw new Error('how?'); } : bitmap, (data) => page.later(1, () => { if (!this.gone && !['dead', 'mute'].includes(page.helper)) this.onmessage({ data }); }, 'the helper answers')); }
+      postMessage(data) { page.later(1, () => { if (!this.gone) this.hear({ data }); }, 'the helper is asked'); } terminate() { this.gone = true; } };
+  }
+  // 'dead': it breaks off, and the page is told. 'mute': it doesn't answer any more, and nobody says so.
+  become(how) { this.helper = how; if (how === 'dead') for (const h of this.helpers) this.later(1, () => { if (!h.gone) h.onerror({}); }, 'the helper dies'); }
   async start() {
     current = this; const c = context(); for (const k of Object.keys(c)) delete c[k]; Object.assign(c, this.globals()); c.window = c; c.globalThis = c; const made = new Map();
     const text = (p) => (p === 'museum.js' && this.museum ? `export const hall = ${JSON.stringify(this.museum.hall)}, inside = ${JSON.stringify(this.museum.inside ?? {})}, pictures = ${JSON.stringify(this.museum.pictures)};` : this.defs && /^worlds\/(?!gallery)/.test(p) ? this.defs[p.split('/')[1]] ?? (() => { throw new Error('no world ' + p); })() : source(this.dirs, p));

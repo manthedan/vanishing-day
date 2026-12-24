@@ -76,24 +76,34 @@ export function strokes(raw) {
 }
 // Lets so many jobs work at a time, in the order they came.
 export const gate = (n) => { const wait = []; return async (job) => { if (n) n--; else await new Promise((r) => wait.push(r)); try { return await job(); } finally { if (wait.length) wait.shift()(); else n++; } }; };
-// Pictures stay packed (as blobs) and are unpacked, off the main thread, only when the graphics card needs them.
+// Pictures stay packed (as blobs) and are unpacked only when the graphics card needs them.
 const HOW = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
 async function unpacked(blob) {
   try { return await createImageBitmap(blob, HOW); }
   catch { const u = URL.createObjectURL(blob); try { return await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('picture')); i.src = u; }); } finally { URL.revokeObjectURL(u); } }
 }
-// most: the longest side wanted; bigger pictures are halved until they fit. Never larger than the card takes: it would refuse the picture without a word, and leave its place black.
-async function fit(i, most = 0) {
-  most = Math.min(most || Infinity, gl.getParameter(gl.MAX_TEXTURE_SIZE) || Infinity); let k = 1; while (Math.max(i.width, i.height) * k > most) k /= 2; if (k === 1) return i;
+// most: the longest side wanted; bigger pictures are halved until they fit.
+async function fit(i, most) {
+  let k = 1; while (Math.max(i.width, i.height) * k > most) k /= 2; if (k === 1) return i;
   try { const s = await createImageBitmap(i, { ...HOW, resizeWidth: Math.round(i.width * k), resizeHeight: Math.round(i.height * k), resizeQuality: 'high' }); i.close?.(); return s; } catch { return i; }
 }
-export const unpack = async (blob, most) => fit(await unpacked(blob), most);
+// The browser unpacks beside the page, but whoever asked must then take over the whole picture, and in the page that stops the frame for up to 60 ms. So a helper asks, and hands it on as it is.
+// It may not be allowed, or die, or not know how; and one that keeps silent for PATIENCE is not waited for. The page then does it itself, that picture and all after it. So it does with the very first one, as the helper takes a moment to come.
+const PATIENCE = 10000, HELP = `const HOW = ${JSON.stringify(HOW)}, fit = ${fit}; onmessage = async ({ data: [n, blob, most] }) => { let i; try { i = await fit(await createImageBitmap(blob, HOW), most); } catch {} postMessage([n, i], i ? [i] : []); };`;
+let helper, count = 0; const asked = new Map(), answer = (n, i) => { const a = asked.get(n); if (!a) return i?.close(); asked.delete(n); clearTimeout(a.late); a.ok(i); };
+const dismiss = () => { helper?.terminate(); helper = null; for (const n of [...asked.keys()]) answer(n); };
+function help(blob, most) {
+  if (helper) return new Promise((ok) => { asked.set(++count, { ok, late: setTimeout(dismiss, PATIENCE) }); helper.postMessage([count, blob, most]); });
+  if (helper === undefined) try { helper = null; helper = new Worker(URL.createObjectURL(new Blob([HELP], { type: 'text/javascript' }))); helper.onmessage = ({ data }) => answer(...data); helper.onerror = helper.onmessageerror = dismiss; } catch { /* not allowed */ }
+}
+// Never larger than the card takes: it would refuse the picture without a word, and leave its place black.
+export const unpack = async (blob, most) => { most = Math.min(most || Infinity, gl.getParameter(gl.MAX_TEXTURE_SIZE) || Infinity); return await help(blob, most) ?? fit(await unpacked(blob), most); };
 // Pictures that will be asked for soon, unpacked meanwhile: never more than so many that nobody has taken yet. One that is wanted before its turn is unpacked at once.
 export class Ahead {
   constructor(most) { this.most = most; this.wait = []; this.have = new Map(); }
   add(...blobs) { this.wait.push(...blobs); this.#more(); }
-  #more() { while (this.have.size < this.most && this.wait.length) { const b = this.wait.shift(), i = unpacked(b); i.catch(() => {}); this.have.set(b, i); } }
-  async take(blob, most) { const i = this.have.get(blob) ?? unpacked(blob); this.have.delete(blob); this.wait = this.wait.filter((b) => b !== blob); this.#more(); return fit(await i, most); }
+  #more() { while (this.have.size < this.most && this.wait.length) { const b = this.wait.shift(), i = unpack(b); i.catch(() => {}); this.have.set(b, i); } }
+  async take(blob, most) { const i = this.have.get(blob); this.have.delete(blob); this.wait = this.wait.filter((b) => b !== blob); this.#more(); return i ? fit(await i, most || Infinity) : unpack(blob, most); }
   end() { this.wait = []; for (const i of this.have.values()) i.then((i) => i.close?.(), () => {}); this.have.clear(); }
 }
 // Sky strokes all lie at the same depth, so the one painted later covers the one before. This puts rows of numbers (n to a row) in the order of key(row number, where it starts).

@@ -14,6 +14,7 @@ export const EVENTS = {
   // Someone (a test, or whoever makes a recording) gives a world's memory back: the one being built, else the one before you.
   free: (p) => { const l = [...p.worlds?.values() ?? []]; (l.find((w) => w.building) ?? l.find((w) => w.ready))?.free(); },
   forward: (p) => { p.key('keydown', 'w'); }, stop: (p) => { p.key('keyup', 'w'); },
+  dead: (p) => p.become('dead'), mute: (p) => p.become('mute'),          // the helper that unpacks the pictures
 };
 // story: [[how many steps after the one before, event], ...]. at: the number of the call to the card during which it goes, if it does.
 export async function tell({ place = 'small', story, nulls = false, hand = false, at = 0, over, until = null }) {

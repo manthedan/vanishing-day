@@ -24,7 +24,7 @@ A failure is made as small as it goes, and printed with the command that repeats
 | `files` | What Python wrote is what the page reads: files, sizes, frames, strokes, packed numbers (both ways a browser can unpack them), colours, order. | Every world and every packed file. |
 | `sound` | The button says what you hear, and the last click counts, however long the browser takes to let the page be heard, and whether it does or not. | Every order of up to seven clicks and answers, the answers in either order; a computer that can't play anything. |
 
-| `card` | A world is on the card, on its way there, given up on its way, not there, or impossible to hang; it ends up as it was last asked to be, everybody who asked gets the answer, and only what is ready has anything on the card. | One world, hung, given back, broken and wanted again, the card gone and back: at every step of being hung, and in between, before the page itself gets a turn. |
+| `card` | A world is on the card, on its way there, given up on its way, not there, or impossible to hang; it ends up as it was last asked to be, everybody who asked gets the answer, and only what is ready has anything on the card. | One world, hung, given back, broken and wanted again, the card gone and back: at every step of being hung, and in between, before the page itself gets a turn. A file that never comes; the helper that unpacks pictures refused, dead or silent at every step. |
 
 The worlds in all but `places` and `files` are toys (`toys.mjs`) with the habits of the real ones on the card, and next to nothing in them.
 
@@ -40,6 +40,7 @@ The same shape as the families in `tests/bugs/`, run by its `run.mjs --from test
 | `push` | Whoever presses on against a wall, a person or a tree never gets into it; nothing carries them off faster than twice their own pace; one walk in over the frame takes them over it once. |
 | `loss` | The card goes at any call while a world is being hung, or while you stand in it: it hangs again by itself and looks as before. |
 | `halfway` | A world given back at any moment of its build leaves nothing on the card. |
+| `unpacked` | A picture unpacked by the helper beside the page is the same to the last pixel as when the page does it, also when it is halved for a phone; and the page does it when the helper is not allowed, isn't there, dies, can't, or keeps silent. |
 | `pick`, `idle` | With the museum running by itself: a picture chosen from the list is where you are a moment later; standing still, everything comes to rest. |
 | `stories` | What happens in a world by itself never contradicts itself, however you come, go and turn back: the cat in the garden sits with nobody at its side, doesn't waver when you stand half near, and gets home; lightning in the jungle comes up softly, only while you are there, and each time with a bolt of its own, and no tiger lets you come close; the painter in Lorient adds a stroke when you have looked away for a while, never while you look; the sheets at Ejiri come down on every visit, and once; the rower on Keitele and the painter are put back whole. |
 
@@ -47,7 +48,7 @@ The same shape as the families in `tests/bugs/`, run by its `run.mjs --from test
 
 - The make-believe card loses everything at once, at any call. Browsers do less than that. Half the runs hand out `null` for things made on a lost card, as some do. It draws nothing: whether a picture is right is for the page.
 - A page may lose the card any number of times, but gets it back only after it has heard that it went.
-- A world whose files can't be had is given up for the whole visit. When it is the first picture, the page says so and doesn't start. A download that never ends at all is not tried.
+- A world whose files can't be had is given up for the whole visit. When it is the first picture, the page says so and doesn't start. A download that never ends at all is only tried in `card`.
 - Two exceptions stand in `page/wiring.js`, with the reason: numbers that a world leaves at 0 on purpose (train, shower), and a mirror its shader doesn't look at when it hasn't been drawn (harbour).
 - `stride` compares one frame of a twentieth of a second, the longest there is, at a run, with 60 to 480 frames a second. Guided walks are not cut into short steps.
 - `push` allows two worlds more than a hand of being pushed aside: somebody comes to stand where you are (stacks), and off the rails when the train comes (train).
