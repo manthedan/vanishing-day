@@ -1,17 +1,17 @@
 // Rousseau's hand is the cut leaf: a flat shape with a sharp edge. Here each leaf, blade, twig and trunk is a ribbon: one piece cut from the painting, bent along a curve in space.
-import { UNIT } from '../../engine/gl.js';
+import { ease } from '../../engine/gl.js';
 import { corner, cutEdge, f, inputs, tintOf } from '../../engine/shaders.js';
 export const POOL = [-12.2, 33.4, 4.3], WATER = -.62, BOX = [-22, 22, -18, 62], N_WAKE = 3;      // the pool: x, z, radius; the hothouse: x0, x1, z0, z1
-export const TERRAIN = `float a = atan(p.y - ${f(POOL[1])}, p.x - ${f(POOL[0])}), q = length((p - vec2(${f(POOL[0])}, ${f(POOL[1])})) * vec2(1., 1.18)) - ${f(POOL[2])} * (1. + .10 * sin(a * 3. + 1.) + .06 * sin(a * 5.));
+const ROUND = `float a = atan(p.y - ${f(POOL[1])}, p.x - ${f(POOL[0])})`, OUT = `length((p - vec2(${f(POOL[0])}, ${f(POOL[1])})) * vec2(1., 1.18)) - ${f(POOL[2])} * (1. + .10 * sin(a * 3. + 1.) + .06 * sin(a * 5.));`;      // how far a place is from the rim of the pool
+export const TERRAIN = `${ROUND}, q = ${OUT}
   float y = -.5 * smoothstep(3.6, 8.5, p.y) + .34 * smoothstep(5., 13., length(p)) * sin(p.x * .33 + 1.) * sin(p.y * .27 + .6);
   return mix(${f(WATER - .5)}, max(y, ${f(WATER)} + .07 + min(max(q, 0.), 1.5) * .16), smoothstep(-.55, .3, q)) * (1. - smoothstep(0., 4., p.y - ${f(BOX[3] - 1)})) - .5 * smoothstep(0., 4., p.y - ${f(BOX[3] - 1)});`;
-const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const poolDist = (x, z) => { const a = Math.atan2(z - POOL[1], x - POOL[0]); return Math.hypot(x - POOL[0], (z - POOL[1]) * 1.18) - POOL[2] * (1 + .10 * Math.sin(a * 3 + 1) + .06 * Math.sin(a * 5)); };
 export const height = (x, z) => {
-  const q = poolDist(x, z), y = -.5 * sm(3.6, 8.5, z) + .34 * sm(5, 13, Math.hypot(x, z)) * Math.sin(x * .33 + 1) * Math.sin(z * .27 + .6), k = sm(-.55, .3, q), out = sm(0, 4, z - BOX[3] + 1);
+  const q = poolDist(x, z), y = -.5 * ease(3.6, 8.5, z) + .34 * ease(5, 13, Math.hypot(x, z)) * Math.sin(x * .33 + 1) * Math.sin(z * .27 + .6), k = ease(-.55, .3, q), out = ease(0, 4, z - BOX[3] + 1);
   return ((WATER - .5) * (1 - k) + Math.max(y, WATER + .07 + Math.min(Math.max(q, 0), 1.5) * .16) * k) * (1 - out) - .5 * out;
 };
-export const pool = `float poolD(vec2 p) { float a = atan(p.y - ${f(POOL[1])}, p.x - ${f(POOL[0])}); return length((p - vec2(${f(POOL[0])}, ${f(POOL[1])})) * vec2(1., 1.18)) - ${f(POOL[2])} * (1. + .10 * sin(a * 3. + 1.) + .06 * sin(a * 5.)); }\n`;
+export const pool = `float poolD(vec2 p) { ${ROUND}; return ${OUT} }\n`;
 // How far inside the hothouse the visitor is from the wall nearest to X: iron, glass and Paris show only from close by.
 export const walls = `
 const vec4 BOX = vec4(${BOX.map(f)});
@@ -25,7 +25,8 @@ float wallOf(vec3 X, vec3 P) {                                          // dista
 // ---------- ribbons ----------
 // a0 foot, rank | a1 first handle, half width | a2 second handle, cell | a3 tip, tint | a4: how far it bends in the wind, how much it turns to face you, flutter (below 0: the root of a bough), kind + taper
 // kind: 0 held back from the painter's view until you move, 1 never seen by him, 2 cut out of this very spot in the painting, 3 iron, glass and Paris, 4 wood seen beyond the glass until Paris shows
-export const ribbons = (D, w, sh) => [sh.common(D, w.terrain) + pool + walls + `
+// common, plain: what the engine puts before every shader, with this ground and without any
+export const ribbons = (common) => [common + pool + walls + `
 ${inputs(5)}
 uniform sampler2D uExtra2; uniform float uSeg, uKeep, uMirror, uShown; uniform vec4 uWake[${N_WAKE}], uTig; uniform vec2 uGale;
 out vec2 vUV, vQ; out float vE; flat out float vZ; out vec4 vW; out vec3 vTint, vX; out float vG, vSeed, vFog;          // vW: across times width, and width: so a leaf that widens is not broken along the triangles
@@ -80,7 +81,7 @@ void main() {
   uint p = floatBitsToUint(a3.w); vTint = ${tintOf('p')};
   float low = kind == 2. || kind == 3. ? 1. : mix(.66, 1., smoothstep(-.05, 1.3, h)) * (a4.z > 0. ? mix(.82, 1., smoothstep(0., .3, i)) : 1.); vTint *= mix(1., low, mix(.7, 1., over()));
   vFog = kind == 3. ? 0. : smoothstep(7., 36., d0) * .64;
-}`, sh.common(D, w.terrain) + pool + `
+}`, common + pool + `
 uniform sampler2D uExtra; uniform float uMirror; uniform vec3 uHaze; uniform float uSeg; in vec2 vUV, vQ; in float vE; flat in float vZ; in vec4 vW; in vec3 vTint, vX; in float vG, vSeed, vFog; out vec4 o;
 void main() {
   float v = clamp(vW.x / vW.y, -1., 1.), k = fract(vQ.x * uSeg);      // where a wide leaf bends, its outer rim is longer than its inner one: two flat triangles would squeeze the paint into steps, this spreads it evenly again
@@ -95,7 +96,7 @@ void main() {
 
 // ---------- the tiger ----------
 // One card, bent: he breathes, his tail swings, and his pupil follows you.
-export const tiger = (D, w, sh) => [sh.common(D, w.terrain) + `
+export const tiger = (common) => [common + `
 uniform vec4 uCat, uCat2, uBox; uniform float uTilt; out vec2 vUV; out float vShade; const int NX = 24, NY = 8;   // foot x, y, z, how far he faces you | width, height, mirrored, risen | rect in the sheet
 void main() {
   int cell = gl_VertexID / 6, k = gl_VertexID % 6; ivec2 c = ivec2(cell % NX, cell / NX) + ivec2[6](ivec2(0, 0), ivec2(1, 0), ivec2(0, 1), ivec2(0, 1), ivec2(1, 0), ivec2(1, 1))[k];
@@ -106,7 +107,7 @@ void main() {
   vec3 X = uCat.xyz + S * ((p.x - .5) * uCat2.x) + vec3(0., (p.y - 1.) * uCat2.y + uCat2.y * uCat2.w, 0.);
   float fl = uMode == 0 ? flatten(X.z) : 1.; vec3 W = E + (X - E) * fl; gl_Position = proj(toView(W)); if (cut(X) || (uMode == 0 && X.z < ZC) || uCat2.w < .01) gl_Position = vec4(2, 2, 2, 1);
   float u = uCat2.z > .5 ? 1. - q.x : q.x; vUV = mix(uBox.xy, uBox.zw, vec2(u, 1. - q.y)); vShade = 1.;
-}`, sh.common(D, w.terrain) + `
+}`, common + `
 uniform sampler2D uSprites; uniform vec4 uBox, uEye; uniform float uStare; in vec2 vUV; in float vShade; out vec4 o;
 void main() {
   vec4 t = texture(uSprites, vUV); ${cutEdge} if (a < .1) discard; vec3 c = t.rgb;
@@ -120,22 +121,22 @@ void main() {
 }`];
 
 // ---------- rain: thin slanted threads, near and far, wrapped round the visitor ----------
-export const rain = (D, w, sh) => [sh.common(D, w.terrain) + pool + `
+export const rain = (common, plain) => [common + pool + `
 out float vA, vS; uniform float uWet; 
 void main() {
   vec3 h = hash3(ivec3(gl_InstanceID, 5, 1)), k = hash3(ivec3(gl_InstanceID, 6, 2)); float shell = float(gl_InstanceID % 3), R = shell < 1. ? 4.5 : shell < 2. ? 11. : 26., hgt = R * 1.1;
   vec3 mid = uMode == 0 ? E + vec3(0., 0., ZC + R) : uP + uFw * R * .55; vec3 X = vec3(h.x * 2. * R, 0., h.y * 2. * R); X.xz = mod(X.xz - mid.xz + R, 2. * R) - R + mid.xz;
   float sp = mix(7., 9.5, k.x), y = fract(h.z - uTime * sp * mix(.35, 1., uCalm) / (2. * hgt)); X.y = (y * 2. - 1.) * hgt + mid.y;
-  vec3 dir = normalize(vec3(uSlant(X.xz), -1., .05)); float L = mix(.35, .8, k.y) * (1. + shell * .55); 
+  vec3 dir = normalize(vec3(.40 + .10 * gust(X.xz), -1., .05)); float L = mix(.35, .8, k.y) * (1. + shell * .55); 
   int id = gl_VertexID; float s = float(id >> 1), v = float(id & 1) * 2. - 1.; vec3 P = X + dir * (s - .5) * L;
   vA = .0; vS = s; gl_Position = vec4(2, 2, 2, 1); if (uMode == 0 && P.z < ZC + .1) return; if (cut(X) || P.y < terrain(P.xz)) return; 
   float fl = uMode == 0 ? flatten(P.z) : 1.; vec3 vw = toView(E + (P - E) * fl), vd = vec3(dot(dir, uR), dot(dir, uU), 0.); if (vw.z < .4) return; vec2 nn = normalize(vec2(-vd.y, vd.x) + 1e-5);
   float px = vw.z / (uFoc.y * uRes.y * .5), hw = max(.0016 * (1. + shell * .5), px * .55); vw.xy += nn * v * hw; gl_Position = proj(vw); vA = clamp(.0016 * (1. + shell * .5) / (px * .55), .35, 1.) * smoothstep(.4, 1.1, vw.z) * mix(.5, 1., k.z) * uWet;
-}`.replace('uSlant(X.xz)', '.40 + .10 * gust(X.xz)'), sh.common(D) + `in float vA, vS; out vec4 o; uniform float uFlash; void main() { o = vec4(vec3(.80, .83, .79) + uFlash * .15, vA * .55 * sin(3.1416 * clamp(vS, 0., 1.))); }`];
+}`, plain + `in float vA, vS; out vec4 o; uniform float uFlash; void main() { o = vec4(vec3(.80, .83, .79) + uFlash * .15, vA * .55 * sin(3.1416 * clamp(vS, 0., 1.))); }`];
 
 // ---------- water, glass, lightning ----------
-export const water = (D, w, sh) => [sh.common(D, w.terrain) + `
-out vec3 vX; void main() { vec2 q = ${corner}; vX = vec3(${f(POOL[0])} + q.x * 6.4, ${f(WATER)}, ${f(POOL[1])} + q.y * 6.4); gl_Position = proj(toView(vX)); if (uMode == 0) gl_Position = vec4(2, 2, 2, 1); }`, sh.common(D, w.terrain) + pool + `
+export const water = (common) => [common + `
+out vec3 vX; void main() { vec2 q = ${corner}; vX = vec3(${f(POOL[0])} + q.x * 6.4, ${f(WATER)}, ${f(POOL[1])} + q.y * 6.4); gl_Position = proj(toView(vX)); if (uMode == 0) gl_Position = vec4(2, 2, 2, 1); }`, common + pool + `
 in vec3 vX; out vec4 o; uniform float uFlash;
 void main() {
   float q = poolD(vX.xz); if (q > .12) discard; vec3 v = normalize(vX - uP); float d = distance(vX, uP), fres = pow(1. - abs(v.y), 3.);
@@ -148,12 +149,12 @@ void main() {
   }
   float rim = smoothstep(-.10, .02, q + .05 * st); c = mix(c, vec3(.05, .07, .04), rim); a = mix(a, .85, rim); o = vec4(c + uFlash * .05, a * smoothstep(.12, .0, q));
 }`];
-export const glass = (D, w, sh) => [sh.common(D, w.terrain) + walls + `
+export const glass = (common) => [common + walls + `
 out vec3 vX; out vec2 vP; out float vA; uniform float uShown;            // four walls: each a sheet of panes
 void main() {
   int k = gl_InstanceID; vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1); float y = mix(-1.2, 5.2, q.y); vec3 X = k < 2 ? vec3(k == 0 ? BOX.x : BOX.y, y, mix(BOX.z, BOX.w, q.x)) : vec3(mix(BOX.x, BOX.y, q.x), y, k == 2 ? BOX.z : BOX.w);
   vX = X; vP = vec2(k < 2 ? X.z : X.x, y); vA = 1.; gl_Position = proj(toView(X)); if (uMode == 0) gl_Position = vec4(2, 2, 2, 1);
-}`, sh.common(D, w.terrain) + walls + `
+}`, common + walls + `
 in vec3 vX; in vec2 vP; in float vA; out vec4 o; uniform float uShown, uFlash;
 float drip(vec2 p, float n, float sp) {                                 // a drop running down, and the wet track it leaves
   float i = floor(p.x * n), f = fract(p.x * n) - .5; vec3 h = hash3(ivec3(int(i), int(n), 3)); float wob = (vnoise(vec2(p.y * 3. + h.x * 40., i)) - .5) * .5, y = p.y + uTime * sp * mix(.3, 1., uCalm) * mix(.5, 1.5, h.y) + h.z * 9.; float c = fract(y * .28) / .28; 
@@ -166,10 +167,9 @@ void main() {
   float streak = smoothstep(.62, .75, vnoise(vec2((vP.x + vP.y * .35) * 3.3, vP.y * .35 + 4.))); a += streak * .13;
   o = vec4(mix(vec3(.60, .66, .62), vec3(.90, .93, .89), clamp(m + streak * .5, 0., 1.)) + uFlash * .05, clamp(a, 0., .75) * show);
 }`];
-export const bolt = (D, w, sh) => [sh.common(D) + `
+export const bolt = (plain) => [plain + `
 ${inputs(2)} out float vV; void main() { vec3 A = toView(uP + a0.xyz * 300.), B = toView(uP + a1.xyz * 300.); vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1), dd = normalize(B.xy - A.xy + 1e-5); vec3 X = mix(A, B, q.x); X.xy += vec2(-dd.y, dd.x) * (q.y * 2. - 1.) * mix(a0.w, a1.w, q.x) * 300. + dd * (q.x * 2. - 1.) * a0.w * 150.; vV = q.y * 2. - 1.; gl_Position = proj(X); if (min(A.z, B.z) < 1. || uMode == 0) gl_Position = vec4(2, 2, 2, 1); }`,
-sh.common(D) + `in float vV; out vec4 o; uniform float uFlash; void main() { o = vec4(vec3(.93, .92, .84), smoothstep(1., .55, abs(vV)) * min(uFlash * 1.6, 1.)); }`];
+plain + `in float vV; out vec4 o; uniform float uFlash; void main() { o = vec4(vec3(.93, .92, .84), smoothstep(1., .55, abs(vV)) * min(uFlash * 1.6, 1.)); }`];
 export const veil = [`#version 300 es
 void main() { vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); gl_Position = vec4(p, 0., 1.); }`, `#version 300 es
 precision highp float; uniform float uFlash; out vec4 o; void main() { o = vec4(vec3(1., 1., .93) * uFlash, 1.); }`];
-export { UNIT };

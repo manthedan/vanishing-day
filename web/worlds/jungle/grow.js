@@ -1,7 +1,7 @@
 // Plants the jungle. Every plant is made of whole leaves cut from the painting: blades, sprigs, great dark leaves, trees. See leaves.js for how they are drawn.
 import { clamp, mix, random, breathe } from '../../engine/gl.js';
-import { packTint } from '../../engine/brush.js';
-import { height, poolDist, BOX, WATER } from './leaves.js';
+import { packTint, vec } from '../../engine/brush.js';
+import { height, poolDist, BOX, POOL } from './leaves.js';
 
 export const CHUNK = 8;
 // the way through: x, z
@@ -12,15 +12,18 @@ export const pathDist = (x, z) => {
   let m = 1e9; for (const s of legs) { const u = x - s.x, v = z - s.z, t = clamp((u * s.dx + v * s.dz) / s.l, 0, 1), a = u - s.dx * t, b = v - s.dz * t, far = m + .55; if (a * a + b * b < far * far * 1.000001) m = Math.min(m, Math.hypot(a, b) - .55); }      // what is surely further off than the nearest so far is not measured
   for (const [a, b, r] of CLEAR) m = Math.min(m, Math.hypot(x - a, z - b) - r); return m;
 };
-const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = (a) => Math.hypot(...a), unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const { add, sub, unit, cross } = vec;
 const bez = (P, s) => { const t = 1 - s; return [0, 1, 2].map((k) => P[0][k] * t * t * t + 3 * P[1][k] * t * t * s + 3 * P[2][k] * t * s * s + P[3][k] * s * s * s); };
+
+// Points further and further out along (dx, dz) and up: k of the way out, u of the height H. The direction of angle a, rising by up.
+const arc = (x, y, z, dx, dz, H, ...pts) => pts.map(([k, u]) => [x + dx * k, y + H * u, z + dz * k]), way = (a, up) => [Math.cos(a), up, Math.sin(a)];
+const RIGID = { face: 1, bend: 0, flutter: 0, rank: 0 };                  // no wind moves it
 
 const WEAK = new Set([11, 12, 31, 34, 41, 60, 78, 89, 91, 93, 95, 100, 111, 112, 113, 116, 120, 121, 122, 128, 129, 140, 141, 142]);      // cut leaves too ragged to stand alone
 
 export class Garden {
   constructor(w, seed = 5) {
-    this.w = w; this.r = random(seed); this.out = []; this.trunks = []; this.by = {}; const { cells, spines } = w.scene.leaves; this.cells = cells; this.spines = spines;
+    const { cells, spines } = w.scene.leaves; Object.assign(this, { w, r: random(seed), out: [], trunks: [], by: {}, cells, spines });
     cells.forEach((c, i) => { if (!WEAK.has(i)) (this.by[c[4]] ??= []).push(i); });
   }
   rnd(a = 1, b) { return b === undefined ? this.r() * a : a + this.r() * (b - a); }
@@ -32,53 +35,55 @@ export class Garden {
     const kind = o.kind ?? (this.near(P[0]) && this.near(bez(P, .5)) && this.near(P[3]) ? 1 : 0), t = o.tint ?? 1, tint = Array.isArray(t) ? t : [t, t, t];
     this.out.push([...P[0], o.rank ?? this.rnd(.12, 1), ...P[1], o.half, ...P[2], o.cell, ...P[3], packTint(...tint), o.bend ?? .03, o.face ?? .5, o.flutter ?? 1, kind + clamp(o.taper ?? 0, 0, .95)]);
   }
+  // A stem, twig or limb that leaves sit on.
+  rod(P, group, half, o) { this.put(P, { cell: this.one(group), half, face: 1, taper: .6, flutter: 0, rank: .1, ...o }); }
   // A leaf: from p towards d, L long, drooping by `droop` of its length
   leaf(p, d, L, cell, o = {}) {
     const u = unit(d), dr = (o.droop ?? .25) * L, half = o.half ?? L * this.cells[cell][5] / this.cells[cell][6] * (o.fat ?? 1);
     this.put([p, add(add(p, u, L * .33), [0, 1, 0], dr * .22), add(add(p, u, L * .68), [0, 1, 0], -dr * .10), add(add(p, u, L * .97), [0, 1, 0], -dr)], { cell, half, ...o });
   }
-  shade(a = .16) { const k = this.rnd(1 - a, 1 + a), w = this.rnd(-.06, .06); return [k * (1 + w), k, k * (1 - w)]; }
+  shade(a = .16, by = 1) { const k = this.rnd(1 - a, 1 + a), w = this.rnd(-.06, .06); return [k * (1 + w), k, k * (1 - w)].map((v) => v * by); }
 
   // ---------- grasses ----------
   clump(x, z, { n = 9, h = 1.6, group = 'blade', out = .55, lean = [0, 0], fat = 1, dark = 1, bend = .05 } = {}) {
     const y = height(x, z), K = this.kin(group, 4);
     for (let i = 0; i < n; i++) {
       const a = this.rnd(6.283), H = h * this.rnd(.62, 1.08), R = H * out * this.rnd(.25, 1.1), dx = Math.cos(a) * R + lean[0] * H, dz = Math.sin(a) * R + lean[1] * H, r0 = this.rnd(.05, .22), p = [x + Math.cos(a) * r0, y - .04, z + Math.sin(a) * r0], cell = this.one(K), c = this.cells[cell], nod = this.rnd(.0, .34);
-      this.put([p, [p[0] + dx * .06, y + H * .45, p[2] + dz * .06], [p[0] + dx * .42, y + H * (1.02 + nod * .3), p[2] + dz * .42], [p[0] + dx, y + H * (1 - nod), p[2] + dz]], { cell, half: Math.min(H * c[5] / c[6], .21) * fat * this.rnd(.85, 1.2), tint: this.shade().map((v) => v * dark), bend, face: .45, flutter: .8 });
+      this.put([p, ...arc(p[0], y, p[2], dx, dz, H, [.06, .45], [.42, 1.02 + nod * .3], [1, 1 - nod])], { cell, half: Math.min(H * c[5] / c[6], .21) * fat * this.rnd(.85, 1.2), tint: this.shade(.16, dark), bend, face: .45, flutter: .8 });
     }
   }
   tuft(x, z, h = .45, tint) { const y = height(x, z), a = this.rnd(-.3, .3), cell = this.one('tuft'); this.put([[x, y - .06, z], [x, y + h * .4, z], [x + a * h * .6, y + h * .8, z], [x + a * h + h * .12, y + h, z]], { cell, half: h * this.rnd(.3, .5), face: 1, bend: .12, flutter: .3, tint: tint ?? this.shade(.2), rank: this.rnd(.3, 1) }); }
   plume(x, z, h = 2.4) {
     this.clump(x, z, { n: 6, h: h * .8, group: 'sword', out: .5, fat: 1.05 }); const y = height(x, z);
-    for (let i = 0; i < 2; i++) { const a = this.rnd(6.283), R = h * .3, tip = [x + Math.cos(a) * R, y + h * this.rnd(.85, 1.05), z + Math.sin(a) * R], cell = this.one('plume'); this.put([[x, y, z], [x, y + h * .5, z], [mix(x, tip[0], .5), y + h * .85, mix(z, tip[2], .5)], tip], { cell: this.one('stem'), half: .012, face: 1, bend: .05 }); this.leaf(tip, [Math.cos(a), .35, Math.sin(a)], h * .42, cell, { face: .9, droop: .5, bend: .05, tint: this.shade(.1) }); }
+    for (let i = 0; i < 2; i++) { const a = this.rnd(6.283), R = h * .3, tip = [x + Math.cos(a) * R, y + h * this.rnd(.85, 1.05), z + Math.sin(a) * R], cell = this.one('plume'); this.put([[x, y, z], [x, y + h * .5, z], [mix(x, tip[0], .5), y + h * .85, mix(z, tip[2], .5)], tip], { cell: this.one('stem'), half: .012, face: 1, bend: .05 }); this.leaf(tip, way(a, .35), h * .42, cell, { face: .9, droop: .5, bend: .05, tint: this.shade(.1) }); }
   }
   // ---------- low plants ----------
   sprig(x, z, h = 1.1, { group = this.kin('sprig', 7), size = .24, lean = this.rnd(.15, .5), tint = 1, pairs = Math.round(h * 7) } = {}) {
-    const y = height(x, z), a = this.rnd(6.283), R = h * lean, P = [[x, y - .03, z], [x + Math.cos(a) * R * .1, y + h * .4, z + Math.sin(a) * R * .1], [x + Math.cos(a) * R * .5, y + h * .85, z + Math.sin(a) * R * .5], [x + Math.cos(a) * R, y + h, z + Math.sin(a) * R]], ph = this.rnd(6.28);
-    this.put(P, { cell: this.one('stem'), half: .011 + h * .004, face: 1, taper: .6, bend: .05, flutter: 0, rank: .15 });
+    const y = height(x, z), a = this.rnd(6.283), R = h * lean, P = [[x, y - .03, z], ...arc(x, y, z, Math.cos(a) * R, Math.sin(a) * R, h, [.1, .4], [.5, .85], [1, 1])], ph = this.rnd(6.28);
+    this.rod(P, 'stem', .011 + h * .004, { bend: .05, rank: .15 });
     for (let i = 0; i <= pairs; i++) {
       const s = mix(.22, 1, i / pairs), p = bez(P, s), t = unit(sub(bez(P, Math.min(1, s + .02)), bez(P, s - .02)));
-      for (const e of i === pairs ? [0] : [1, -1]) { const side = unit(cross(t, [Math.cos(ph), .1, Math.sin(ph)])), d = add([t[0] * .75, t[1] * .75, t[2] * .75], side, e * .9), k = size * (1.12 - .4 * s) * this.rnd(.8, 1.15), sh = this.shade(.18); this.leaf(p, d, k, this.one(group), { droop: .25, tint: sh.map((v) => v * tint), bend: .05, face: .6, flutter: 1.4 }); }
+      for (const e of i === pairs ? [0] : [1, -1]) { const side = unit(cross(t, way(ph, .1))), d = add(t.map((v) => v * .75), side, e * .9), k = size * (1.12 - .4 * s) * this.rnd(.8, 1.15), sh = this.shade(.18, tint); this.leaf(p, d, k, this.one(group), { droop: .25, tint: sh, bend: .05, face: .6, flutter: 1.4 }); }
     }
   }
   rubber(x, z, h = 1.8, { size = .62, n = Math.round(6 + h * 3), dark = 1 } = {}) {
-    const K = this.kin('dark', 4), y = height(x, z), a = this.rnd(6.283), P = [[x, y - .05, z], [x, y + h * .35, z], [x + Math.cos(a) * h * .06, y + h * .7, z + Math.sin(a) * h * .06], [x + Math.cos(a) * h * .16, y + h, z + Math.sin(a) * h * .16]];
-    this.put(P, { cell: this.one('limb'), half: .022 + h * .006, face: 1, taper: .55, bend: .02, flutter: 0, rank: .1 });
-    for (let i = 0; i < n; i++) { const s = mix(.12, 1, (i + .5) / n), p = bez(P, s), az = i * 2.4 + a, up = mix(.1, .75, s) + this.rnd(-.15, .15), L = size * mix(1.1, .72, s) * this.rnd(.85, 1.2); this.leaf(p, [Math.cos(az), up, Math.sin(az)], L, this.one(K), { droop: this.rnd(.2, .6), tint: this.shade(.14).map((v) => v * dark), bend: .02, face: .5, flutter: .7 }); }
+    const K = this.kin('dark', 4), y = height(x, z), a = this.rnd(6.283), P = [[x, y - .05, z], ...arc(x, y, z, Math.cos(a) * h, Math.sin(a) * h, h, [0, .35], [.06, .7], [.16, 1])];
+    this.rod(P, 'limb', .022 + h * .006, { taper: .55, bend: .02 });
+    for (let i = 0; i < n; i++) { const s = mix(.12, 1, (i + .5) / n), p = bez(P, s), az = i * 2.4 + a, up = mix(.1, .75, s) + this.rnd(-.15, .15), L = size * mix(1.1, .72, s) * this.rnd(.85, 1.2); this.leaf(p, way(az, up), L, this.one(K), { droop: this.rnd(.2, .6), tint: this.shade(.14, dark), bend: .02, face: .5, flutter: .7 }); }
   }
   shrub(x, z, h = 2.2, { group = 'broad', size = .5, arms = 4, per = 7, tint = 1 } = {}) {
     const y = height(x, z), K = this.kin(group, 6);
     for (let k = 0; k < arms; k++) {
-      const a = this.rnd(6.283), R = h * this.rnd(.25, .6), H = h * this.rnd(.7, 1.05), P = [[x, y - .05, z], [x + Math.cos(a) * R * .15, y + H * .4, z + Math.sin(a) * R * .15], [x + Math.cos(a) * R * .5, y + H * .8, z + Math.sin(a) * R * .5], [x + Math.cos(a) * R, y + H, z + Math.sin(a) * R]];
-      this.put(P, { cell: this.one('twig'), half: .014 + h * .005, face: 1, taper: .6, bend: .025, flutter: 0, rank: .12 });
-      for (let i = 0; i < per; i++) { const s = mix(.35, 1, (i + .5) / per), p = bez(P, s), az = a + (i % 2 ? 1 : -1) * this.rnd(.5, 1.7); this.leaf(p, [Math.cos(az), this.rnd(-.35, .5), Math.sin(az)], size * this.rnd(.75, 1.2), this.one(K), { droop: this.rnd(.2, .6), tint: this.shade(.18).map((v) => v * tint), bend: .025, face: .55, flutter: 1 }); }
+      const a = this.rnd(6.283), R = h * this.rnd(.25, .6), H = h * this.rnd(.7, 1.05), P = [[x, y - .05, z], ...arc(x, y, z, Math.cos(a) * R, Math.sin(a) * R, H, [.15, .4], [.5, .8], [1, 1])];
+      this.rod(P, 'twig', .014 + h * .005, { bend: .025, rank: .12 });
+      for (let i = 0; i < per; i++) { const s = mix(.35, 1, (i + .5) / per), p = bez(P, s), az = a + (i % 2 ? 1 : -1) * this.rnd(.5, 1.7); this.leaf(p, way(az, this.rnd(-.35, .5)), size * this.rnd(.75, 1.2), this.one(K), { droop: this.rnd(.2, .6), tint: this.shade(.18, tint), bend: .025, face: .55, flutter: 1 }); }
     }
   }
   palm(x, z, h = 1.7, n = 13) {                                        // long green ribbons arching from one foot
     const y = height(x, z);
-    for (let i = 0; i < n; i++) { const a = i * 2.4 + this.rnd(.5), H = h * this.rnd(.7, 1.1), R = h * this.rnd(.55, 1.15), dx = Math.cos(a) * R, dz = Math.sin(a) * R, cell = this.one(this.r() < .7 ? 'arch' : 'blade'), p = [x + dx * .05, y - .03, z + dz * .05]; this.put([p, [x + dx * .2, y + H * .95, z + dz * .2], [x + dx * .62, y + H * 1.22, z + dz * .62], [x + dx, y + H * this.rnd(.3, .62), z + dz]], { cell, half: h * this.rnd(.028, .045), tint: this.shade(.18), bend: .05, face: .4, flutter: .8 }); }
+    for (let i = 0; i < n; i++) { const a = i * 2.4 + this.rnd(.5), H = h * this.rnd(.7, 1.1), R = h * this.rnd(.55, 1.15), dx = Math.cos(a) * R, dz = Math.sin(a) * R, cell = this.one(this.r() < .7 ? 'arch' : 'blade'), p = [x + dx * .05, y - .03, z + dz * .05]; this.put([p, ...arc(x, y, z, dx, dz, H, [.2, .95], [.62, 1.22], [1, this.rnd(.3, .62)])], { cell, half: h * this.rnd(.028, .045), tint: this.shade(.18), bend: .05, face: .4, flutter: .8 }); }
   }
-  redbush(x, z, h = 1.6, n = 16) { const y = height(x, z); for (let i = 0; i < n; i++) { const a = this.rnd(6.283), u = this.rnd(.1, 1), p = [x + Math.cos(a) * h * .16 * u, y + h * mix(.15, .7, this.r()), z + Math.sin(a) * h * .16 * u]; this.leaf(p, [Math.cos(a), this.rnd(-.1, .7), Math.sin(a)], h * this.rnd(.32, .5), this.one('red'), { face: .85, droop: .4, tint: this.shade(.14), bend: .05, flutter: 1 }); } }
+  redbush(x, z, h = 1.6, n = 16) { const y = height(x, z); for (let i = 0; i < n; i++) { const a = this.rnd(6.283), u = this.rnd(.1, 1), p = [x + Math.cos(a) * h * .16 * u, y + h * mix(.15, .7, this.r()), z + Math.sin(a) * h * .16 * u]; this.leaf(p, way(a, this.rnd(-.1, .7)), h * this.rnd(.32, .5), this.one('red'), { face: .85, droop: .4, tint: this.shade(.14), bend: .05, flutter: 1 }); } }
   fern(x, z, h = 1.2, n = 6) { const y = height(x, z), cell = this.one('fern'); for (let i = 0; i < n; i++) { const a = this.rnd(6.283); this.leaf([x, y - .02, z], [Math.cos(a) * .7, 1, Math.sin(a) * .7], h * this.rnd(.7, 1.1), cell, { face: .9, droop: .3, fat: .8, tint: this.shade(.14), bend: .06 }); } }
 
   // ---------- trees ----------
@@ -94,49 +99,49 @@ export class Garden {
     return (s) => { const q = clamp(s, 0, .9999) * N, i = q | 0, P = list[i], p = bez(P, q - i); return [p, unit(sub(bez(P, Math.min(1, q - i + .03)), bez(P, Math.max(0, q - i - .03))))]; };
   }
   // A spray of leaves at the end of a twig
-  bunch(p, d, L, group, n, o = {}) {
-    const u = unit(d), sd = unit(cross(u, [0, 1, 0.01])), tip = add(add(p, u, L), [0, -1, 0], L * .22), P = [p, add(p, u, L * .35), add(add(p, u, L * .7), [0, -1, 0], L * .04), tip]; this.put(P, { cell: this.one('twig'), half: .008 + L * .01, face: 1, taper: .7, bend: o.bend ?? .0016, flutter: 0, rank: .14, tint: .9 });
-    for (let i = 0; i < n; i++) { const s = mix(.15, 1, (i + .6) / n), q = bez(P, s), e = i % 2 ? 1 : -1, dir = i === n - 1 ? u : [u[0] * .6 + sd[0] * e * .8, this.rnd(-.5, .25), u[2] * .6 + sd[2] * e * .8]; this.leaf(q, dir, (o.size ?? .5) * this.rnd(.75, 1.2), this.one(group), { droop: this.rnd(.25, .7), tint: this.shade(.17).map((v) => v * (o.tint ?? 1)), bend: o.bend ?? .0016, face: .55, flutter: 1.1, fat: o.fat ?? 1 }); }
+  bunch(p, d, L, group, n, { size, tint = 1 }) {
+    const u = unit(d), sd = unit(cross(u, [0, 1, .01])), tip = add(add(p, u, L), [0, -1, 0], L * .22), P = [p, add(p, u, L * .35), add(add(p, u, L * .7), [0, -1, 0], L * .04), tip]; this.rod(P, 'twig', .008 + L * .01, { taper: .7, bend: .0016, rank: .14, tint: .9 });
+    for (let i = 0; i < n; i++) { const s = mix(.15, 1, (i + .6) / n), q = bez(P, s), e = i % 2 ? 1 : -1, dir = i === n - 1 ? u : [u[0] * .6 + sd[0] * e * .8, this.rnd(-.5, .25), u[2] * .6 + sd[2] * e * .8]; this.leaf(q, dir, size * this.rnd(.75, 1.2), this.one(group), { droop: this.rnd(.25, .7), tint: this.shade(.17, tint), bend: .0016, face: .55, flutter: 1.1 }); }
   }
   tree(x, z, { h = 8, r = .16, bark = 'moss', leaves = 'broad', size = .55, boughs = 5, twigs = 4, n = 6, low = .38, tint = 1, solid = true, spread = .42 } = {}) {
     const y = height(x, z), a = this.rnd(6.283), w = h * .07, pts = [[x, y - .1, z]]; for (let i = 1; i <= 3; i++) pts.push([x + Math.cos(a + i * 1.7) * w * i * .5, y + h * i / 3 * .82, z + Math.sin(a + i * 1.7) * w * i * .5]); const K = this.kin(leaves, 5);
     const at = this.bough(pts, r, r * .42, bark, { tint: this.rnd(.85, 1.1) }); if (solid) this.trunks.push([x, z, r + .22]);
     for (let k = 0; k < boughs; k++) {
-      const s = mix(low, .98, k / Math.max(1, boughs - 1)), [p] = at(s), az = a + k * 2.4 + this.rnd(-.4, .4), L = h * spread * mix(1.05, .6, s) * this.rnd(.8, 1.15), d = [Math.cos(az), this.rnd(.12, .5), Math.sin(az)], q = [at(Math.max(0, s - .07))[0], add(add(p, d, r * 1.6), [0, 1, 0], h * .02), add(add(p, d, L * .5), [0, 1, 0], L * .08), add(add(p, d, L), [0, 1, 0], -L * .05)], limb = this.bough(q, r * mix(.55, .32, s), r * .10, bark === 'moss' ? 'limb' : bark, { rank: .04, fork: true }), b = (v) => limb((1 + 2 * v) / 3);      // it leaves the trunk as his do: along it first, then away
-      for (let j = 0; j < twigs; j++) { const [m, t] = b(mix(.3, 1, (j + 1) / twigs)), e = az + (j % 2 ? 1 : -1) * this.rnd(.3, 1.2); this.bunch(m, j === twigs - 1 ? t : [Math.cos(e), this.rnd(-.35, .4), Math.sin(e)], h * .11 * this.rnd(.7, 1.3), K, n, { size, tint }); }
+      const s = mix(low, .98, k / Math.max(1, boughs - 1)), [p] = at(s), az = a + k * 2.4 + this.rnd(-.4, .4), L = h * spread * mix(1.05, .6, s) * this.rnd(.8, 1.15), d = way(az, this.rnd(.12, .5)), q = [at(Math.max(0, s - .07))[0], add(add(p, d, r * 1.6), [0, 1, 0], h * .02), add(add(p, d, L * .5), [0, 1, 0], L * .08), add(add(p, d, L), [0, 1, 0], -L * .05)], limb = this.bough(q, r * mix(.55, .32, s), r * .10, bark === 'moss' ? 'limb' : bark, { rank: .04, fork: true }), b = (v) => limb((1 + 2 * v) / 3);      // it leaves the trunk as his do: along it first, then away
+      for (let j = 0; j < twigs; j++) { const [m, t] = b(mix(.3, 1, (j + 1) / twigs)), e = az + (j % 2 ? 1 : -1) * this.rnd(.3, 1.2); this.bunch(m, j === twigs - 1 ? t : way(e, this.rnd(-.35, .4)), h * .11 * this.rnd(.7, 1.3), K, n, { size, tint }); }
     }
   }
   // A plant that leans in over the way: n points from it towards the path
   wing(x, z, n, h, kind) {
     const y = height(x, z), side = Math.atan2(n[1], n[0]);
     if (kind === 'grass') return this.clump(x, z, { n: 10, h, group: this.r() < .7 ? 'blade' : 'sword', lean: [n[0] * .24, n[1] * .24], out: .34, fat: 1.15 });
-    if (kind === 'arch') { const K = this.kin('arch', 3); for (let i = 0; i < 9; i++) { const a = side + this.rnd(-1.1, 1.1), R = h * this.rnd(.35, .75), H = h * this.rnd(.75, 1.05), dx = Math.cos(a) * R, dz = Math.sin(a) * R; this.put([[x, y - .03, z], [x + dx * .08, y + H * .8, z + dz * .08], [x + dx * .5, y + H * 1.2, z + dz * .5], [x + dx, y + H * this.rnd(.4, .75), z + dz]], { cell: this.one(K), half: h * this.rnd(.028, .042), tint: this.shade(.16), bend: .05, face: .4, flutter: .8 }); } return; }
+    if (kind === 'arch') { const K = this.kin('arch', 3); for (let i = 0; i < 9; i++) { const a = side + this.rnd(-1.1, 1.1), R = h * this.rnd(.35, .75), H = h * this.rnd(.75, 1.05), dx = Math.cos(a) * R, dz = Math.sin(a) * R; this.put([[x, y - .03, z], ...arc(x, y, z, dx, dz, H, [.08, .8], [.5, 1.2], [1, this.rnd(.4, .75)])], { cell: this.one(K), half: h * this.rnd(.028, .042), tint: this.shade(.16), bend: .05, face: .4, flutter: .8 }); } return; }
     const g = kind === 'dark' ? 'dark' : kind === 'lance' ? 'lance' : 'broad', K = this.kin(g, 5), big = g === 'dark' ? [.6, 1.05] : g === 'broad' ? [.5, .85] : [.45, .7];
     for (let k = 0; k < 2; k++) {
-      const a = side + this.rnd(-.7, .7), R = h * this.rnd(.10, .22), H = h * (k ? .72 : 1), P = [[x, y - .05, z], [x, y + H * .4, z], [x + Math.cos(a) * R * .5, y + H * .8, z + Math.sin(a) * R * .5], [x + Math.cos(a) * R, y + H, z + Math.sin(a) * R]], m = Math.round(3 + H * 3);
-      this.put(P, { cell: this.one('twig'), half: .016 + h * .006, face: 1, taper: .55, bend: .03, flutter: 0, rank: .1 });
-      for (let i = 0; i < m; i++) { const s = mix(.18, 1, (i + .5) / m), az = side + (i % 2 ? 1 : -1) * this.rnd(.15, 1.5); this.leaf(bez(P, s), [Math.cos(az), this.rnd(-.1, .6), Math.sin(az)], this.rnd(...big), this.one(K), { droop: this.rnd(.2, .6), tint: this.shade(.15), bend: .03, face: .55, flutter: .8, rank: this.rnd(.1, .7) }); }
+      const a = side + this.rnd(-.7, .7), R = h * this.rnd(.10, .22), H = h * (k ? .72 : 1), P = [[x, y - .05, z], ...arc(x, y, z, Math.cos(a) * R, Math.sin(a) * R, H, [0, .4], [.5, .8], [1, 1])], m = Math.round(3 + H * 3);
+      this.rod(P, 'twig', .016 + h * .006, { taper: .55, bend: .03 });
+      for (let i = 0; i < m; i++) { const s = mix(.18, 1, (i + .5) / m), az = side + (i % 2 ? 1 : -1) * this.rnd(.15, 1.5); this.leaf(bez(P, s), way(az, this.rnd(-.1, .6)), this.rnd(...big), this.one(K), { droop: this.rnd(.2, .6), tint: this.shade(.15), bend: .03, face: .55, flutter: .8, rank: this.rnd(.1, .7) }); }
     }
   }
   // Paddle leaves taller than a man, each on its own stalk
   giant(x, z, h, group = 'broad', n = 7) {
     const y = height(x, z), K = this.kin(group, 3), a0 = this.rnd(6.283);
     for (let i = 0; i < n; i++) {
-      const a = a0 + i * 2.4, H = h * this.rnd(.62, 1.05), s = H * this.rnd(.30, .42), c = [Math.cos(a), Math.sin(a)], b = [x + c[0] * h * .05, y + s, z + c[1] * h * .05], L = H - s, R = L * this.rnd(.25, .75), nod = this.rnd(-.05, .38), sh = this.shade(.14);
-      this.put([[x, y - .05, z], [x, y + s * .4, z], [x + c[0] * h * .03, y + s * .75, z + c[1] * h * .03], b], { cell: this.one('stem'), half: .018 + h * .006, face: 1, taper: .3, bend: .012, flutter: 0, rank: .1 });
-      this.put([b, [b[0] + c[0] * R * .15, b[1] + L * .45, b[2] + c[1] * R * .15], [b[0] + c[0] * R * .5, b[1] + L * .98, b[2] + c[1] * R * .5], [b[0] + c[0] * R, b[1] + L * (1 - nod), b[2] + c[1] * R]], { cell: this.one(K), half: L * this.rnd(.15, .2), tint: sh, bend: .012, face: .6, flutter: .5, rank: this.rnd(.1, .5) });
+      const a = a0 + i * 2.4, H = h * this.rnd(.62, 1.05), s = H * this.rnd(.30, .42), c = [Math.cos(a), Math.sin(a)], stalk = arc(x, y, z, c[0] * h, c[1] * h, s, [0, .4], [.03, .75], [.05, 1]), b = stalk[2], L = H - s, R = L * this.rnd(.25, .75), nod = this.rnd(-.05, .38), sh = this.shade(.14);
+      this.rod([[x, y - .05, z], ...stalk], 'stem', .018 + h * .006, { taper: .3, bend: .012 });
+      this.put([b, ...arc(...b, c[0] * R, c[1] * R, L, [.15, .45], [.5, .98], [1, 1 - nod])], { cell: this.one(K), half: L * this.rnd(.15, .2), tint: sh, bend: .012, face: .6, flutter: .5, rank: this.rnd(.1, .5) });
     }
   }
   // A branch from side to side over the way, with leaves hanging from it
   over(a, b, group, size = .7, n = 9) {
     const m = [(a[0] + b[0]) / 2 + this.rnd(-.4, .4), Math.max(a[1], b[1]) + this.rnd(.1, .5), (a[2] + b[2]) / 2 + this.rnd(-.4, .4)], K = this.kin(group, 5), at = this.bough([a, m, b], .055, .018, 'twig', { rank: .05, both: true });
-    for (let i = 0; i < n; i++) { const [p] = at((i + .6) / n), az = this.rnd(6.283), e = i % 2; if (e) this.bunch(p, [Math.cos(az), this.rnd(-.5, .1), Math.sin(az)], this.rnd(.5, .9), K, 5, { size: size * .9 }); else this.leaf(p, [Math.cos(az), this.rnd(-.8, 0), Math.sin(az)], size * this.rnd(.8, 1.3), this.one(K), { droop: .6, tint: this.shade(), bend: .002 }); }
+    for (let i = 0; i < n; i++) { const [p] = at((i + .6) / n), az = this.rnd(6.283), e = i % 2; if (e) this.bunch(p, way(az, this.rnd(-.5, .1)), this.rnd(.5, .9), K, 5, { size: size * .9 }); else this.leaf(p, way(az, this.rnd(-.8, 0)), size * this.rnd(.8, 1.3), this.one(K), { droop: .6, tint: this.shade(), bend: .002 }); }
   }
-  pot(x, z, r = .2) { const y = height(x, z), c = this.by.bark[0], t = [1.75, .92, .62]; this.put([[x, y + r * 1.75, z], [x, y + r * 1.2, z], [x, y + r * .5, z], [x, y - .02, z]], { cell: c, half: r, taper: .3, face: 1, bend: 0, flutter: 0, rank: 0, tint: t }); this.put([[x, y + r * 1.95, z], [x, y + r * 1.8, z], [x, y + r * 1.65, z], [x, y + r * 1.5, z]], { cell: c, half: r * 1.12, face: 1, bend: 0, flutter: 0, rank: 0, tint: t.map((v) => v * 1.12) }); }
-  liana(a, b, sag = 1.2, leafy = 6) { const m = add(add([0, 0, 0], a, .5), b, .5); m[1] -= sag; const at = this.bough([a, add(add([0, 0, 0], add(add([0, 0, 0], a, .5), m, .5)), [0, -1, 0], sag * .25), m, add(add(add([0, 0, 0], b, .5), m, .5), [0, -1, 0], sag * .25), b], .026, .02, 'twig', { rank: .1, bend: .004, both: true }); for (let i = 0; i < leafy; i++) { const [p] = at((i + .5) / leafy), az = this.rnd(6.283); this.leaf(p, [Math.cos(az), -.5, Math.sin(az)], this.rnd(.3, .5), this.one('broad'), { droop: .8, tint: this.shade(), bend: .004 }); } }
+  pot(x, z, r = .2) { const y = height(x, z), c = this.by.bark[0], t = [1.75, .92, .62]; this.put([[x, y + r * 1.75, z], [x, y + r * 1.2, z], [x, y + r * .5, z], [x, y - .02, z]], { cell: c, half: r, taper: .3, ...RIGID, tint: t }); this.put([[x, y + r * 1.95, z], [x, y + r * 1.8, z], [x, y + r * 1.65, z], [x, y + r * 1.5, z]], { cell: c, half: r * 1.12, ...RIGID, tint: t.map((v) => v * 1.12) }); }
+  liana(a, b, sag = 1.2, leafy = 6) { const half = (a, b, low) => { const p = a.map((v, i) => v * .5 + b[i] * .5); p[1] -= low; return p; }, m = half(a, b, sag), at = this.bough([a, half(a, m, sag * .25), m, half(b, m, sag * .25), b], .026, .02, 'twig', { rank: .1, bend: .004, both: true }); for (let i = 0; i < leafy; i++) { const [p] = at((i + .5) / leafy), az = this.rnd(6.283); this.leaf(p, way(az, -.5), this.rnd(.3, .5), this.one('broad'), { droop: .8, tint: this.shade(), bend: .004 }); } }
   far(x, z, h = 7, kind) {                                              // a pale trunk with a few great dabs of leaf, for the back of the stage
     const y = height(x, z), k = kind === undefined ? {} : { kind }, K = this.kin(this.r() < .6 ? 'broad' : 'lance', 5); this.put([[x, y - .2, z], [x + .1, y + h * .3, z], [x - .1, y + h * .6, z], [x + this.rnd(-.6, .6), y + h, z]], { cell: this.one('moss'), half: this.rnd(.10, .22), face: 1, taper: .3, bend: .0015, flutter: 0, rank: 0, tint: [1.5, 1.45, 1.4], ...k });
-    for (let i = 0; i < 11; i++) { const a = this.rnd(6.283), v = this.rnd(.18, 1.05), p = [x + Math.cos(a) * h * .12, y + h * v, z + Math.sin(a) * h * .12]; this.leaf(p, [Math.cos(a), this.rnd(-.4, .3), Math.sin(a)], this.rnd(.8, 1.5), this.one(K), { fat: 1.25, droop: .5, face: .85, tint: this.shade(.14).map((q) => q * 1.08), bend: .002, ...k }); }
+    for (let i = 0; i < 11; i++) { const a = this.rnd(6.283), v = this.rnd(.18, 1.05), p = [x + Math.cos(a) * h * .12, y + h * v, z + Math.sin(a) * h * .12]; this.leaf(p, way(a, this.rnd(-.4, .3)), this.rnd(.8, 1.5), this.one(K), { fat: 1.25, droop: .5, face: .85, tint: this.shade(.14, 1.08), bend: .002, ...k }); }
   }
   // ---------- pieces put back where they were cut ----------
   own(D) {
@@ -153,7 +158,7 @@ export class Garden {
     line([[1700, 330], [1600, 318], [1450, 232], [1350, 185], [1230, 146], [1060, 142], [900, 122], [800, 105], [700, 107]], 17, 20, 7.6, 'limb'); line([[1700, 440], [1560, 392], [1470, 310], [1400, 252], [1200, 180], [1060, 165], [940, 165]], 14, 8, 7.65, 'limb');
     line([[740, 122], [850, 141], [920, 171], [1000, 225], [1060, 265], [1150, 310], [1240, 380], [1300, 425]], 14, 6, 7.55, 'limb'); line([[905, 185], [950, 262], [1040, 332], [1110, 380], [1160, 430], [1215, 470], [1270, 545], [1310, 575], [1400, 558]], 11, 5, 7.5, 'limb'); line([[1600, 388], [1490, 380], [1420, 310], [1300, 245], [1200, 225], [1010, 238]], 6, 5, 7.6, 'limb');
     for (const [q, z, r] of [[[306, 895], 8.6, .4], [[602, 883], 9, .24], [[236, 868], 9.6, .2], [[88, 868], 9.6, .2], [[1760, 920], 7.8, .3]]) { const p = at(q, z); this.trunks.push([p[0], p[2], r]); }
-    for (const [f, s0, leaves, size, k] of [[left, .62, 'broad', .6, 9], [right, .6, 'broad', .6, 10], [mid, .72, 'broad', .55, 9], [brown, .74, 'spray', .6, 7], [edge, .72, 'broad', .5, 6], [bigAt, .55, 'lance', .5, 12]]) for (let i = 0; i < k; i++) { const [p] = f(mix(s0, 1, (i + .5) / k)), a = this.rnd(6.283); this.bunch(p, [Math.cos(a), this.rnd(-.1, .6), Math.sin(a)], this.rnd(.7, 1.7), leaves, 7, { size }); }
+    for (const [f, s0, leaves, size, k] of [[left, .62, 'broad', .6, 9], [right, .6, 'broad', .6, 10], [mid, .72, 'broad', .55, 9], [brown, .74, 'spray', .6, 7], [edge, .72, 'broad', .5, 6], [bigAt, .55, 'lance', .5, 12]]) for (let i = 0; i < k; i++) { const [p] = f(mix(s0, 1, (i + .5) / k)), a = this.rnd(6.283); this.bunch(p, way(a, this.rnd(-.1, .6)), this.rnd(.7, 1.7), leaves, 7, { size }); }
   }
 }
 
@@ -163,9 +168,10 @@ export async function plant(w, tigers) {
   const spots = async (gap, r, make, seed) => { const q = random(seed), list = []; for (let x = X0; x < X1; x += gap) for (let z = Z0; z < Z1; z += gap) { const a = x + q() * gap, b = z + q() * gap; if (free(a, b, r)) list.push([a, b]); } for (const [i, [a, b]] of list.entries()) { make(a, b, pathDist(a, b), i); if (!(i & 7)) await breathe(); } };
   const wood = (x, z) => .5 + .5 * Math.sin(x * .21 + Math.sin(z * .13) * 2 + 1), wood2 = (x, z) => .5 + .5 * Math.sin(z * .19 - x * .12 + 2.2);   // which plants grow together
   // a slit is left open from the way to each place where the tiger waits: towards his head, and his shoulder
-  const slits = tigers.flatMap(([x, z, flip, a, b]) => { const l = Math.hypot(x - a, z - b), ux = (x - a) / l, uz = (z - b) / l, e = flip ? -1 : 1; return [[a, b, x + uz * 1.25 * e, z - ux * 1.25 * e], [a, b, x + uz * .3 * e, z - ux * .3 * e]]; });
+  const facing = ([x, z, flip, a, b]) => { const l = Math.hypot(x - a, z - b); return [(x - a) / l, (z - b) / l, flip ? -1 : 1]; };
+  const slits = tigers.flatMap((t) => { const [x, z, , a, b] = t, [ux, uz, e] = facing(t); return [1.25, .3].map((k) => [a, b, x + uz * k * e, z - ux * k * e]); });
   const slit = (x, z) => { let m = 1e9; for (const [a, b, c, d] of slits) { const dx = c - a, dz = d - b, t = clamp(((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz), 0, 1); m = Math.min(m, Math.hypot(x - a - dx * t, z - b - dz * t)); } return m; }, home = (x, z) => x < 1 && x > -4.4 && z > 3.3 && z < 6.8, stage = (x, z) => z > 3.3 && z < 8.6 && Math.abs(x) < 3.4;      // where the painting's own leaves still stand
-  const lair = (x, z) => tigers.some(([tx, tz, , a, b]) => { const l = Math.hypot(tx - a, tz - b), ux = (tx - a) / l, uz = (tz - b) / l, f = (x - tx) * ux + (z - tz) * uz, s = (x - tx) * uz - (z - tz) * ux; return Math.abs(s) < 2.1 && f > -.4 && f < 1.5; });      // nothing tall close behind him: it would come out through his back
+  const lair = (x, z) => tigers.some((t) => { const [ux, uz] = facing(t), dx = x - t[0], dz = z - t[1], f = dx * ux + dz * uz, s = dx * uz - dz * ux; return Math.abs(s) < 2.1 && f > -.4 && f < 1.5; });      // nothing tall close behind him: it would come out through his back
   const low = (x, z) => slit(x, z) < .6 && tigers.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < 3.4) ? .36 : 1;      // grass in front of his face stays short
   await breathe(); G.own(w.D); { const r = G.r; G.r = random(77); for (const [x, z, h, g] of [[-2.95, 6.12, 1.4, 'blade'], [-2.6, 6.12, 1.35, 'sword'], [-2.7, 6.3, 1.5, 'blade'], [-2.1, 6.4, 1.15, 'blade'], [-1.5, 6.6, 1, 'sword'], [-.8, 6.7, .9, 'blade']]) G.clump(x, z, { n: 9, h, group: g, out: .38 }); G.r = r; } await breathe();      // and what the tiger hid while he lay there: the foot of the plumes
   // trees: crowns that nearly close, with one gap over the clearing where the lit sky shows
@@ -198,9 +204,10 @@ export async function plant(w, tigers) {
   await spots(3.4, 1.7, (x, z, d) => { if (slit(x, z) < 1.1 || lair(x, z) || home(x, z) || (z > 56 && Math.abs(x - .9) < 5) || (z < 9.5 && z > 2.6 && Math.abs(x) < 4.5)) return; const u = G.r(), h = Math.min(R(3, 4.6) + d * .16, 6.2); if (u < .72) G.giant(x, z, h, u < .3 ? 'broad' : u < .5 ? 'dark' : 'lance', 6 + (u * 40 | 0) % 4); else G.clump(x, z, { n: 12, h, out: .34, fat: 1.2, bend: .03 }); }, 51); await breathe();
   await spots(.72, -.3, (x, z, d) => { if (d < 0 && G.r() < .6) return; if (d > 3 && G.r() < .45) return; G.tuft(x, z, (d < .1 ? R(.12, .28) : R(.35, .85)) * low(x, z)); }, 37); await breathe();
   // round the pool: rushes that lean over the water
-  for (let i = 0; i < 96; i++) { if (!(i & 15)) await breathe(); const a = i / 96 * 6.283 + R(-.03, .03); let r = 3; while (poolDist(-12.2 + Math.cos(a) * r, 33.4 + Math.sin(a) * r) < (i % 3 ? R(.02, .2) : R(.15, .6))) r += .06; const x = -12.2 + Math.cos(a) * r, z = 33.4 + Math.sin(a) * r; if (i % 3 || pathDist(x, z) < .6 || slit(x, z) < .9) { G.tuft(x, z, R(.22, .5) * low(x, z)); continue; } G.clump(x, z, { n: 7, h: R(.8, 1.9), group: i % 2 ? 'sword' : 'blade', lean: [-Math.cos(a) * .22, -Math.sin(a) * .22] }); }
-  for (let i = 0; i < 200; i++) { if (!(i & 15)) await breathe(); const a = i / 200 * 6.283 + R(-.02, .02), q = R(-.08, .32); let r = 3; while (poolDist(-12.2 + Math.cos(a) * r, 33.4 + Math.sin(a) * r) < q) r += .05; const x = -12.2 + Math.cos(a) * r, z = 33.4 + Math.sin(a) * r; G.tuft(x, z, R(.2, .42) * low(x, z)); }
-  for (const [x, z, flip, a, b] of tigers) { const l = Math.hypot(x - a, z - b), ux = (a - x) / l, uz = (b - z) / l, at = (s, f) => [x + ux * f + uz * s, z + uz * f - ux * s]; const e = flip ? -1 : 1; G.clump(...at(-1.1 * e, .8), { n: 9, h: 1.15, out: .6 }); G.clump(...at(-.2 * e, .75), { n: 8, h: .95, group: 'sword', out: .7 }); G.clump(...at(.7 * e, .8), { n: 7, h: .72, out: .9 }); G.clump(...at(1.7 * e, .7), { n: 7, h: .9, out: .6 }); G.sprig(...at(.35 * e, 1), .95, { size: .24 }); G.sprig(...at(-.7 * e, 1.1), 1.05, { size: .24 }); }
+  const shore = (a, step, off) => { let r = 3, x, z; do { x = POOL[0] + Math.cos(a) * r; z = POOL[1] + Math.sin(a) * r; r += step; } while (poolDist(x, z) < off()); return [x, z]; };
+  for (let i = 0; i < 96; i++) { if (!(i & 15)) await breathe(); const a = i / 96 * 6.283 + R(-.03, .03), [x, z] = shore(a, .06, () => (i % 3 ? R(.02, .2) : R(.15, .6))); if (i % 3 || pathDist(x, z) < .6 || slit(x, z) < .9) { G.tuft(x, z, R(.22, .5) * low(x, z)); continue; } G.clump(x, z, { n: 7, h: R(.8, 1.9), group: i % 2 ? 'sword' : 'blade', lean: [-Math.cos(a) * .22, -Math.sin(a) * .22] }); }
+  for (let i = 0; i < 200; i++) { if (!(i & 15)) await breathe(); const a = i / 200 * 6.283 + R(-.02, .02), q = R(-.08, .32), [x, z] = shore(a, .05, () => q); G.tuft(x, z, R(.2, .42) * low(x, z)); }
+  for (const t of tigers) { const [x, z] = t, [ux, uz, e] = facing(t), at = (s, f) => [x - ux * f - uz * s, z - uz * f + ux * s]; for (const [s, f, o] of [[-1.1, .8, { n: 9, h: 1.15, out: .6 }], [-.2, .75, { n: 8, h: .95, group: 'sword', out: .7 }], [.7, .8, { n: 7, h: .72, out: .9 }], [1.7, .7, { n: 7, h: .9, out: .6 }]]) G.clump(...at(s * e, f), o); G.sprig(...at(.35 * e, 1), .95, { size: .24 }); G.sprig(...at(-.7 * e, 1.1), 1.05, { size: .24 }); }
   // the last plants stand in pots
   for (const [x, z, h, g] of [[2.55, 60.4, 1.7, 0], [-1.5, 60.7, 1.5, 1], [3.7, 60.9, 1.3, 2], [-2.7, 60.5, 2.1, 0]]) { G.pot(x, z, .17 + h * .05); const y = height(x, z); if (g === 0) G.rubber(x, z, h, { size: .6 }); else if (g === 1) G.palm(x, z, h, 12); else G.fern(x, z, h, 7); G.trunks.push([x, z, .45]); }
   await breathe();
@@ -222,20 +229,20 @@ export async function chunks(rows, size = CHUNK) {
 
 // ---------- iron, glass and Paris ----------
 export function house(w) {
-  const G = new Garden(w, 9), C = w.scene.paris.cells, names = Object.keys(C), id = (n) => names.indexOf(n), [X0, X1, Z0, Z1] = BOX, leafy = [], paris = [], iron = [.62, .86, .74], limbs = G.by.limb;
-  const bar = (a, b, r, o = {}) => { G.out = leafy; G.put([a, add(a, sub(b, a), 1 / 3), add(a, sub(b, a), 2 / 3), b], { cell: limbs[(leafy.length * 7) % limbs.length], half: r, face: 1, bend: 0, flutter: 0, rank: 0, kind: 3, tint: iron, ...o }); };
-  const arch = (a, h1, h2, inn, r) => { G.out = leafy; const [ix, iz] = inn, top = [a[0], h1, a[2]]; bar([a[0], -1.3, a[2]], top, r); const m = [a[0] + ix * 3, (h1 + h2) / 2 + 1.5, a[2] + iz * 3], e = [a[0] + ix * 9, h2, a[2] + iz * 9]; G.put([top, [a[0] + ix * .3, h1 + 1.6, a[2] + iz * .3], [m[0], m[1], m[2]], e], { cell: limbs[0], half: r * .85, face: 1, bend: 0, flutter: 0, rank: 0, kind: 3, tint: iron }); return [top, m, e]; };
+  const G = new Garden(w, 9), C = w.scene.paris.cells, names = Object.keys(C), [X0, X1, Z0, Z1] = BOX, leafy = [], paris = [], IRON = { ...RIGID, kind: 3, tint: [.62, .86, .74] }, limbs = G.by.limb;
+  const bar = (a, b, r, o = {}) => { G.out = leafy; G.put([a, add(a, sub(b, a), 1 / 3), add(a, sub(b, a), 2 / 3), b], { cell: limbs[(leafy.length * 7) % limbs.length], half: r, ...IRON, ...o }); };
+  const arch = (a, h1, h2, [ix, iz], r) => { const off = (k, y) => [a[0] + ix * k, y, a[2] + iz * k], top = off(0, h1), m = off(3, (h1 + h2) / 2 + 1.5), e = off(9, h2); bar(off(0, -1.3), top, r); G.put([top, off(.3, h1 + 1.6), m, e], { cell: limbs[0], half: r * .85, ...IRON }); return [top, m, e]; };
   const wall = (p, q, inn) => {
     const L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.round(L / 2), at = (t, y) => [mix(p[0], q[0], t), y, mix(p[1], q[1], t)]; let last = null;
     for (let i = 0; i <= n; i++) { const a = at(i / n, 0), main = i % 2 === 0; if (main) { const c = arch(a, 5.2, 9.2, inn, .085); if (last) for (const [u, v, k] of [[last[0], c[0], .07], [last[1], c[1], .04], [last[2], c[2], .07]]) bar(u, v, k); last = c; } else bar([a[0], -1.2, a[2]], [a[0], 5.2, a[2]], .042); if (i < n) { bar(at((i + .5) / n, .1), at((i + .5) / n, 5.2), .020); for (const [y, r] of [[-.12, .045], [1.95, .024], [3.55, .024]]) bar(at(i / n, y), at((i + 1) / n, y), r); bar(at(i / n, -.42), at((i + 1) / n, -.42), .27, { cell: G.by.bark[i % 2], tint: [1.75, 1.75, 1.75] }); } }
   };
   wall([X0, Z1], [X1, Z1], [0, -1]); wall([X0, Z0], [X1, Z0], [0, 1]); wall([X0, Z0], [X0, Z1], [1, 0]); wall([X1, Z0], [X1, Z1], [-1, 0]);
-  const card = (n, x, z, hgt, o = {}) => { G.out = paris; const [, , cw, ch] = C[n], y = o.y ?? -.55, half = hgt * ch / cw / 2 * (o.stretch ?? 1); G.put([[x, y, z], [x, y + hgt / 3, z], [x, y + hgt * 2 / 3, z], [x, y + hgt, z]], { cell: id(n), half: o.flip ? -half : half, face: 1, bend: 0, flutter: 0, rank: 0, kind: 3, tint: o.tint ?? 1 }); };
+  const card = (n, x, z, hgt, o = {}) => { G.out = paris; const [, , cw, ch] = C[n], y = o.y ?? -.55, half = hgt * ch / cw / 2 * (o.stretch ?? 1); G.put([[x, y, z], [x, y + hgt / 3, z], [x, y + hgt * 2 / 3, z], [x, y + hgt, z]], { cell: names.indexOf(n), half: o.flip ? -half : half, ...IRON, tint: o.tint ?? 1 }); };
   const cx = (X0 + X1) / 2, cz = (Z0 + Z1) / 2, q = random(3);
   for (let i = 0; i < 64; i++) { const a = i / 64 * 6.283, rx = 22 + 34, rz = 40 + 34, x = cx + Math.cos(a) * rx, z = cz + Math.sin(a) * rz; card('houses', x, z, 11 + q() * 2.5, { flip: i % 2, tint: .94 + q() * .1, y: -.8 }); }
   for (let i = 0; i < 44; i++) { const a = (i + q()) / 44 * 6.283, k = 18 + q() * 8; card(q() < .5 ? 'tree' : 'poplar', cx + Math.cos(a) * (24 + k), cz + Math.sin(a) * (42 + k), 4.5 + q() * 3.5, { flip: q() < .5, y: -.7 }); }
   for (const [x, z] of [[-6.4, 73], [7.6, 71.5], [-17, 72], [19, 73], [32, 30], [32, 6], [-32, 20], [-32, 46], [-8, -29], [9, -29]]) card('lamp', x, z, 3.4);
   card('couple', -3.6, 72.5, 1.72); card('balloon', 21, 104, 7, { y: 21 });
   card('me', .55, 64.9, 1.86, { y: -.56 }); { const x = 1.72, z = 60.5, y = height(x, z); card('label', x, z, .40, { y: y + .34 }); bar([x, y - .02, z + .01], [x, y + .36, z + .01], .012, { tint: [.8, .85, .8] }); }
-  return { leafy, paris, names };
+  return { leafy, paris };
 }

@@ -1,9 +1,9 @@
 // Henri Rousseau, Tiger in a Tropical Storm (Surprised!). A way through giant leaves in one wind and one rain, with a tiger who keeps moving on, and glass at the end of it.
-import { clamp, mix, ease, random, breathe, textureInSteps, texture, buffer, unpack, UNIT } from '../../engine/gl.js';
-import { emptyArray, hand, laySky, layStrokes } from '../../engine/world.js';
-import { packTint } from '../../engine/brush.js';
+import { clamp, mix, ease, random, breathe, UNIT, refill, cards, triangles, glaze, solid } from '../../engine/gl.js';
+import { hand, laySky, layStrokes } from '../../engine/world.js';
+import { packTint, vec } from '../../engine/brush.js';
 import * as L from './leaves.js';
-import { plant, house, chunks, pathDist, PATH } from './grow.js';
+import { plant, house, chunks, pathDist } from './grow.js';
 import { pictures } from '../../museum.js';
 
 const [X0, X1, Z0, Z1] = L.BOX, MW = 208, MH = 352;                    // a small plan of the ground: how far from the way through, how far from the pool
@@ -59,17 +59,17 @@ export default {
   },
   reset(w) { const s = w.state; Object.assign(s, { wake: [[0, -9], [0, -9], [0, -9]], cat: { at: -1, up: 1, face: 0, dx: 0, mode: 'sit', t: 0 }, shake: [0, 0, 1, 0], storm: { is: 'calm', until: 11 }, r: random(4), hush: 0 }); },
 
-  programs: (D, def, sh) => ({ leaves: L.ribbons(D, def, sh), tiger: L.tiger(D, def, sh), rain: L.rain(D, def, sh), water: L.water(D, def, sh), glass: L.glass(D, def, sh), bolt: L.bolt(D, def, sh), veil: L.veil, storm: sh.skyStrokes(D, def) }),
-  async build(w) {
-    const table = ({ size: [W, H] }, cells) => texture(new Float32Array(cells.flatMap(([x, y, cw, ch]) => [x / W, y / H, cw / W, ch / H])), { data: [cells.length, 1] }), pic = async (k) => { const i = await unpack(w.files[k], hand ? 2048 : 0), t = await textureInSteps(i); i.close?.(); return t; };
-    const { leaves, paris } = w.scene; w.tex.push([UNIT.uExtra, await pic('leaves')], [UNIT.uExtra2, table(leaves, [...leaves.cells, ...leaves.cells.map(([x, y, cw, ch]) => [x + cw, y, -cw, ch])])], [UNIT.uExtra3, await pic('paris')], [UNIT.uExtra4, table(paris, Object.values(paris.cells))], [UNIT.uGround, texture(w.plan, { mips: false })]);
+  programs: (D, def, sh) => { const common = sh.common(D, def.terrain), plain = sh.common(D); return { leaves: L.ribbons(common), tiger: L.tiger(common), rain: L.rain(common, plain), water: L.water(common), glass: L.glass(common), bolt: L.bolt(plain), veil: L.veil, storm: sh.skyStrokes(D, def) }; },
+  async build(w, { gl, texture, buffer, addTexture, hang }) {
+    const table = ({ size: [W, H] }, cells) => texture(new Float32Array(cells.flatMap(([x, y, cw, ch]) => [x / W, y / H, cw / W, ch / H])), { data: [cells.length, 1] }), most = hand ? 2048 : 0, { B, scene: { leaves, paris } } = w, lay = (rows) => buffer(rows.d, [4, 4, 4, 4, 4], true);
+    await hang('uExtra', 'leaves', { most }); addTexture(UNIT.uExtra2, table(leaves, [...leaves.cells, ...leaves.cells.map(([x, y, cw, ch]) => [x + cw, y, -cw, ch])])); await hang('uExtra3', 'paris', { most }); addTexture(UNIT.uExtra4, table(paris, Object.values(paris.cells))); addTexture(UNIT.uGround, texture(w.plan, { mips: false }));
     if (w.thumb) w.tex.unshift([UNIT.uImg, texture(w.thumb)]);          // from across the hall: the painting as it is, tiger and all
-    w.beds.forEach((c, i) => { w.B['bed' + i] = buffer(c.d, [4, 4, 4, 4, 4], true); }); w.B.iron = buffer(w.iron.d, [4, 4, 4, 4, 4], true); w.B.city = buffer(w.city.d, [4, 4, 4, 4, 4], true); w.B.storm = buffer(w.mySky, [4, 4, 1], true);
-    w.B.paint = w.B.canvas; w.B.canvas = { ...buffer(new Float32Array(8), [4, 4], true), n: 0 }; w.B.bolt = buffer(new Float32Array(48 * 8), [4, 4], true, WebGL2RenderingContext.DYNAMIC_DRAW);
+    w.beds.forEach((c, i) => { B['bed' + i] = lay(c); }); B.iron = lay(w.iron); B.city = lay(w.city); B.storm = buffer(w.mySky, [4, 4, 1], true);
+    B.paint = B.canvas; B.canvas = { ...buffer(new Float32Array(8), [4, 4], true), n: 0 }; B.bolt = buffer(new Float32Array(48 * 8), [4, 4], true, gl.DYNAMIC_DRAW);
   },
 
   step(w, dt, me, calm) {
-    const s = w.state, c = s.cat, D = w.D; dt = Math.min(dt, .1);
+    const s = w.state, c = s.cat; dt = Math.min(dt, .1);
     if (me) {                                                          // the leaves you have just pushed aside swing back a moment later
       s.wake[0] = [me.x, me.z]; for (const [i, k] of [[1, 2.2], [2, .9]]) { const q = s.wake[i], f = 1 - Math.exp(-dt * k); if (Math.hypot(q[0] - me.x, q[1] - me.z) > 6) s.wake[i] = [me.x, me.z]; else { q[0] += (me.x - q[0]) * f; q[1] += (me.z - q[1]) * f; } }
       s.hush = ease(14, 4.5, 0) + ease(0, 1, clamp((11 - wallDist(me.x, me.z)) / 7, 0, 1));
@@ -90,51 +90,51 @@ export default {
   catAt(w) { const { cat: c, homeAt: h } = w.state; if (c.at < 0) return { ...h, x: h.x, flip: 0, home: true }; const [x, z, flip] = LAIRS[c.at]; return { x, z, y: L.height(x, z) + .30, w: h.w, h: h.h, flip }; },
 
   draw(w, V, gl) {
-    const { P, B, state: s, D } = w, strip = (b, n = 4, k = b.n) => { gl.bindVertexArray(b.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, n, k); }, open = V.t > .25, inside = V.mode === 1, [px, , pz] = V.pos, glow = this.glow(w);
-    const cx = V.foc[0], cy = V.foc[1], ax = 1 / Math.hypot(1, cx), ay = 1 / Math.hypot(1, cy), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    const sees = (m, r) => { const v = [m[0] - V.pos[0], m[1] - V.pos[1], m[2] - V.pos[2]], z = dot(v, V.f); return z > -r && Math.abs(dot(v, V.r)) * cx * ax - z * ax < r && Math.abs(dot(v, V.u)) * cy * ay - z * ay < r; };
-    const calmK = 1 - .75 * s.hush, common = (u, mirror) => { gl.uniform4fv(u['uWake[0]'], [...s.wake[0], 0, inside ? 1 : 0, ...s.wake[1], 0, inside ? .75 : 0, ...s.wake[2], 0, inside ? .5 : 0]); gl.uniform4fv(u.uTig, s.shake); const g = Math.sin(w.time * .37) * .5 + Math.sin(w.time * .23 + 2) * .5; gl.uniform2f(u.uGale, (.55 + .35 * g) * calmK, (.75 + .25 * g) * calmK); gl.uniform1f(u.uMirror, mirror ? 1 : 0); gl.uniform1f(u.uShown, 1); gl.uniform3f(u.uHaze, ...[.43, .47, .42].map((v) => v * (1 + glow * .3))); };
-    const pack = (u, sheet) => { gl.uniform1i(u.uExtra, sheet ? UNIT.uExtra3 : UNIT.uExtra); gl.uniform1i(u.uExtra2, sheet ? UNIT.uExtra4 : UNIT.uExtra2); };
+    const { P, B, state: s, D } = w, { sub, dot } = vec, open = V.t > .25, inside = V.mode === 1, [px, py, pz] = V.pos, glow = this.glow(w), flash = inside ? glow : 0;
+    const cx = V.foc[0], cy = V.foc[1], ax = 1 / Math.hypot(1, cx), ay = 1 / Math.hypot(1, cy);
+    const sees = (m, r) => { const v = sub(m, V.pos), z = dot(v, V.f); return z > -r && Math.abs(dot(v, V.r)) * cx * ax - z * ax < r && Math.abs(dot(v, V.u)) * cy * ay - z * ay < r; };
+    const calmK = 1 - .75 * s.hush, g = Math.sin(w.time * .37) * .5 + Math.sin(w.time * .23 + 2) * .5, wake = s.wake.flatMap((q, i) => [...q, 0, inside ? 1 - i * .25 : 0]);
+    // Ribbons cut from the leaves, or from the sheet of Paris
+    const leaves = (mirror, paris) => w.use(P.leaves, V, { uWake: wake, uTig: s.shake, uGale: [(.55 + .35 * g) * calmK, (.75 + .25 * g) * calmK], uMirror: mirror ? 1 : 0, uShown: 1, uHaze: [.43, .47, .42].map((v) => v * (1 + glow * .3)), uExtra: paris ? UNIT.uExtra3 : UNIT.uExtra, uExtra2: paris ? UNIT.uExtra4 : UNIT.uExtra2 });
     const beds = (mirror) => {
-      const u = w.use(P.leaves, V); common(u, mirror); pack(u, 0); const list = []; w.beds.forEach((c, i) => {
-        const m = mirror ? [c.mid[0], 2 * L.WATER - c.mid[1], c.mid[2]] : c.mid; if (!inside && c.mid[2] + c.rad < D.ZC) return; if (mirror && Math.hypot(m[0] - L.POOL[0], m[2] - L.POOL[1]) > 13) return; if (!sees(m, c.rad)) return; list.push([Math.max(.5, Math.hypot(m[0] - px, m[1] - V.pos[1], m[2] - pz) - c.rad * .8), i]);
+      leaves(mirror); const list = []; w.beds.forEach(({ mid: [x, y, z], rad }, i) => {
+        const m = [x, mirror ? 2 * L.WATER - y : y, z]; if ((!inside && z + rad < D.ZC) || (mirror && Math.hypot(x - L.POOL[0], z - L.POOL[1]) > 13) || !sees(m, rad)) return; list.push([Math.max(.5, Math.hypot(...sub(m, V.pos)) - rad * .8), i]);
       });
-      for (const [d, i] of list.sort((a, b) => a[0] - b[0])) { const c = w.beds[i], keep = clamp(15 / d, .24, 1) * (mirror ? .55 : 1) * w.leafiness; let a = 0, b = c.ranks.length; while (a < b) { const m = a + b >> 1; if (c.ranks[m] < keep * 1.1) a = m + 1; else b = m; } const seg = d < 2.5 ? 24 : d < 5 ? 16 : d < 11 ? 9 : 4; gl.uniform1f(u.uKeep, keep); gl.uniform1f(u.uSeg, seg); strip(B['bed' + i], seg * 2 + 2, a); }
+      for (const [d, i] of list.sort((a, b) => a[0] - b[0])) { const { ranks } = w.beds[i], keep = clamp(15 / d, .24, 1) * (mirror ? .55 : 1) * (hand ? .6 : 1); let a = 0, b = ranks.length; while (a < b) { const m = a + b >> 1; if (ranks[m] < keep * 1.1) a = m + 1; else b = m; } const seg = d < 2.5 ? 24 : d < 5 ? 16 : d < 11 ? 9 : 4; P.leaves.tell({ uKeep: keep, uSeg: seg }); cards(B['bed' + i], a, seg * 2 + 2); }
     };
-    w.leafiness = hand ? .6 : 1;
     const indoors = inside && wallDist(px, pz) < 13.5, nearPool = inside && Math.hypot(px - L.POOL[0], pz - L.POOL[1]) < 24 && sees([L.POOL[0], L.WATER, L.POOL[1]], 5.5);
     if (open) {
       beds(false);
-      if (indoors) { const u = w.use(P.leaves, V); common(u, false); gl.uniform1f(u.uKeep, 1); gl.uniform1f(u.uSeg, 5); pack(u, 0); strip(B.iron, 12); pack(u, 1); gl.uniform1f(u.uSeg, 1); strip(B.city, 4); }
+      if (indoors) { leaves(false); P.leaves.tell({ uKeep: 1, uSeg: 5 }); cards(B.iron, B.iron.n, 12); leaves(false, true); P.leaves.tell({ uSeg: 1 }); cards(B.city); }
       if (nearPool) beds(true);
     }
     { // the tiger is in the picture even while it hangs flat on the wall
-      const u = w.use(P.tiger, V), c = s.cat, h = this.catAt(w), q = w.scene.sprites[0], e = w.scene.tiger.eye, mv = clamp(Math.hypot(px, V.pos[1] - D.EYE, pz) / D.ZC, 0, 1.5) * (V.t > .9 ? 1 : 0), face = h.home ? ease(.25, 1.2, mv) * .85 : 1;
-      const eu = mix(q.uv[0], q.uv[2], (e[0] - q.box[0]) / (q.box[2] - q.box[0])), ev = mix(q.uv[1], q.uv[3], (e[1] - q.box[1]) / (q.box[3] - q.box[1])), dx = px - h.x, dy = V.pos[1] - (h.y + .5), dz = pz - h.z, dl = Math.hypot(dx, dy, dz) || 1, side = Math.sign(-dz) * dx / dl * (1 - face) + (dot([dx, 0, dz], V.r) - dot([dx, 0, dz], V.f) * 0) / dl;
-      gl.uniform4f(u.uCat, h.x + c.dx, h.y, h.z, face); gl.uniform4f(u.uCat2, h.w, h.h, h.flip ? 1 : 0, c.up); gl.uniform4fv(u.uBox, q.uv); gl.uniform4f(u.uEye, eu, ev, clamp(side * (h.flip ? -1 : 1), -1, 1), clamp(-dy / dl * 1.4, -1, 1)); gl.uniform1f(u.uTilt, h.home ? 0 : .30); gl.uniform1f(u.uStare, ease(.3, .8, mv)); gl.bindVertexArray(emptyArray()); gl.drawArrays(gl.TRIANGLES, 0, 24 * 8 * 6);
+      const c = s.cat, h = this.catAt(w), { uv, box } = w.scene.sprites[0], e = w.scene.tiger.eye, mv = clamp(Math.hypot(px, py - D.EYE, pz) / D.ZC, 0, 1.5) * (V.t > .9 ? 1 : 0), face = h.home ? ease(.25, 1.2, mv) * .85 : 1;
+      const eye = [0, 1].map((k) => mix(uv[k], uv[k + 2], (e[k] - box[k]) / (box[k + 2] - box[k]))), dx = px - h.x, dy = py - (h.y + .5), dz = pz - h.z, dl = Math.hypot(dx, dy, dz) || 1, side = Math.sign(-dz) * dx / dl * (1 - face) + dot([dx, 0, dz], V.r) / dl;
+      w.use(P.tiger, V, { uCat: [h.x + c.dx, h.y, h.z, face], uCat2: [h.w, h.h, h.flip ? 1 : 0, c.up], uBox: uv, uEye: [...eye, clamp(side * (h.flip ? -1 : 1), -1, 1), clamp(-dy / dl * 1.4, -1, 1)], uTilt: h.home ? 0 : .30, uStare: ease(.3, .8, mv) }); triangles(null, 24 * 8 * 6);
     }
-    { const u = w.use(P.canvas, V); const k = inside ? 1 - ease(12, 18, pz) : 1; gl.uniform1f(u.uShow, k); if (k > .01) layStrokes(u, B.paint); }
+    { const k = inside ? 1 - ease(12, 18, pz) : 1, u = w.use(P.canvas, V, { uShow: k }); if (k > .01) layStrokes(u, B.paint); }
     if (V.t > .3) { w.use(P.storm, V); laySky(B.storm); }
     if (!open) return;
-    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); const flash = inside ? glow : 0;
-    if (flash > .01) { if (B.bolt.of !== s.storm) this.strike(w, gl); const u = w.use(P.bolt, V); gl.uniform1f(u.uFlash, flash); strip(B.bolt); }
-    if (nearPool) { const u = w.use(P.water, V); gl.uniform1f(u.uFlash, flash); gl.bindVertexArray(emptyArray()); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
-    if (indoors) { const u = w.use(P.glass, V); gl.uniform1f(u.uShown, 1); gl.uniform1f(u.uFlash, flash); gl.bindVertexArray(emptyArray()); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 4); }
-    { const u = w.use(P.rain, V); gl.uniform1f(u.uWet, ease(.3, .9, V.t) * (1 - s.hush * (inside ? 1 : 0))); gl.uniform1f(u.uFlash, flash); gl.bindVertexArray(emptyArray()); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, hand ? 900 : 2100); }
-    if (flash > .01) { const u = P.veil.u; gl.useProgram(P.veil.p); gl.bindVertexArray(emptyArray()); gl.disable(gl.DEPTH_TEST); gl.blendFunc(gl.DST_COLOR, gl.ONE); gl.uniform1f(u.uFlash, flash * .42); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.blendFunc(gl.ONE, gl.ONE); gl.uniform1f(u.uFlash, flash * .05); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST); }
-    gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    glaze();
+    if (flash > .01) { if (B.bolt.of !== s.storm) this.strike(w); w.use(P.bolt, V, { uFlash: flash }); cards(B.bolt); }
+    if (nearPool) { w.use(P.water, V, { uFlash: flash }); cards(null, 1); }
+    if (indoors) { w.use(P.glass, V, { uShown: 1, uFlash: flash }); cards(null, 4); }
+    w.use(P.rain, V, { uWet: ease(.3, .9, V.t) * (1 - s.hush * (inside ? 1 : 0)), uFlash: flash }); cards(null, hand ? 900 : 2100);
+    if (flash > .01) { gl.useProgram(P.veil.p); gl.disable(gl.DEPTH_TEST); for (const [under, k] of [[gl.DST_COLOR, .42], [gl.ONE, .05]]) { gl.blendFunc(under, gl.ONE); P.veil.tell({ uFlash: flash * k }); triangles(); } gl.enable(gl.DEPTH_TEST); }
+    solid();
   },
   // A thin zigzag, as he drew it: a few long straight strokes with small spurs
-  strike(w, gl) {
-    const s = w.state, r = s.r, d = new Float32Array(48 * 8), dir = (az, el) => [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)]; let n = 0, az = -s.storm.az + (r() - .5) * .9, el = 1.05; const seg = (a, b, k, m) => { if (n < 48) d.set([...dir(...a), k, ...dir(...b), m], n++ * 8); };
+  strike({ state: s, B: { bolt } }) {
+    const r = s.r, d = new Float32Array(48 * 8); let n = 0, az = -s.storm.az + (r() - .5) * .9, el = 1.05; const seg = (a, b, k, m) => { if (n < 48) d.set([...vec.aim(...a), k, ...vec.aim(...b), m], n++ * 8); };
     for (let i = 0; i < 9; i++) { const q = [az + (r() - .42) * .16, el - .05 - r() * .09], k = .0022 * (1 - i / 11); seg([az, el], q, k, k * .9); if (r() < .55) { const e = [q[0] + (r() - .5) * .3, q[1] - .03 - r() * .06]; seg(q, e, k * .6, k * .4); seg(e, [e[0] + (r() - .5) * .16, e[1] - .05], k * .4, k * .1); } [az, el] = q; }
-    gl.bindBuffer(gl.ARRAY_BUFFER, w.B.bolt.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d); w.B.bolt.of = s.storm;
+    refill(bolt, d); bolt.of = s.storm;
   },
 
   // Trunks, water and glass stop you; leaves never do.
   walk(x, z, S, w) {
     for (let k = 0; k < 2; k++) {
-      for (const [a, b, r] of w.state.trunks) { const dx = x - a, dz = z - b, dd = dx * dx + dz * dz; if (dd < r * r) { const d = Math.sqrt(dd), e = d || 1; x = a + (d ? dx / e : 1) * r; z = b + (d ? dz / e : 0) * r; } }
+      for (const [a, b, r] of w.state.trunks) { const dx = x - a, dz = z - b, dd = dx * dx + dz * dz; if (dd < r * r) { const d = Math.sqrt(dd); x = a + (d ? dx / d : 1) * r; z = b + (d ? dz / d : 0) * r; } }
       const q = L.poolDist(x, z); if (q < .28) { const dx = x - L.POOL[0], dz = z - L.POOL[1], d = Math.hypot(dx, dz) || 1; x += dx / d * (.28 - q); z += dz / d * (.28 - q); }
       x = clamp(x, X0 + .8, X1 - .8); z = clamp(z, Z0 + .8, Z1 - .8);
     }
