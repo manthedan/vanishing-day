@@ -1,6 +1,6 @@
 // Vincent van Gogh, The Church at Auvers. The whole church stands here, built on the painting's own leaning lines, with the village below it and the wheat above.
 import { clamp, mix, lerp, ease, random, breathe, textureInSteps, pixelsInSteps, seenAt, cards, triangles } from '../../engine/gl.js';
-import { vec, looks, closest, tinted } from '../../engine/brush.js';
+import { vec, looks, closest, tinted, members } from '../../engine/brush.js';
 import { pictures } from '../../museum.js';
 import { bristles, corner, edge, guard, inputs, pushed, swap } from '../../engine/shaders.js';
 const X0 = -72, Z0 = -58, EXT = 172;                                   // the ground plan covers this square, in metres
@@ -120,7 +120,7 @@ export default {
     }
     w.meshData = mesh.done(); w.wallData = st.done(); await breathe();
     // the sky: a calm blue ground, then long curls, each a chain of strokes that follows the whorls. They come and go together, so the sky never stops turning
-    await breathe(); const px = await w.pixels('sky'), half = px.h / 2, mask = await w.pixels('church'), A = scene.atlas, ids = ['sky_light', 'sky_mid', 'sky_dark'].flatMap((g) => Array.from({ length: A.ranges[g][1] }, (_, i) => A.ranges[g][0] + i)), slim = ids.filter((i) => A.strokes[i][2] > 3.6 * A.strokes[i][3]), sky = pile(9 * 33000), look = looks(A);
+    await breathe(); const px = await w.pixels('sky'), half = px.h / 2, mask = await w.pixels('church'), A = scene.atlas, ids = members(A, ['sky_light', 'sky_mid', 'sky_dark']), slim = ids.filter((i) => A.strokes[i][2] > 3.6 * A.strokes[i][3]), sky = pile(9 * 33000), look = looks(A);
     const spot = (az, el) => (clamp((90 - el * 57.29578) / 96 * half | 0, 0, half - 1) * px.w + (((az / 6.283185 + 1.5) % 1) * px.w | 0)) * 4, paint = (az, el) => { const i = spot(az, el); return [px.d[i], px.d[i + 1], px.d[i + 2]]; }, flow = (az, el) => { const i = spot(az, el) + half * px.w * 4; return .5 * Math.atan2(px.d[i + 1] / 127.5 - 1, px.d[i] / 127.5 - 1); };
     const open = (d) => { if (d[2] < .2) return true; const u = 800 + d[0] / d[2] * D.F, v = D.HOR - d[1] / d[2] * D.F; return u < 130 || u > 1470 || v < 110 || v > 1400 || mask.d[((v / D.H * mask.h | 0) * mask.w + (u / 1600 * mask.w | 0)) * 4 + 1] > 100; };
     const dab = (az, el, ang, L, W, rgb, from, seed) => { const d = vec.aim(az, el); if (!open(d)) return; const [r, g, b] = rgb, pick = closest(look, from, rnd, 9, r, g, b), t = A.strokes[pick]; sky.push(d[0], d[1], d[2], ang, L, W || L * clamp(t[3] / t[2], .16, .4), pick, seed, tinted(t, r, g, b, .72)); };

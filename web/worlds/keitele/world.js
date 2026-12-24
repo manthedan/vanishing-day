@@ -1,11 +1,11 @@
 // Akseli Gallen-Kallela, Lake Keitele. Still silver water crossed by ribbons of wind, which are the wake of old Väinämöinen's boat.
 // The water is the painting: a mirror picture of this world is drawn first, small, and every upright stroke of the lake takes its colour from it.
 import { clamp, mix, ease, lerp, random, inOrder, breathe, gl, UNIT, cards, triangles, refill, mirror } from '../../engine/gl.js';
-import { packTint, looks, closest } from '../../engine/brush.js';
+import { looks, closest, tinted, members, overhead } from '../../engine/brush.js';
 import { layStrokes, ring as circle } from '../../engine/world.js';
 import { pictures } from '../../museum.js';
 import { cell, corner, depthOf, dice, f, fromHall, full, libraryEdge, ring, skyAt, swap, through, toAtlas } from '../../engine/shaders.js';
-const { abs, sin, cos, hypot, exp, PI, min, max, floor, atan2, sqrt } = Math, TAU = 2 * PI;
+const { abs, sin, cos, hypot, exp, PI, min, max, floor, sqrt } = Math, TAU = 2 * PI;
 const STRETCH = 2.5, WIDE = .86;                                       // reflections are 2.5 times as long as the things (measured on the island); the mirror sees a little wider than the eye
 const NEAR = [-48, 0, 96, 4], FAR = [-280, -10, 560, 16];              // ground.webp: two maps of the ribbons. x0, z0, size, metres spanned by the distance
 const SKERRIES = [[-30, 30, 3, 1.9], [30, 44, 2.6, 2.2], [62, 120, 7, 4], [-84, 150, 9, 5], [120, 250, 10, 6], [-40, 330, 8, 5]];
@@ -196,12 +196,12 @@ function birch(b, r, x, z, h, n) {
 
 // The sky's strokes: level, long and calm, small near the horizon as in his strip of sky, broad overhead.
 async function paintSky(w) {
-  const { w: W, h: H, d: px } = await w.pixels('sky'), half = H / 2, r = random(7), at = w.scene.atlas, out = [], group = (n) => Array.from({ length: at.ranges[n][1] }, (_, i) => at.ranges[n][0] + i), clouds = Uint16Array.of(...group('sky_cloud'), ...group('still_light')), blues = Uint16Array.from(group('sky_blue')), look = looks(at, (S) => max(0, 260 - S[2]) * .12);
+  const px = await w.pixels('sky'), r = random(7), at = w.scene.atlas, out = [], clouds = Uint16Array.from(members(at, ['sky_cloud', 'still_light'])), blues = Uint16Array.from(members(at, ['sky_blue'])), look = looks(at, (S) => max(0, 260 - S[2]) * .12);
   for (const [n, size, a, b] of [[5200, 1.35, -.02, .9995], [15500, .8, .05, .9995], [10500, .30, -.015, .20]]) for (let i = 0; i < n; i++) {
     if (!(i & 511)) await breathe();
-    const s = mix(a, b, (i + r()) / n), az = (i * 2.399963 + r() * .02) % TAU - PI, el = Math.asin(s), c = cos(el), ix = min(W - 1, (az / TAU + .5) * W | 0), iy = clamp((90 - el * 180 / PI) / 96 * half | 0, 0, half - 1), k = (iy * W + ix) * 4, m = ((iy + half) * W + ix) * 4, j = 1 + (r() - .5) * .12, R = px[k] * j, G = px[k + 1] * j, B = px[k + 2] * j;
-    const pick = closest(look, B > R + 18 ? blues : clouds, r, 14, R, G, B), S = at.strokes[pick], q = (v, o) => clamp(mix(1, v / o, .92), .39, 1.72);
-    const ang = .5 * atan2(px[m + 1] / 127.5 - 1, px[m] / 127.5 - 1) * mix(.2, 1, ease(.06, .5, el)) + (r() - .5) * .16, L = size * (.095 + .07 * r()) * mix(.62, 1.25, ease(.05, .7, el)); out.push(c * sin(az), s, c * cos(az), ang, L, L * clamp(S[3] / S[2], .15, .27), pick, r(), packTint(q(R, S[4]), q(G, S[5]), q(B, S[6])));
+    const s = mix(a, b, (i + r()) / n), az = (i * 2.399963 + r() * .02) % TAU - PI, el = Math.asin(s), c = cos(el), [r0, g0, b0, lie] = overhead(px, az, el), j = 1 + (r() - .5) * .12, R = r0 * j, G = g0 * j, B = b0 * j;
+    const pick = closest(look, B > R + 18 ? blues : clouds, r, 14, R, G, B), S = at.strokes[pick];
+    const ang = lie * mix(.2, 1, ease(.06, .5, el)) + (r() - .5) * .16, L = size * (.095 + .07 * r()) * mix(.62, 1.25, ease(.05, .7, el)); out.push(c * sin(az), s, c * cos(az), ang, L, L * clamp(S[3] / S[2], .15, .27), pick, r(), tinted(S, R, G, B, .92));
   }
   w.skyData = inOrder(out, (i) => (i < 5200 ? i % 11 : i < 20700 ? 12 + i % 23 : 36 + i % 19));        // the smaller in front
 }

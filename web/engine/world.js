@@ -1,7 +1,7 @@
 // A painted world: loads its files, keeps its buffers, and draws itself for any camera.
 import { gl, canvas, UNIT, compile, texture, textureInSteps, buffer, refill, cards, triangles, file, numbers, strokes, unpack, Ahead, gate, json, pixelsInSteps, inOrder, dims, seenAt, clamp, mix, random, breathe, caughtUp } from './gl.js';
 import * as sh from './shaders.js';
-import { Brush, looks, closest, tinted } from './brush.js';
+import { Brush, looks, closest, tinted, members, overhead } from './brush.js';
 let empty = null; canvas.addEventListener('webglcontextlost', () => { empty = null; });
 export const emptyArray = () => empty ??= gl.createVertexArray();
 export const hand = matchMedia('(pointer: coarse)').matches || /[?&]hand\b/.test(location.search);            // phones and tablets: smaller pictures on the graphics card, fewer worlds at once
@@ -77,14 +77,13 @@ export class World {
   }
   // Cover the sky with the painter's strokes: each is chosen for its colour and turned to follow the bands of cloud. Colours and directions come from sky.webp.
   async makeSky({ groups = Object.keys(this.scene.atlas.ranges).filter((n) => n.startsWith('sky')), layers = [[8000, 1.5], [24000, 1]], size = 1, keep = [170, 130], pull = .62, low = -.06, jitter = .35 }) {
-    const { D } = this, { w, h, d: px } = await this.pixels('sky'), half = h / 2, rnd = random(7), at = this.scene.atlas, list = Uint16Array.from(groups.flatMap((n) => Array.from({ length: at.ranges[n][1] }, (_, i) => at.ranges[n][0] + i))), look = looks(at, (t) => (t[2] < 200 ? 26 : 0)), out = new Float64Array(layers.reduce((n, l) => n + l[0], 0) * 9); let o = 0;
+    const { D } = this, px = await this.pixels('sky'), rnd = random(7), at = this.scene.atlas, list = Uint16Array.from(members(at, groups)), look = looks(at, (t) => (t[2] < 200 ? 26 : 0)), out = new Float64Array(layers.reduce((n, l) => n + l[0], 0) * 9); let o = 0;
     for (const [n, sz] of layers) for (let i = 0; i < n; i++) {
       if (!(i & 511)) await breathe();
       const s = mix(low, .9995, (i + rnd()) / n), az = (i * 2.399963 + rnd() * .02) % (2 * Math.PI) - Math.PI, el = Math.asin(s), c = Math.cos(el), X = c * Math.sin(az), Z = c * Math.cos(az);
       if (Z > .2) { const u = D.W / 2 + X / Z * D.F, v = D.HOR - s / Z * D.F; if (u > keep[0] && u < D.W - keep[0] && v > keep[1] && v < D.H) continue; }
-      const ix = Math.min(w - 1, ((az / 2 / Math.PI + .5) * w) | 0), iy = clamp(((90 - el * 180 / Math.PI) / 96 * half) | 0, 0, half - 1), a = (iy * w + ix) * 4, b = ((iy + half) * w + ix) * 4;
-      const jit = 1 + (rnd() - .5) * .42, r = px[a] * jit, g = px[a + 1] * jit, bl = px[a + 2] * (1 + (jit - 1) * .6), pick = closest(look, list, rnd, 12, r, g, bl);
-      const t = at.strokes[pick], ang = .5 * Math.atan2(px[b + 1] / 127.5 - 1, px[b] / 127.5 - 1) + (rnd() - .5) * jitter, L = size * sz * (.075 + .055 * rnd()) * (.75 + .6 * clamp(el, 0, .7));
+      const [r0, g0, b0, lie] = overhead(px, az, el), jit = 1 + (rnd() - .5) * .42, r = r0 * jit, g = g0 * jit, bl = b0 * (1 + (jit - 1) * .6), pick = closest(look, list, rnd, 12, r, g, bl);
+      const t = at.strokes[pick], ang = lie + (rnd() - .5) * jitter, L = size * sz * (.075 + .055 * rnd()) * (.75 + .6 * clamp(el, 0, .7));
       out[o++] = X; out[o++] = s; out[o++] = Z; out[o++] = ang; out[o++] = L; out[o++] = L * clamp(t[3] / t[2], .16, .42); out[o++] = pick; out[o++] = rnd(); out[o++] = tinted(t, r, g, bl, pull);
     }
     return inOrder(out.subarray(0, o), random(11));                                    // shuffled, so that no pattern shows in how they overlap
