@@ -1,15 +1,15 @@
 // The people on the bridge, the raftsman, and the title slips: cut out of the print (and out of Van Gogh's copy) like paper puppets, and moved.
 import { clamp, mix, ease } from '../../engine/gl.js';
 import * as P from './plan.js';
-const F = 1600 * 3.2 / 1.29, HOR = 640, FLOAT = 8, MAXV = 1400, near = (a, b, r) => Math.exp(-r * b) * (a);
+const { F } = P, HOR = 640, FLOAT = 8, MAXV = 1400;
 const deckAt = (x, y) => { const dx = (x - 800) / F, dy = (HOR - y) / F; for (let z = 12; z < 90; z += .01) { const [s, v] = P.bridge(dx * z, z); if (v > -.4 && v < P.WIDE + .4 && P.EYE + dy * z <= P.arch(s)) return { s, v, z }; } return { s: 0, v: 2, z: 28 }; };
 const RUN = [-7.4, 2 * P.MID + 7.4], NAMES = ['women', 'man', 'two', 'mat'], PACE = [1.55, 2.05, 1.8, 1.95];
 export const RAFT = (() => { const at = (x, y) => { const z = -(P.WATER - P.EYE) * F / (y - HOR); return [(x - 800) / F * z, z]; }, a = at(78, 1286), b = at(782, 1340); return { a, b, c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], man: at(276, 1300) }; })();
-const QH = P.river(...RAFT.c), AX = Math.atan2(RAFT.b[1] - RAFT.a[1], RAFT.b[0] - RAFT.a[0]), ALONG = Math.atan2(P.Q[1], P.Q[0]);
+const AX = Math.atan2(RAFT.b[1] - RAFT.a[1], RAFT.b[0] - RAFT.a[0]), ALONG = Math.atan2(P.Q[1], P.Q[0]);
 
 export function make(scene) {
   const people = NAMES.map((n, i) => {
-    const part = (set, pre) => { const q = scene.folk[n][set], home = deckAt(...q.foot); return { k: home.z / F, foot: q.foot, body: scene.cuts[pre + n], legs: q.legs.map((l, j) => ({ ...l, cut: scene.cuts[pre + n + j] })) }; }, home = deckAt(...scene.folk[n].his.foot);
+    const part = (set, pre) => { const q = scene.folk[n][set]; return { k: deckAt(...q.foot).z / F, foot: q.foot, body: scene.cuts[pre + n], legs: q.legs.map((l, j) => ({ ...l, cut: scene.cuts[pre + n + j] })) }; }, home = deckAt(...scene.folk[n].his.foot);
     return { i, way: scene.folk[n].his.way, home, s: home.s, v: home.v, off: 0, face: 1, thin: 1, step: 0, going: 0, his: part('his', ''), vans: part('vans', 'v_') };
   });
   return { people, raft: { t: 0, lean: 0, off: [0, 0], turn: 0 }, data: new Float32Array(MAXV * FLOAT), n: 0, out: false, last: null, taken: [0, 0] };
@@ -45,13 +45,13 @@ export const afloat = (r, [x, z]) => { const c = Math.cos(r.turn), s = Math.sin(
 export function lay(f, V, taken, time, alive) {                                    // taken.raft: how much of the raft is wood and not yet, or no longer, a printed picture
   const d = f.data; let n = 0; const [ex, , ez] = V.pos;
   const put = (p, u, v, t, kind, seed) => { if (n >= MAXV) return; d.set([p[0], p[1], p[2], t, u, v, kind, seed], n++ * FLOAT); };
-  const quad = (c, uv, t, kind, seed) => { const [a, b, e, g] = c; put(a, uv[0], uv[1], t, kind, seed); put(b, uv[2], uv[1], t, kind, seed); put(e, uv[2], uv[3], t, kind, seed); put(a, uv[0], uv[1], t, kind, seed); put(e, uv[2], uv[3], t, kind, seed); put(g, uv[0], uv[3], t, kind, seed); };
+  const quad = (c, uv, t, kind, seed) => { for (const k of [0, 1, 2, 0, 2, 3]) put(c[k], uv[k === 1 || k === 2 ? 2 : 0], uv[k < 2 ? 1 : 3], t, kind, seed); };
   // the plane a puppet stands in: parallel to the picture while seen from the painter's place, otherwise turned to the visitor
   const facing = (x, z, t) => { const dx = x - ex, dz = z - ez, L = Math.hypot(dx, dz) || 1, near = t > .5 ? Math.hypot(ex - 2 * P.C[0], ez - 2 * P.C[1]) : Math.hypot(ex, ez), k = ease(.5, 3, near), o = t > .5 ? -1 : 1, a = mix(o, dz / L, k), b = mix(0, -dx / L, k), m = Math.hypot(a, b) || 1; return [a / m, b / m, dx / L, dz / L]; };
-  const puppet = (p, set, twin, t, kind) => {
+  const puppet = (p, q, twin, t, kind) => {
     let s = p.s, v = p.home.v + p.off, head = p.way * p.face; if (twin) { s = 2 * P.MID - s; v = P.WIDE - v; head = -head; } const [x, z] = P.onBridge(s, v), y = Math.abs(s - P.MID) < P.END ? P.arch(s) : P.ground(x, z), [rx, rz, fx, fz] = facing(x, z, twin && kind ? 1 : 0), scr = head * (P.U[0] * rx + P.U[1] * rz), flip = clamp(scr * p.way * 6, -1, 1), w = (Math.abs(flip) < .8 ? .8 * Math.sign(flip || 1) : flip) * p.thin;
-    if (Math.abs(w) < .02) return; const q = set, [X, Y] = q.foot, swing = q.legs.map((l, j) => { const amp = Math.abs(l.a) < .12 ? (j & 1 ? -.24 : .24) : l.a, c = Math.cos(p.step + (l.who || 0) * 1.9); return (amp * 1.15 * c * p.going + l.a * (1 - p.going)) - l.a; });
-    let low = -1e9; q.legs.forEach((l, j) => { const a = l.a + swing[j]; low = Math.max(low, l.p[1] + l.r * Math.cos(a)); }); const rest = Math.max(...q.legs.map((l) => l.p[1] + l.r * Math.cos(l.a))), lift = low - rest, tilt = -.05 * p.going * Math.sin(p.step * 2) * .5;
+    if (Math.abs(w) < .02) return; const [X, Y] = q.foot, swing = q.legs.map((l, j) => { const amp = Math.abs(l.a) < .12 ? (j & 1 ? -.24 : .24) : l.a, c = Math.cos(p.step + (l.who || 0) * 1.9); return (amp * 1.15 * c * p.going + l.a * (1 - p.going)) - l.a; });
+    let low = -1e9; q.legs.forEach((l, j) => { const a = l.a + swing[j]; low = Math.max(low, l.p[1] + l.r * Math.cos(a)); }); const rest = Math.max(...q.legs.map((l) => l.p[1] + l.r * Math.cos(l.a))), lift = low - rest;
     const at = (a, b, o) => { const u = (a - X) * q.k * w, h = (Y - b + lift) * q.k; return [x + rx * u - fx * o, y + h, z + rz * u - fz * o]; };
     q.legs.forEach((l, j) => { const [a, b, c, e, ...uv] = l.cut, cs = Math.cos(swing[j]), sn = Math.sin(swing[j]), turn = (u, h) => { const du = u - l.p[0], dh = h - l.p[1]; return at(l.p[0] + du * cs + dh * sn, l.p[1] - du * sn + dh * cs, .004 * j); }; quad([turn(a, b), turn(c, b), turn(c, e), turn(a, e)], uv, t, kind, .3 + j * .1); });
     const [a, b, c, e, ...uv] = q.body; quad([at(a, b, .05), at(c, b, .05), at(c, e, .05), at(a, e, .05)], uv, t, kind, .9);

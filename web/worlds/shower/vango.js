@@ -1,12 +1,12 @@
 // The far bank belongs to Van Gogh. In 1887 he painted a copy of this print; walk across the bridge and his copy takes over, stroke by stroke. Walk back and it is a print again.
 // All strokes here are cut out of his canvas (strokes.webp). They are only drawn once he has begun.
 import * as P from './plan.js';
-import { mix, clamp, random, inOrder, breathe } from '../../engine/gl.js';
+import { mix, clamp, ease, random, inOrder, breathe } from '../../engine/gl.js';
+import { vec } from '../../engine/brush.js';
 import { M } from './timber.js';
-export const START = -14, SPAN = 44;                                          // he begins when the visitor is this far across the river, and needs this many metres more
+const START = -14, SPAN = 44;                                          // he begins when the visitor is this far across the river, and needs this many metres more
 export const begun = (x, z) => clamp((P.river(x, z)[1] - START) / SPAN, 0, 1);
-export const order = (r) => clamp((r + 45) / 110, 0, 1);                      // far bank first, this bank last
-export const van = (turn, r, seed) => { const t = clamp((turn * 1.5 - (1 - order(r)) * .9 - seed * .4) / .1, 0, 1); return t * t * (3 - 2 * t); };
+export const van = (turn, r, seed) => ease(0, .1, turn * 1.5 - (1 - clamp((r + 45) / 110, 0, 1)) * .9 - seed * .4);      // far bank first, this bank last
 export const vanGLSL = `
 float van(float r, float seed) { return smoothstep(0., .10, uTurn * 1.5 - (1. - clamp((r + 45.) / 110., 0., 1.)) * .9 - seed * .4); }
 vec3 turned(vec3 X) { return vec3(2. * C2.x - X.x, X.y, 2. * C2.y - X.z); }
@@ -32,7 +32,7 @@ export function* solids(b, w) {
       b.stroke([0, 1, 2].map((j) => a[j] + U[j] * x + V[j] * q + n[j] * .012), [0, 1, 2].map((j) => U[j] / lng + V[j] / wid * (rnd() - .5) * (big ? .35 : .16)), L, { n, W, groups: T[0], rgb: any(T[1]), pull: .6, hidden: true }); if (!(++k & 255)) yield;
     }
   }
-  for (const { p, q, r, m } of s.logs) { const T = TONES[m]; if (!T) continue; const d = [0, 1, 2].map((j) => q[j] - p[j]), l = Math.hypot(...d), N = Math.max(1, Math.round(l / .85 * (r > .15 ? 3 : 1.6))); for (let i = 0; i < N; i++) { const L = Math.min(1.2, l * (m === M.timber ? .7 : 1.2)) * (.8 + .5 * rnd()), t = m === M.timber ? L * .55 / l + (1 - L * 1.1 / l) * (i + rnd()) / N : (i + rnd()) / N; b.stroke(p.map((x, j) => x + d[j] * t + (j === 1 ? 0 : (rnd() - .5) * r * 1.5)), d.map((x) => x / l + (rnd() - .5) * .1), L, { W: Math.max(.05, r * (.8 + .5 * rnd())), groups: T[0], rgb: any(T[1]), pull: .6, hidden: true }); if (!(++k & 255)) yield; } }
+  for (const { p, q, r, m } of s.logs) { const T = TONES[m]; if (!T) continue; const d = vec.sub(q, p), l = Math.hypot(...d), N = Math.max(1, Math.round(l / .85 * (r > .15 ? 3 : 1.6))); for (let i = 0; i < N; i++) { const L = Math.min(1.2, l * (m === M.timber ? .7 : 1.2)) * (.8 + .5 * rnd()), t = m === M.timber ? L * .55 / l + (1 - L * 1.1 / l) * (i + rnd()) / N : (i + rnd()) / N; b.stroke(p.map((x, j) => x + d[j] * t + (j === 1 ? 0 : (rnd() - .5) * r * 1.5)), d.map((x) => x / l + (rnd() - .5) * .1), L, { W: Math.max(.05, r * (.8 + .5 * rnd())), groups: T[0], rgb: any(T[1]), pull: .6, hidden: true }); if (!(++k & 255)) yield; } }
   const GREEN = [[44, 82, 58], [32, 62, 54], [66, 108, 62], [26, 50, 62], [88, 126, 70]];
   for (let i = 0; i < s.pads.length; i += 6) { const [x, y, z, wd, h] = s.pads.subarray(i, i + 6), N = clamp(Math.round(wd * h * 3.2), 7, 26); for (let j = 0; j < N; j++) { const a = rnd() * 6.283, e = Math.sqrt(rnd()), c = Math.cos(a) * e; b.stroke([x + c * wd * .52, y + Math.sin(a) * e * h * .5, z + (rnd() - .5) * wd * .8], [c * 1.1, .55 + .4 * rnd(), (rnd() - .5)], .55 + .4 * rnd(), { W: .15, groups: ['green', 'navy'], rgb: Math.sin(a) * e < -.2 ? GREEN[rnd() * 2 | 0] : any(GREEN), pull: .72, sway: .6, hidden: true }); if (!(++k & 255)) yield; } }
   const BLUE = [[82, 98, 138], [68, 84, 124], [94, 110, 148], [60, 74, 114], [106, 122, 152]];

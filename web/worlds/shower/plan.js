@@ -1,7 +1,7 @@
 // The lie of the land. Everything is worked out from the print: the bridge's line, width and arch are read off its railings, the far shore off its waterline.
 // The whole place is the same turned half round about C, the middle of the bridge. So the hill on the far bank sees the view that the hill on this bank sees.
 import { clamp, mix, ease } from '../../engine/gl.js';
-export const EYE = 1.6, WATER = -10.9, BANK = -9, A = 34 * Math.PI / 180, U = [Math.cos(A), Math.sin(A)], N = [-U[1], U[0]], P0 = [-4, 24.3], WIDE = 5.4, MID = 27, END = 35;   // the deck runs from s = MID - END to MID + END
+export const F = 1600 * 3.2 / 1.29, EYE = 1.6, WATER = -10.9, BANK = -9, A = 34 * Math.PI / 180, U = [Math.cos(A), Math.sin(A)], N = [-U[1], U[0]], P0 = [-4, 24.3], WIDE = 5.4, MID = 27, END = 35;   // the deck runs from s = MID - END to MID + END
 export const C = [P0[0] + U[0] * MID + N[0] * WIDE / 2, P0[1] + U[1] * MID + N[1] * WIDE / 2];
 export const M = [.872, .4895], Q = [.4895, -.872], RIVER = 39;              // across the river (towards the far bank), along it
 export const turned = (x, z) => [2 * C[0] - x, 2 * C[1] - z];                // the same spot on the other side
@@ -32,9 +32,6 @@ export const hill = (q, r) => {                                              // 
 export function ground(x, z) { let [q, r] = river(x, z); if (r > 0) { q = -q; r = -r; } return r < shore(q) ? hill(q, r) : WATER; }
 export function height(x, z) { const [s, v] = bridge(x, z); if (v > -.2 && v < WIDE + .2 && Math.abs(s - MID) < END) return arch(s); return ground(x, z); }
 
-// How far across the visitor is: 0 on this bank, 1 on the far one.
-export const progress = (x, z) => { const [s, v] = bridge(x, z), [, r] = river(x, z); return clamp(r / 66 + .5, 0, 1); };
-
 // Pines: x, z, height, lean. Houses: x, z, width, depth, height of the wall, angle. All on this bank, and turned half round on the other.
 export const PINES = [[-9.5, -9, 11, .1], [7, -8.5, 9, .05], [9.4, 1.4, 7.4, .16], [-18, -4, 12, .08], [8, -23, 12, 0], [-31, -17, 10, .1], [11, -35, 13, .05], [-46, -6, 11, .1], [-58, 9, 12, .12], [15, -48, 12, .1], [-24, 27.5, 8, .2], [23, -63, 12, 0], [-30, -40, 13, 0], [-2, -42, 12, 0]];
 export const HOUSES = [[-26, 5.4, 7, 5, 2.7, -.58], [-35.5, -.6, 8, 5, 2.7, -.58], [-45.5, -7, 7, 5, 2.9, -.55], [-22.5, 20.8, 4.4, 3.4, 2.5, -.58], [-8, -26, 9, 5.5, 2.8, -.5], [7, -45, 8, 5, 2.8, -.9], [12, -57, 9, 5, 2.8, -.95]];
@@ -47,9 +44,9 @@ export function walk(x, z, S) {
     if (Math.abs(b - 2 * C[1] + 3.2) < .22 && Math.abs(Math.abs(a - 2 * C[0]) - .9) < .42) return false;         // the frame on the far hill: through it, not through its sides
     let [q, r] = river(a, b); const far = r > 0; if (far) { q = -q; r = -r; } if (r > shore(q) - .55 || r < -92 || Math.abs(q) > 105) return false;
     if (solid(...(far ? turned(a, b) : [a, b]))) return false;
-    if (t < END + .1 && v > -.35 && v < WIDE + .35) return false; return true;               // not through the side of the railing
+    return t >= END + .1 || v <= -.35 || v >= WIDE + .35;               // not through the side of the railing
   };
-  if (inside(x, z)) return [x, z]; if (!inside(S.x, S.z)) { const p = height(x, z) > WATER + .5 ? [x, z] : [S.x, S.z]; return p; }
+  if (inside(x, z)) return [x, z]; if (!inside(S.x, S.z)) return height(x, z) > WATER + .5 ? [x, z] : [S.x, S.z];
   const dx = x - S.x, dz = z - S.z, L = Math.hypot(dx, dz); for (const a of [.3, -.3, .6, -.6, .95, -.95, 1.3, -1.3]) { const c = Math.cos(a), k = Math.sin(a), u = S.x + (dx * c - dz * k) * c, w = S.z + (dx * k + dz * c) * c; if (inside(u, w)) return [u, w]; }
   return [S.x, S.z];
 }

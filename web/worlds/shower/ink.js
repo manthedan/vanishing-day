@@ -85,8 +85,10 @@ void main() {
   o = vec4(c, 1.);
 }`];
 
+export const programs = (D, w, sh) => {
+  const common = sh.common(D, w.terrain), printed = common + ink, moving = common + inkV; return {
 // ---------- everything built ----------
-export const mesh = (D, w, sh) => [sh.common(D, w.terrain) + `
+mesh: [common + `
 ${inputs(3)} uniform vec4 uMove; uniform vec3 uPin;             // uMove: shift, turn (cos, sin) about uPin.xy; uPin.z = 1 for things that move
 out vec3 vX, vC; out vec4 vA; flat out vec3 vN; flat out vec2 vM;
 void main() {
@@ -94,7 +96,7 @@ void main() {
   if (m > 99.) { m -= 100.; vec3 side = normalize(cross(n, X - uP)); n = normalize(cross(side, n)); X += side * a1.x; A.x += a1.z * .5; }
   vec3 Y = X; if (uMode == 0) Y.z = max(Y.z, .3 * ZC); vec3 C = uMode == 0 ? E + (Y - E) * flatten(Y.z) : X;
   vX = X; vC = C; vA = A; vN = n; vM = vec2(m, a2.w); gl_Position = proj(toView(C));
-}`, sh.common(D, w.terrain) + ink + `
+}`, printed + `
 uniform float uRaft; in vec3 vX, vC; in vec4 vA; flat in vec3 vN; flat in vec2 vM; out vec4 o;
 const vec3 COL[16] = vec3[16](vec3(.935, .888, .70), vec3(.866, .585, .495), vec3(.31, .295, .30), vec3(.44, .47, .47), vec3(.45, .53, .42), vec3(.30, .33, .37), vec3(.84, .79, .64), vec3(.80, .77, .67), vec3(.17, .30, .27), vec3(.36, .29, .26), vec3(.80, .53, .44), vec3(.5), vec3(.925, .86, .66), vec3(.93, .89, .74), vec3(.42, .39, .37), vec3(.25, .39, .54));
 const vec3 VCOL[16] = vec3[16](vec3(.79, .70, .46), vec3(.62, .43, .16), vec3(.36, .295, .325), vec3(.44, .43, .38), vec3(.34, .47, .27), vec3(.29, .30, .43), vec3(.76, .67, .44), vec3(.74, .66, .46), vec3(.13, .24, .20), vec3(.34, .26, .23), vec3(.50, .37, .22), vec3(.5), vec3(.73, .58, .29), vec3(.8, .7, .5), vec3(.4, .34, .33), vec3(.32, .40, .64));
@@ -132,15 +134,15 @@ void main() {
     }
   }
   o = vec4(c, al);
-}`];
+}`],
 
 // ---------- needles and grass: cards that face the visitor ----------
-export const pads = (D, w, sh) => [sh.common(D, w.terrain) + `
+pads: [common + `
 layout(location = 0) in vec4 a0; layout(location = 1) in vec2 a1; out vec2 vQ; out vec3 vX, vC; out float vS, vA;
 void main() {
   vec3 X = a0.xyz; vec2 q = ${corner}; float fl = uMode == 0 ? flatten(max(X.z, .3 * ZC)) : 1.; vec3 C = E + (X - E) * fl; float gs = gust(X.xz) * .05 * a0.w;
   gl_Position = projCard(C, (q * vec2(a0.w, a1.x) * .62 + vec2(gs * (q.y + .3), 0.)) * fl, a1.y * .05 * fl); vQ = q * 1.24; vX = X; vec2 of = (q * vec2(a0.w, a1.x) * .62) * fl; vC = C + uR * of.x + uU * of.y; vS = a1.y * 61.; vA = a0.w / a1.x; vec3 v = toView(C); if (v.z < .3 || cut(X) || (uMode == 0 && X.z < ZC)) gl_Position = vec4(2., 2., 2., 1.);
-}`, sh.common(D, w.terrain) + ink + `
+}`, printed + `
 in vec2 vQ; in vec3 vX, vC; in float vS, vA; out vec4 o;
 void main() {
   float x = vQ.x * (1. + .1 * sin(vS * 3.)), t = 1. - x * x, d = distance(vX, uP), lw = penSize(d); if (t <= 0.) discard;
@@ -148,47 +150,47 @@ void main() {
   float h = (vQ.y - low) / max(top - low, .05), close = smoothstep(60., 14., d); vec3 c = mix(vec3(.13, .235, .235), vec3(.245, .39, .32), smoothstep(.15, .95, h)); c *= 1. + grain(vQ * vec2(vA, 1.) + vS, d, 1) * .5;
   float k = x * vA * 5.5 + vS + (vQ.y - low) * sin(vS + x * 3.) * .9, i = floor(k), nd = abs(fract(k) - .5) / max(fwidth(k), 1e-5), f = hash3(ivec3(int(i), int(vS * 9.), 5)).x; float needle = pen(nd, lw * .55) * step(h, .55 + .45 * f) * step(.12 + .5 * f * f, h) * smoothstep(.34, .16, fwidth(k));
   float line = max(needle * .8, pen(px, lw * 1.0) * close); c = mix(c, LINE, line * .9 * close); c = air(c, d, 26., 85., vX.y); c = his(onCanvas(vC), moved(vX), vX.z, c, 0, vec2(.1, .2), .5); if (uTurn > 0. && uMode > 0) { vec2 sp = vec2(vQ.x * vA + vQ.y * .5 * sin(vS), vQ.y - vQ.x * .25 * sin(vS * 2.)) * vec2(1.7, 6.) + vS; float s = dab(sp); c = mix(c, vans(vC, mix(vec3(.10, .20, .19), vec3(.27, .40, .22), clamp(h * .6 + s * .6 - .1, 0., 1.)) * (.72 + .56 * s) * hairs(sp), 0, vec2(.1, .2), .5), van(river(vX.xz).y, s)); } o = vec4(c, a);
-}`];
-export const grass = (D, w, sh) => [sh.common(D, w.terrain) + inkV + `
+}`],
+grass: [moving + `
 uniform int uN; out vec2 vQ; out vec3 vX; out float vS, vF;
 void main() {                                                          // tufts on a grid that follows the visitor
   gl_Position = vec4(2., 2., 2., 1.); vQ = vec2(0.); vX = vec3(0.); vS = vF = 0.; if (uMode == 0) return; const float CELL = .55; ivec2 id = ivec2(floor(uP.xz / CELL)) + ivec2(gl_InstanceID % uN, gl_InstanceID / uN) - uN / 2; vec3 h = hash3(ivec3(id, 3)), k = hash3(ivec3(id, 4)); vec2 p = (vec2(id) + h.xy) * CELL, r = river(p); if (r.y > 0.) r = -r;
   float d = distance(p, uP.xz); if (d > float(uN) * CELL * .5 || h.z > .30 + .55 * smoothstep(.35, .7, vnoise(p * .16)) || r.y > shoreAt(r.x) - .7) return; vec2 b = bridge(p); if (b.y > -1.2 && b.y < WIDE + 1.2 && abs(b.x - MID) < END + 3.5) return;
   if (pathAt(p) < 1.25) return; float g = smoothstep(float(uN) * CELL * .5, float(uN) * CELL * .32, d) * smoothstep(.5, 1.1, d); vec3 X = vec3(p.x, groundAt(p) + .085 * g, p.y); if (cut(X)) return; vec2 q = ${corner}; g *= 1. - van(river(p).y, k.z); if (g < .02) return; float s = (.07 + .10 * k.x) * g, gs = gust(p) * .25;
   gl_Position = projCard(X, vec2(q.x * s * 1.5 + gs * s * (q.y + 1.) * .5, q.y * s), .03); vQ = q; vX = X; vS = k.y * 50.; vF = d;
-}`, sh.common(D, w.terrain) + ink + `
+}`, printed + `
 in vec2 vQ; in vec3 vX; in float vS, vF; out vec4 o;
 void main() {                                                          // five or six blades, each one stroke of the knife
   float a = 0., lw = penSize(vF) * 1.15; for (int i = 0; i < 6; i++) { float f = float(i), h = fract(sin(vS + f * 7.1) * 43.7), lean = (f - 2.5) * .17 + (h - .5) * .14, t = vQ.y * .5 + .5, top = .55 + .42 * h; float x = lean * (.18 + t * t * 1.5) - vQ.x; float px = abs(x) / max(fwidth(vQ.x), 1e-5); a = max(a, pen(px, lw * (1.25 - t / top)) * step(t, top)); }
   if (a < .1) discard; vec3 c = mix(vec3(.13, .20, .17), vec3(.33, .45, .41), smoothstep(14., 30., vF)); o = vec4(c, a);
-}`];
+}`],
 
 // ---------- paper puppets and slips ----------
-export const puppets = (D, w, sh) => [sh.common(D, w.terrain) + `
+puppets: [common + `
 ${inputs(2)} out vec2 vUV; out vec3 vX; flat out vec3 vK;
-void main() { vec3 X = a0.xyz, C = uMode == 0 ? E + (X - E) * flatten(max(X.z, .3 * ZC)) : X; vUV = a1.xy; vX = X; vK = vec3(a0.w, a1.zw); gl_Position = proj(toView(C)); if (cut(X) || (uMode == 0 && X.z < ZC)) gl_Position = vec4(2., 2., 2., 1.); }`, sh.common(D, w.terrain) + `
+void main() { vec3 X = a0.xyz, C = uMode == 0 ? E + (X - E) * flatten(max(X.z, .3 * ZC)) : X; vUV = a1.xy; vX = X; vK = vec3(a0.w, a1.zw); gl_Position = proj(toView(C)); if (cut(X) || (uMode == 0 && X.z < ZC)) gl_Position = vec4(2., 2., 2., 1.); }`, common + `
 uniform sampler2D uSprites; in vec2 vUV; in vec3 vX; flat in vec3 vK; out vec4 o;                                                  // vK: how far taken over, 0 his 1 Van Gogh's 2 a slip, seed
 void main() {
   vec4 t = texture(uSprites, vUV, -.5); float w = max(fwidth(t.a) * .7, .05), a = smoothstep(.45 - w, .45 + w, t.a), n = vnoise(vec2(vUV.x * 60. + vUV.y * 46., vUV.y * 150. - vUV.x * 60.) + vK.z * 40.) * .8 + .1; if (vK.y < .5 ? n < vK.x : vK.y < 1.5 ? n > vK.x : n < vK.x) discard; if (a < .1) discard;
   vec3 c = t.rgb; if (vK.y > 1.5 && gl_FrontFacing) c = vec3(.93, .895, .79) * (.94 + .08 * vnoise(vUV * 900.)); if (vK.y > .5 && vK.y < 1.5) { vec2 u = vUV * vec2(2048., 2160.); float k = floor(vnoise(u * .012 + vK.z * 9.) * 4.) * 1.1; vec2 a = vec2(sin(k), cos(k)); u = vec2(dot(u, a), dot(u, vec2(a.y, -a.x))); c *= .74 + .34 * vnoise(u * vec2(.05, .34)) + .18 * vnoise(u * vec2(.09, .9) + 5.); }                // his brush again: the scan is too coarse this close
   o = vec4(c, a);
-}`];
+}`],
 
 // ---------- rain ----------
 // The lines of the print itself, each hung at its own depth, so that they come apart as you step through them. Every few seconds each is drawn afresh from the top.
-export const lines = (D, w, sh) => [sh.common(D, w.terrain) + inkV + `
+lines: [moving + `
 ${inputs(2)} out vec3 vC; out vec4 vQ; flat out vec2 vG;                      // top, foot (picture) | width, depth, seed, strength
 void main() {
   vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1), d = normalize(a0.zw - a0.xy), p = mix(a0.xy - d * 3., a0.zw + d * 3., q.y) + vec2(d.y, -d.x) * (q.x - .5) * (a1.x + 4.5); float z = a1.y;
   vec3 X = E + vec3((p.x - 800.) / F * z, (HOR - p.y) / F * z, z), C = uMode == 0 ? E + (X - E) * flatten(z) : X; vC = C; float near = uMode > 0 ? smoothstep(.12, .5, distance(uP, E)) : 0., px = a1.x * .5 * z / F * uFoc.y * uRes.y * .5 / max(distance(X, uP), .1); vQ = vec4((q.x - .5) * (a1.x + 4.5), q.y, a1.x, near); float go = fract(uTime * (.11 + .08 * fract(a1.z * 7.3)) + a1.z); vG = vec2(go * 14., a1.w);
   gl_Position = proj(toView(C)); if (cut(X) || (uMode > 0 && uOpen * 1.25 > a1.z + .02) || (uMode == 0 && z < ZC)) gl_Position = vec4(2., 2., 2., 1.);
-}`, sh.common(D, w.terrain) + `
+}`, common + `
 uniform sampler2D uSky; in vec3 vC; in vec4 vQ; flat in vec2 vG; out vec4 o;
 void main() { float k = texture(uSky, onCanvas(vC), -.7).r, gap = step(vG.x, 1.6) * smoothstep(.0, .01, vQ.y - vG.x) * (1. - smoothstep(.40, .41, vQ.y - vG.x)); gap *= smoothstep(.0, .2, uT); float side = smoothstep(vQ.z * .5 + 2.2, vQ.z * .5 + .8, abs(vQ.x)); 
   if (vQ.w > 0.) { float f = max(fwidth(vQ.x), 1e-4), w = min(vQ.z * .3 / f, 1.05 * uRes.y / 900.), l = (1. - smoothstep(w - .5, w + .5, abs(vQ.x) / f)) * smoothstep(.10, .16, vnoise(vec2(vQ.y * 60., vG.y * 90. + vQ.z * 31.))); k = mix(k, 1. - l * min(.35 + vG.y * 1.3, .85), step(.5, vQ.w + (vnoise(vQ.yy * 9.) - .5) * .4)); side = mix(side, 1., vQ.w); }
-  o = vec4(vec3(mix(1., k, side * (1. - gap))), 1.); }`];
+  o = vec4(vec3(mix(1., k, side * (1. - gap))), 1.); }`],
 // And the shower all round: long thin strokes in two slants, always as fine as a line can be, never blurred.
-export const rain = (D, w, sh) => [sh.common(D, w.terrain) + inkV + `
+rain: [moving + `
 uniform float uAmount; uniform vec4 uBox; uniform int uOf; out vec2 vQ; flat out vec4 vK; out float vPx; flat out float vV;             // uBox: size of the box that travels with the visitor, and the length of a stroke
 void main() {
   vec3 h = hash3(ivec3(gl_InstanceID, uOf, 11)), k = hash3(ivec3(gl_InstanceID, uOf, 12)); vQ = vec2(0.); vK = vec4(0.); vPx = 1.; vV = 0.; gl_Position = vec4(2., 2., 2., 1.); if (k.x > uAmount) return;
@@ -197,9 +199,11 @@ void main() {
   vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1); vec3 v0 = toView(T), v1 = toView(B); if (v0.z < .35 || v1.z < .35 || cut(X)) return; vec4 c0 = proj(v0), c1 = proj(v1); vec2 s0 = c0.xy / c0.w, s1 = c1.xy / c1.w, dir = (s1 - s0) * uRes; float len = max(length(dir), 1e-3); dir /= len;
   float wide = (grey ? .5 : .66) * (.8 + .5 * h.x) * uRes.y / 900. * mix(1.25, .8, smoothstep(3., 22., d)) * mix(1., 1.7, vV); vec4 c = mix(c0, c1, q.y); c.xy += vec2(dir.y, -dir.x) / uRes * 2. * (q.x * 2. - 1.) * (wide + 1.) * c.w; gl_Position = c;
   vQ = vec2((q.x * 2. - 1.) * (wide + 1.), q.y); vPx = wide; vK = vec4((grey ? .55 : .86) * smoothstep(.4, 1.6, d) * (1. - smoothstep(box.x * .30, box.x * .5, d)) * smoothstep(20., 60., len), k.z * 40., len, k.x);
-}`, sh.common(D, w.terrain) + `
+}`, common + `
 in vec2 vQ; flat in vec4 vK; in float vPx; flat in float vV; out vec4 o;
 void main() {
   float ends = min(vQ.y, 1. - vQ.y) * vK.z, a = 1. - smoothstep(vPx - .5, vPx + .5, abs(vQ.x) + 1.2 * smoothstep(26., 0., ends) * vPx); a *= smoothstep(.13, .19, vnoise(vec2(vQ.y * vK.z * .02, vK.y)));                   // the block has not printed every bit of the line
   a *= mix(1., .55 + .45 * vnoise(vec2(vQ.y * 9., vQ.x * 2. + vK.y)), vV); o = vec4(mix(vec3(1.), mix(vec3(.16, .17, .21), vec3(.24, .36, .55), vV), a * vK.x), 1.);
-}`];
+}`],
+  };
+};
