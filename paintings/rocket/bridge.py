@@ -13,7 +13,7 @@ MAN, HULL = B([(702, 1034), (722, 1030), (738, 1044), (738, 1092), (752, 1118), 
 p.poly(BARGE, HULL, MAN); p.show_labels()
 orig = p.big.copy(); speck, _, _ = find_specks(orig, K, top=.62); yy, xx = np.mgrid[0:orig.shape[0], 0:orig.shape[1]]/K; u, v = xx/1.5355+8.5, yy/1.5355+17
 fall = ((u > 640) & (u < 840) & (v > 285) & (v < 700)) | ((u > 740) & (u < 830) & (v > 55) & (v < 150)) | ((u > 905) & (u < 975) & (v > 395) & (v < 520)); lamps = (v > 845) & (v < 1010) & ((u > 545) | (u < 260)); lb, n = nd.label(speck & (fall | lamps), np.ones((3, 3))); area = nd.sum(speck, lb, range(n+1)); ok = (area > 5) & (area < 1500); ok[0] = False; speck = ok[lb]; fallm = speck & fall
-p.big = shift_heal(orig, dilate(fallm.astype(np.uint8), 5), reach=(8, 40)); p.refresh(); sheet = []; lb, n = nd.label(dilate(fallm.astype(np.uint8), 2), np.ones((3, 3))); dE = np.linalg.norm((lab_of(orig)-lab_of(p.big))*[.7, 1, 1], axis=2)
+p.big = shift_heal(orig, dilate(fallm, 5), reach=(8, 40)); p.refresh(); sheet = []; lb, n = nd.label(dilate(fallm, 2), np.ones((3, 3))); dE = np.linalg.norm((lab_of(orig)-lab_of(p.big))*[.7, 1, 1], axis=2)
 for i, sl in enumerate(nd.find_objects(lb)):
     P = 3; y0, y1, x0, x1 = max(sl[0].start-P, 0), min(sl[0].stop+P, orig.shape[0]), max(sl[1].start-P, 0), min(sl[1].stop+P, orig.shape[1]); here = dilate(lb[y0:y1, x0:x1] == i+1, 3); e = dE[y0:y1, x0:x1]*here; top = np.percentile(e[here > 0], 92)
     a = np.clip(soften(smooth(.2, .6, e/max(top, 1)).astype(np.float32), .7), 0, 1); a[[0, -1]] = 0; a[:, [0, -1]] = 0; F = unmix(orig[y0:y1, x0:x1], p.big[y0:y1, x0:x1], a); sheet.append((F, a, [round(v/K, 2) for v in (x0, y0, x1, y1)]))
@@ -23,7 +23,7 @@ os.replace(f"{p.web}/canvas.bin.json", f"{p.web}/bridge.bin.json"); save_jpg(f"{
 m = lambda k, e=9: erode(cls == k, e) > 0; vert = np.pi/2
 p.big = no_glints(p.big)
 strips = dict(blue_sky=sweeps(p.big, K, m(SKY), 34, 190, 34, vert, 1), blue_dark=sweeps(p.big, K, m(PIER, 5), 24, 150, 32, vert, 2), blue_deck=sweeps(p.big, K, m(DECK, 7), 16, 170, 34, .06, 3), blue_far=sweeps(p.big, K, m(FAR, 5), 12, 90, 22, 0., 4), blue_water=sweeps(p.big, K, m(WATER, 7), 34, 200, 30, 0., 5))
-hull = np.zeros((H, W), np.uint8); [cv2.fillPoly(hull, [np.round(np.array(q)).astype(np.int32)], 1) for q in (MAN, HULL)]; ys, xs = np.where(hull); x0, x1, y0, y1 = [int(v) for v in (max(xs.min()-6, 0)*K, min(xs.max()+6, W)*K, (ys.min()-6)*K, (ys.max()+6)*K)]; a = soften((soften(cv2.resize(hull.astype(np.float32), (orig.shape[1], orig.shape[0])), 2.5) > .5).astype(np.float32), 1.5)[y0:y1, x0:x1]
+hull = np.zeros((H, W), np.uint8); [cv2.fillPoly(hull, [np.round(np.array(q)).astype(np.int32)], 1) for q in (MAN, HULL)]; ys, xs = np.where(hull); x0, x1, y0, y1 = [int(v) for v in (max(xs.min()-6, 0)*K, min(xs.max()+6, W)*K, (ys.min()-6)*K, (ys.max()+6)*K)]; a = soften(soften(cv2.resize(hull.astype(np.float32), (orig.shape[1], orig.shape[0])), 2.5) > .5, 1.5)[y0:y1, x0:x1]
 far = {k: [round(float(q), 1) for q in np.median(p.small[(cls == v) & np.roll(cls == v, 5, 0)], axis=0)[::-1]] for k, v in dict(sky=SKY, pier=PIER, deck=DECK, far=FAR, water=WATER).items()}; print(far)
 rowsky = [[int(v) for v in np.median(p.small[a:b][cls[a:b] == SKY], axis=0)[::-1]] for a, b in [(0, 180), (400, 600), (800, 1000), (1050, 1250)]]
 pickle.dump(dict(strips=strips, specks=sheet, barge=(orig[y0:y1, x0:x1], a, [round(v/K, 2) for v in (x0, y0, x1, y1)]), H=H, hor=hor, hw=1.13, eye=2.7, colours=far, sky=rowsky), open(f"{p.build}/bridge.pkl", "wb"), protocol=4)

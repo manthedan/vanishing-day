@@ -38,7 +38,7 @@ def trace(p, m, K=2):
         for i in range(len(xs)-1): c = (int(round((xs[i]+xs[i+1])/2*K)), int(round((ys[i]+ys[i+1])/2*K))); rr = int((r[i]+1.5)*K); cv2.circle(zone, c, rr, 1, -1); cv2.circle(zt, c, rr, float(zs[i]), -1)
     thick = dilate(dt, 45*K//2*2+1, oval=True)
     # Crowns: the thick dark clouds that are not trunk.
-    e = cv2.getStructuringElement(2, (13*K//2*2+1,)*2); op = opened(M.astype(np.uint8), 10*K+1, oval=True); crown = op & (1-dilate(zone, 5)); yy = np.arange(M.shape[0])[:, None]/K; crown[(yy > 1050)[:, 0]] = 0
+    e = cv2.getStructuringElement(2, (13*K//2*2+1,)*2); op = opened(M, 10*K+1, oval=True); crown = op & (1-dilate(zone, 5)); yy = np.arange(M.shape[0])[:, None]/K; crown[(yy > 1050)[:, 0]] = 0
     crown[~big_parts(crown, 899)] = 0; n, lb, st, _ = cv2.connectedComponentsWithStats(crown); print("crowns", n-1)
     sk = skeletonize(M) & (zone == 0) & (erode(crown, 3) == 0)
     # Follow the thin black line from fork to fork.

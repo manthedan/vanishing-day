@@ -43,14 +43,14 @@ def heal(im, m, slope0, reach, strict):                                # close e
 if __name__ == "__main__":
     im = scaled(cv2.imread(f"{D}/build/crop.png"), (W, H)); g = cv2.GaussianBlur(cv2.cvtColor(im.astype(np.float32)/255, cv2.COLOR_BGR2GRAY), (3, 3), .6)
     wide = closed(g, (1, 19)); dark = np.clip(1-g/np.maximum(wide, .04), 0, 1); yy = np.arange(H)[:, None]/S; xs = np.arange(W)/S
-    wood = (soften(cv2.medianBlur(im, 5), 1.5).max(2) < 92) & (yy > np.interp(xs, X, NB+18)[None]); wood = closed(wood.astype(np.uint8), 9); lab = cv2.cvtColor(im, cv2.COLOR_BGR2LAB); blue = cv2.blur(lab[..., 2], (9, 9)) < 112
+    wood = (soften(cv2.medianBlur(im, 5), 1.5).max(2) < 92) & (yy > np.interp(xs, X, NB+18)[None]); wood = closed(wood, 9); lab = cv2.cvtColor(im, cv2.COLOR_BGR2LAB); blue = cv2.blur(lab[..., 2], (9, 9)) < 112
     wood[(yy > np.interp(xs, X, NB+18)[None]) & blue] = 0; wood = opened(wood, 17, oval=True); cv2.imwrite(f"{D}/build/wood.png", wood*255); wood = dilate(wood, (5, 7))
     man = np.zeros((H, W), np.uint8); [cv2.fillPoly(man, [np.int32(np.array(p)*S)], 1) for p in PEOPLE]; obj = man | ((yy > np.interp(xs, X, FT-6)[None]) & (yy < np.interp(xs, X, FB+4)[None]) | (yy > np.interp(xs, X, NT-6)[None]) & (yy < np.interp(xs, X, NB+22)[None])).astype(np.uint8)
     card = np.zeros((H, W), np.uint8); [cv2.rectangle(card, (a*S, b*S), (c*S, d*S), 1, -1) for a, b, c, d in CARD]
     night = np.interp(yy, [0, 90, 200, 330, 2200, 2330], [.5, .5, .8, 1, 1, .75]); valid = (1-(wood | card)).astype(np.float32); hit = np.clip(dark/(.17*night), 0, 1).astype(np.float32)*valid; best = np.zeros((H, W), np.float32); long_ = best.copy(); ang = best.copy()
     for a in np.arange(3, 13.6, .5):
         n1, n2 = along(a, valid, 91), along(a, valid, 401); r = along(a, hit, 91)/np.maximum(n1, .35); l = along(a, hit, 401)/np.maximum(n2, .3); q = np.minimum(r, l*1.6); m = q > best; best[m] = q[m]; long_[m] = l[m]; ang[m] = a
-    murk = np.interp(yy, [150, 230, 2270, 2330], [1, 0, 0, 1]); ok = np.where(man > 0, (long_ > .70) & (best > .74), np.where(obj > 0, (long_ > .62) & (best > .66), best > .56+.27*murk)); core = ok & (dark > .055*night) & (valid > 0); core = closed(core.astype(np.uint8), (5, 1))
+    murk = np.interp(yy, [150, 230, 2270, 2330], [1, 0, 0, 1]); ok = np.where(man > 0, (long_ > .70) & (best > .74), np.where(obj > 0, (long_ > .62) & (best > .66), best > .56+.27*murk)); core = ok & (dark > .055*night) & (valid > 0); core = closed(core, (5, 1))
     n, lb, st, _ = cv2.connectedComponentsWithStats(core, connectivity=8); keep = st[:, 3] > 22; keep[0] = False; core = keep[lb].astype(np.uint8); mask = dilate(core, (3, 5)); mask[valid == 0] = 0
     slope0 = np.where((yy > np.interp(xs, X, FT-10)[None]) & (yy < np.interp(xs, X, NB+30)[None]), -.30, 0.).astype(np.float32); dry = heal(im, mask, slope0, 24., man)
     dry = heal(dry, (dilate(((closed(cv2.cvtColor(dry, 6), (1, 15)).astype(int)-cv2.cvtColor(dry, 6)) > 9).astype(np.uint8)*(best > .62)*(obj == 0)*(valid > 0).astype(np.uint8), 3)).astype(np.uint8), slope0, 24., man)

@@ -5,8 +5,8 @@ p, d = prepare(); t = grown(p, d); land = d["land"]; X, Z, H, S = heights(); T, 
 q = copy.copy(p); q.big = land.copy(); q.refresh(); q.cls = p.cls.copy(); st = q.find_strokes(layers=((36, 280, 66, 70, 20), (23, 200, 36, 50, 11)), size=1.15, thin_top=1.); k = st[:, 5].astype(int); z = np.full(len(st), 800.)
 m = k == SNOW; z[m] = z_at(st[m, 1])
 for n in LINES: m = k == n; z[m] = depth(st[m, 0], st[m, 1], n)
-m = k == SKY; edge = cv2.distanceTransform((p.cls == SKY).astype(np.uint8), cv2.DIST_L2, 5); z[m] = 800+np.minimum(edge[np.clip(st[m, 1], 0, p.H-1).astype(int), np.clip(st[m, 0], 0, p.W-1).astype(int)], 90)      # a sky stroke knows how near the mountains it lies
-g = soften(d["gone"].astype(np.float32), 6)[np.clip(st[:, 1], 0, p.H-1).astype(int), np.clip(st[:, 0], 0, p.W-1).astype(int)]; k = np.where((k > 1.5) & (g > .3), np.where(k == SNOW, 5, 6), k)      # strokes that only fill the place of a tree: 5 on the ice, 6 on the hills
+m = k == SKY; edge = cv2.distanceTransform((p.cls == SKY).astype(np.uint8), cv2.DIST_L2, 5); z[m] = 800+np.minimum(edge[p.spot(st[m, 0], st[m, 1])], 90)      # a sky stroke knows how near the mountains it lies
+g = soften(d["gone"].astype(np.float32), 6)[p.spot(st[:, 0], st[:, 1])]; k = np.where((k > 1.5) & (g > .3), np.where(k == SNOW, 5, 6), k)      # strokes that only fill the place of a tree: 5 on the ice, 6 on the hills
 p.canvas(z, k, st)
 # Strokes lifted out of the picture, to paint the rest of the world with.
 p.patched[:] = dilate(d["gone"], 7); c = p.candidates(n=120000, min_len=30, max_len=190, max_wid=20, aspect=(2.6, 14), coherence=.28, thr=9.); hill, ice, sky = c["kind"] >= 20, c["kind"] == SNOW, c["kind"] == SKY; pc = lambda m, a: np.percentile(c["L"][m], a)

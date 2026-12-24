@@ -18,15 +18,15 @@ near = sorted([(BIG[n]["base"], n, 1) for n in BIG]+[(THIN[n][2], n, 0) for n in
 for base, n, b in near:
     if b:
         q = BIG[n]; l, r = edge(q["rows"]); body = l+[(x, y) for x, y in q["foot"]]+r[::-1]; m = mask(body, *q.get("extra", []))
-        lowest = max(y for y, *_ in q["rows"]); orange = (A > 7) & (B > 20) & (np.arange(p.H)[:, None] > lowest-(180 if n in ("T1", "T2") else 60)); hug = dilate((~m).astype(np.uint8), 15) > 0      # near its edge, leaf-coloured paint is leaves
-        m &= ~(opened((orange & hug).astype(np.uint8), 3) > 0); p.cls[m] = big[n]
+        lowest = max(y for y, *_ in q["rows"]); orange = (A > 7) & (B > 20) & (np.arange(p.H)[:, None] > lowest-(180 if n in ("T1", "T2") else 60)); hug = dilate(~m, 15) > 0      # near its edge, leaf-coloured paint is leaves
+        m &= ~(opened(orange & hug, 3) > 0); p.cls[m] = big[n]
     else:
         pts, w, _ = THIN[n]; pts = np.array(pts, float); t = np.r_[0, np.cumsum(np.hypot(*np.diff(pts, axis=0).T))]; s = np.linspace(0, t[-1], int(t[-1]/2)); xs, ys = np.interp(s, t, pts[:, 0]), np.interp(s, t, pts[:, 1]); ww = np.interp(s/t[-1], np.linspace(0, 1, len(w)), w)
         p.poly(thin[n], [(a-b/2, y) for a, b, y in zip(xs, ww, ys)]+[(a+b/2, y) for a, b, y in zip(xs, ww, ys)][::-1])
 p.poly(FIRST_BIG+len(BIG), [(0,1248),(12,1252),(18,1290),(36,1330),(60,1390),(90,1440),(130,1470),(165,1495),(210,1515),(240,1535),(262,1572),(272,1601),(0,1601)]); T0 = FIRST_BIG+len(BIG)
 # leaves of the sapling, top left: light, clean greens. Dark boughs along the top.
 zone = mask([(0,0),(520,0),(520,60),(440,75),(300,120),(250,140),(160,190),(90,240),(70,270),(0,330)]); green = (A < -9) & (L > 40) & (B > 4)
-p.cls[zone & (opened(green.astype(np.uint8), 5) > 0)] = LEAVES
+p.cls[zone & (opened(green, 5) > 0)] = LEAVES
 p.poly(LEAVES, *[[(x0,y0),(x1,y1),(x1+dx,y1+7),(x0+dx,y0+7)] for (x0,y0),(x1,y1),dx in [((40,250),(82,210),4),((78,212),(146,168),4)]])
 zone = mask([(285,75),(440,62),(560,30),(790,0),(795,110),(740,100),(728,205),(662,215),(610,190),(540,180),(470,190),(350,150),(300,130)], [(915,0),(1440,0),(1442,96),(1350,104),(1240,96),(1150,100),(960,70),(915,90)], [(1130,96),(1210,96),(1220,225),(1140,215),(1100,240),(1095,180)]); dark = (soften(L, 5) < 36) & (soften(A, 5) < -3)
 p.cls[zone & dark & ~np.isin(p.cls, [LEAVES, big["T2"], thin["S2"], thin["S3"]])] = DARK
@@ -46,7 +46,7 @@ def trunk(name):
     h = EYE+(256-ys)/F*zc; o = np.argsort(h); h, c, rad = h[o], (((l+r)/2-800)/F*zc)[o], ((r-l)/2/F*zc)[o]; low = min(.3 if name in BIG else .1, h[-1]*.5); x0 = float(np.interp(low, h, c)); return dict(name=name, x=x0, z=zc, front=z0, r=float(np.interp(1.2, h, rad)), h=h, c=c-x0, rad=rad, top=float(h[-1]))
 TR = {n: trunk(n) for n in [*BIG, *THIN]}
 if __name__ == "__main__":
-    flowers_grown = dilate(flowers.astype(np.uint8), 3) > 0
+    flowers_grown = dilate(flowers, 3) > 0
     zones = dict(bell1=(1190, 960, 1332, 1601), bell2=(1332, 990, 1470, 1601), right=(1470, 1200, 1601, 1601), fern=(500, 1220, 750, 1520), tuft=(700, 1160, 850, 1262)); n = {}
     for k, (x0, y0, x1, y1) in zones.items(): m = np.zeros_like(flowers_grown); m[y0:y1, x0:x1] = flowers_grown[y0:y1, x0:x1]; n[k] = p.lift(m)
     p.heal(flowers_grown, reach=150); p.save("healed.png", p.small); st = p.find_strokes(size=1.1, thin_top=.66); x, y, kind = st[:, 0], st[:, 1], st[:, 5].astype(int); z = p.ground_z(x, y, far=35.8)

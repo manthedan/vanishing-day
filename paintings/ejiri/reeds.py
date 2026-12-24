@@ -47,7 +47,7 @@ out=np.array(out,np.float32); print('reeds',len(out),'median length',np.median(o
 # reeds behind the people and the trees: neighbours' shapes, moved into the gap, and drawn on the plate too
 pl=cv2.imread('build/plate.png'); KK=pl.shape[1]/1600; path=np.zeros((1055,1600),np.uint8)
 for P in (P1,P2,P3): cv2.fillPoly(path,[np.round(np.array(P,float)).astype(np.int32)],1)
-hs=cv2.resize(cv2.imread('build/plate_mask.png',0),(1600,1055))>40; hs[:560]=0; cv2.rectangle(hs8:=hs.astype(np.uint8),(1342,868),(1428,942),1,-1); hs=hs8>0; big=dilate(hs.astype(np.uint8), 3)>0; Lp=soften(cv2.resize(lab_of(pl)[...,1],(1600,1055)), 3)
+hs=cv2.resize(cv2.imread('build/plate_mask.png',0),(1600,1055))>40; hs[:560]=0; cv2.rectangle(hs8:=hs.astype(np.uint8),(1342,868),(1428,942),1,-1); hs=hs8>0; big=dilate(hs, 3)>0; Lp=soften(cv2.resize(lab_of(pl)[...,1],(1600,1055)), 3)
 pal=np.median(pl[int(985*KK):int(1000*KK),int(420*KK):int(540*KK)].reshape(-1,3),0); grain=pl[int(985*KK):int(1000*KK)].astype(np.float32); pf=cv2.resize(path*255,(pl.shape[1],pl.shape[0]),interpolation=cv2.INTER_CUBIC); pm=cv2.resize((big*255).astype(np.uint8),(pl.shape[1],pl.shape[0]),interpolation=cv2.INTER_CUBIC)
 al=(soften(pf, 1.2)/255.*(soften(pm, 2)/255.)); al[:int(560*KK)]=0; g0=soften(pl.astype(np.float32), 9); det=pl.astype(np.float32)-g0; det[np.abs(det).max(2)>14]=0; pl=pl*(1-al[...,None])+(pal+det)*al[...,None]
 ink_c=np.array([104,84,70],np.float32); lay=np.zeros(pl.shape[:2],np.uint8)
@@ -64,7 +64,7 @@ new=np.array(new,np.float32); print('sown behind',len(new)); out=np.vstack([out,
 for a in new:
     t=np.linspace(0,1,14)[:,None]; p0,p1,p2=a[0:2],a[2:4]*2-(a[0:2]+a[4:6])/2,a[4:6]; q=(1-t)**2*p0+2*t*(1-t)*p1+t*t*p2
     for k in range(13): cv2.line(lay,tuple(np.round(q[k]*KK*16).astype(int).tolist()),tuple(np.round(q[k+1]*KK*16).astype(int).tolist()),255,2 if k<6 else 1,cv2.LINE_AA,4)
-al=soften(lay, .7)/255.*soften((dilate(pm, 1)>128).astype(np.float32), 1.5)*.8; al[:int(560*KK)]=0; pl=pl*(1-al[...,None])+ink_c*al[...,None]
+al=soften(lay, .7)/255.*soften(dilate(pm, 1)>128, 1.5)*.8; al[:int(560*KK)]=0; pl=pl*(1-al[...,None])+ink_c*al[...,None]
 cv2.imwrite('build/plate2.png',np.clip(pl,0,255).astype(np.uint8)); cv2.imwrite('build/v_plate2.png',scaled(np.clip(pl,0,255).astype(np.uint8)[int(500*KK):], (1800,round(1800*555/1600))))
 # many lines were traced in pieces: carry each one down to a foot of its own, or it would come apart when seen from the side
 Ho=out[:,1]-out[:,5]; zz=(EYE)*F/np.maximum(out[:,1]-HOR,12); need=(.30+.22*r.random(len(out)))*F/zz*np.interp(zz,[7,9,30,90],[.5,1,1.2,1.5]); more=np.clip(need-Ho,0,None); dirx=(out[:,2]-out[:,0])/np.maximum(out[:,1]-out[:,3],2.); dirx=np.clip(dirx,-.5,.5); old=out.copy()

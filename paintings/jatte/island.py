@@ -26,7 +26,8 @@ def plan(cls):
     blob(xx.max(), 0, 1, 1, 0); add(ss(-1.2, 1.6, xx-wood_edge(zz)+(n-.5)*2.5))                                                 # the floor of the wood
     s = xx-land.shore(zz); sand = (1-ss(.35, .9, s+(n-.5)*.9))*(s > -.6)
     # the painter's own lawn, and what it says about the ground just beside it
-    y = land.HOR+land.EYE/np.maximum(zz, .1)*land.F; near = zz > 3.42; half = (785-16)/land.F*zz; cx = np.clip(xx, -half, half); px = np.clip(800+cx/np.maximum(zz, .1)*land.F, 16, 1583).astype(int); py = np.clip(y, 0, cls.shape[0]-14).astype(int); k = cls[py, px]
+    y = land.HOR+land.EYE/np.maximum(zz, .1)*land.F; near = zz > 3.42; half = (785-16)/land.F*zz; cx = np.clip(xx, -half, half)
+    px = np.clip(800+cx/np.maximum(zz, .1)*land.F, 16, 1583).astype(int); py = np.clip(y, 0, cls.shape[0]-14).astype(int); k = cls[py, px]
     ok = near & np.isin(k, (8, 9, 10, 15)); own = np.where((k == 9) | (k == 15), 1., 0.); reach = np.where(ok, 1-ss(.0, 4.5, np.abs(xx)-half+(n-.5)*3), 0); sh = sh*(1-reach)+own*reach; sand = np.where(ok & (np.abs(xx) < half), k == 10, sand)
     front = (1-ss(3.4, 4.4, np.abs(zz-2.6)+(n-.5)*1.4))*(1-ss(6, 9, np.abs(xx+.5)+(n-.5)*3)); sh = np.where(near, sh, np.maximum(sh, front))
     im = np.dstack([np.zeros_like(sh), sand, sh]); im = cv2.GaussianBlur((im*255).clip(0, 255).astype(np.uint8), (0, 0), 1.2); return im
@@ -45,6 +46,7 @@ def leaves():
     for i in range(26): z = 84+rng.uniform(0, 110); x = float(land.shore(z))+3+rng.uniform(0, 26); r = 3.6+z*.018; L.append((x, r*.85, z, r*1.1, r, r, .3+.5*rng.random()))
     for i in range(22): z = -66-rng.uniform(0, 80); x = -4+rng.uniform(0, 34); r = 4.2; L.append((x, 4.6, z, r*1.1, r, r, .3+.5*rng.random()))
     for i in range(30):                                                                                                 # the bank of Asnieres, west of the bathers
-        v = rng.uniform(-60, 130); u = -26-rng.uniform(0, 60)-max(v, 0)*.3; x, z = land.world2(u, v); r = 2.4+rng.random()*2.2; L.append((float(x), .4+r*.8, float(z), r*1.25, r, r*1.1, .4+.5*rng.random())); L.append((float(x)+rng.uniform(-3, 3), .2+r*.5, float(z)+rng.uniform(-3, 3), r*1.1, r*.7, r, .3+.5*rng.random()))
+        v = rng.uniform(-60, 130); u = -26-rng.uniform(0, 60)-max(v, 0)*.3; x, z = land.world2(u, v); r = 2.4+rng.random()*2.2
+        L.append((float(x), .4+r*.8, float(z), r*1.25, r, r*1.1, .4+.5*rng.random())); L.append((float(x)+rng.uniform(-3, 3), .2+r*.5, float(z)+rng.uniform(-3, 3), r*1.1, r*.7, r, .3+.5*rng.random()))
     for u, y, v, a, b, t in [(-16.5, 4.8, 62, 1.5, 4.6, .6), (-18.6, 3.2, 62.5, 2.2, 2.6, .7), (-21, 2.8, 62, 2.2, 2.0, .7), (-14.6, 2.4, 63, 1.0, 1.8, .5), (-13.0, 2.9, 62, 1.0, 3.0, .6), (25, 4, 112, 3.6, 5.5, .5), (30, 6, 114, 4.6, 7, .5), (36, 6.5, 113, 5, 8.6, .6), (40.5, 7.6, 111, 3.8, 9.6, .7), (44.5, 6.4, 112, 4.6, 8.8, .5), (50, 5, 113, 5, 7.4, .5), (57, 3.4, 114, 5, 5, .6), (64, 2.6, 114, 5, 4, .5)]: x, z = land.world2(u, v); L.append((float(x), y, float(z), a, b, a, t))
     return [[round(q, 2) for q in l] for l in L]

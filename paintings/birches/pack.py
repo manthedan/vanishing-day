@@ -10,5 +10,6 @@ wall = np.pad(R("wall"), ((M, M), (0, 0), (0, 0)), mode="edge"); half = lambda n
 out("wood", np.vstack([wall, np.hstack([half("boughs"), half("leaves")])]), 70)
 out("bark", R("bark"), 55)
 for f, a in (("painting.jpg", 2560),):
-    im = cv2.imread(f"{D}/painting_full.png"); im = scaled(im, (a, round(im.shape[0]*a/im.shape[1]))); cv2.imwrite(f"{W}/{f}", im, [cv2.IMWRITE_JPEG_QUALITY, 74, cv2.IMWRITE_JPEG_PROGRESSIVE, 1]); print(f, f"{os.path.getsize(f'{W}/{f}')/1e6:.2f} MB")
+    im = cv2.imread(f"{D}/painting_full.png"); im = scaled(im, (a, round(im.shape[0]*a/im.shape[1])))
+    cv2.imwrite(f"{W}/{f}", im, [cv2.IMWRITE_JPEG_QUALITY, 74, cv2.IMWRITE_JPEG_PROGRESSIVE, 1]); print(f, f"{os.path.getsize(f'{W}/{f}')/1e6:.2f} MB")
 print(f"{sum(os.path.getsize(f'{W}/{f}') for f in os.listdir(W))/1e6:.2f} MB in all", sorted(os.listdir(W)))

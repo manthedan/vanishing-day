@@ -44,7 +44,7 @@ def pack_library(p, groups, cell=(384, 64), cols=8):
         for rgb, al, l, w in strips:
             r, c = divmod(at, cols); x0, y0 = c*CW, r*CH; dh, dw = al.shape; atlas[y0:y0+CH, x0:x0+CW, :3] = cv2.copyMakeBorder(rgb, 0, CH-dh, 0, CW-dw, cv2.BORDER_REPLICATE); atlas[y0:y0+dh, x0:x0+dw, 3] = enc(al); mean = rgb.reshape(-1, 3)[al.ravel() > .5].mean(0)[::-1]
             info.append([x0, y0, dw, dh, *[round(float(t), 1) for t in mean], round(l*2, 1), round(w*2, 1)]); at += 1
-    p.atlas_img, p.atlas = atlas, dict(size=[cols*CW, rows*CH], ranges=ranges, strokes=info); al = atlas[..., 3:]/255.; p.save("library.png", scaled((128*(1-al)+atlas[..., :3]*al).astype(np.uint8), .6)); print("library", {k: v[1] for k, v in ranges.items()}, total)
+    p.atlas_img, p.atlas = atlas, dict(size=[cols*CW, rows*CH], ranges=ranges, strokes=info); p.show_library(.6); print("library", {k: v[1] for k, v in ranges.items()}, total)
 
 # ---------- the sheet of see-through pieces ----------
 class Sheet:

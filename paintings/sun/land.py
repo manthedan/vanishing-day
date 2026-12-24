@@ -34,13 +34,15 @@ def make(O, F, HOR):
     thing(8, row("cr_top"), line(col, [(505,15),(560,14.6),(629,15.6),(640,16),(706,17),(760,18.5),(860,18.5),(965,19.5)]), -2.06, 11.5, round_(1.5), .3, (col > 500) & (col < 975))
     thing(9, row("rs_top"), line(col, [(930,19),(965,21),(1042,33),(1086,39),(1165,38),(1210,34),(1247,31),(1322,28),(1400,26),(1450,25),(1525,23),(1600,22)]), -2.06, 11.5, round_(1.7), .3, col > 950)
     lhz = line(col, [(0,52),(200,54),(275,54),(315,52),(364,50),(446,46)]); thing(10, row("lh_top"), lhz, line(col, [(0,-2.4),(200,-2.6),(402,-4.1),(446,-4.6)]), 32., lambda t: ease(0, 1, t)**.55, .5, col < 452)
-    rhz = line(col, [(1116,50),(1187,48),(1247,52),(1285,55),(1326,57),(1450,60),(1600,61)]); thing(11, row("rh_top"), rhz, line(col, [(1100,-5.6),(1187,-4.6),(1300,-3.8),(1600,-3.2)]), line(col, [(1100,42),(1300,41),(1600,38)]), lambda t: ease(0, 1, t)**.5, .55, col > 1110)
+    rhz = line(col, [(1116,50),(1187,48),(1247,52),(1285,55),(1326,57),(1450,60),(1600,61)])
+    thing(11, row("rh_top"), rhz, line(col, [(1100,-5.6),(1187,-4.6),(1300,-3.8),(1600,-3.2)]), line(col, [(1100,42),(1300,41),(1600,38)]), lambda t: ease(0, 1, t)**.5, .55, col > 1110)
     H = best
     # a sheltered shelf by the water behind the left headland, where the painter could not see it: room for pines
     y_top = EYE-S(row("lh_top"))*lhz; past = np.maximum(Z-lhz, 0); steep = y_top-1.25*(np.sqrt(past*past+1.2)-np.sqrt(1.2)); shelf = np.interp(Z, [54, 62, 69, 74, 80], [-8.0, -8.35, -9.0, -10.3, -12.5])
     H = np.where((Z > lhz) & (col < 452), H+(np.maximum(np.minimum(H, steep), shelf)-H)*ease(215, 285, col), H)
     # ---------- beyond the picture ----------
-    aside = np.maximum(np.abs(X)-np.maximum(Z, 0)*800/F, 0); wild = np.maximum(ease(2, 22, aside), ease(5.5, 0, Z)*ease(0, 1, np.maximum(ease(3.5, -1, Z), ease(HW+.5, HW+4, np.abs(X)))))   # 0 in the painter's view, 1 well outside it
+    aside = np.maximum(np.abs(X)-np.maximum(Z, 0)*800/F, 0)
+    wild = np.maximum(ease(2, 22, aside), ease(5.5, 0, Z)*ease(0, 1, np.maximum(ease(3.5, -1, Z), ease(HW+.5, HW+4, np.abs(X)))))   # 0 in the painter's view, 1 well outside it
     swell = 1.5*noise(X*.045+3, Z*.045+9, 5)+.7*noise(X*.11, Z*.11, 6)+.22*noise(X*.27, Z*.27, 7); r = np.hypot(X, np.minimum(Z-4, 0))
     inland = 10*ease(16, 84, -Z)+4*ease(20, 84, np.abs(X)); coast = 62+7*noise(X*.03+7, X*0+2, 8)-9*ease(40, 90, np.abs(X)); cliff = ease(-1, 13, coast-Z); wall = 4.2*np.exp(-((coast-9-Z)/9)**2)
     P = (SEA_Y-3.5)*(1-cliff)+(.1+(swell+inland)*ease(3, 16, r)+wall)*cliff; rng = np.random.default_rng(12); placed = []
@@ -48,7 +50,8 @@ def make(O, F, HOR):
         cx, cz = rng.uniform(-92, 92), rng.uniform(-80, 48); a = rng.uniform(2.4, 9.5)
         if np.hypot(cx, min(cz-4, 0)) < a*1.7+4.5 or (cz > 0 and abs(cx) < cz*800/F+a*1.4+2) or any(np.hypot(cx-u, cz-v) < (a+b)*1.02 for u, v, b in placed): continue
         placed.append((cx, cz, a)); P = P+dome(X, Z, cx, cz, a*rng.uniform(1.1, 1.8), a, a*rng.uniform(.22, .44), rng.uniform(-.5, .5), 2.6)*cliff
-    q = P/1.25+.9*noise(X*.06+5, Z*.06+1, 31)+.25*noise(X*.21, Z*.21, 32); fr = q-np.floor(q); ledge = (ease(.30, .70, fr)-fr)*1.25*np.clip(noise(X*.075+8, Z*.075+4, 33)*1.6+.35, 0, 1)*ease(5, 12, r)      # here and there the ice broke the rock off in ledges
+    q = P/1.25+.9*noise(X*.06+5, Z*.06+1, 31)+.25*noise(X*.21, Z*.21, 32); fr = q-np.floor(q)
+    ledge = (ease(.30, .70, fr)-fr)*1.25*np.clip(noise(X*.075+8, Z*.075+4, 33)*1.6+.35, 0, 1)*ease(5, 12, r)      # here and there the ice broke the rock off in ledges
     P = P+ledge*cliff; H = H*(1-wild)+P*wild
     # the reef: from the foot of the right headland out into the sun's road
     spine = np.array([(17.5,59),(20,66),(23.5,74),(26,83),(26,92),(23,100),(18,106)], float); d = np.full(X.shape, 1e9); along = np.zeros(X.shape)
@@ -75,4 +78,5 @@ def _march(H, dx, dy, zlo, zhi, X0, Z0, S, N, eye, sea):
     return out
 def march(H, x, y, F, HOR, lo, hi, sea=-99.):
     """Depth at which the line of sight through picture point (x, y) meets the land, looking only between the depths lo and hi."""
-    x, y = np.asarray(x, float).ravel(), np.asarray(y, float).ravel(); return _march(np.asarray(H, np.float64), (x-800)/F, (HOR-y)/F, np.broadcast_to(np.asarray(lo, float), x.shape).copy(), np.broadcast_to(np.asarray(hi, float), x.shape).copy(), X0, Z0, SIZE, N, EYE, sea)
+    x, y = np.asarray(x, float).ravel(), np.asarray(y, float).ravel()
+    return _march(np.asarray(H, np.float64), (x-800)/F, (HOR-y)/F, np.broadcast_to(np.asarray(lo, float), x.shape).copy(), np.broadcast_to(np.asarray(hi, float), x.shape).copy(), X0, Z0, SIZE, N, EYE, sea)

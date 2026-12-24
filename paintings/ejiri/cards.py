@@ -77,7 +77,7 @@ for it in order:
     else: s=[y,h,0]; shelves.append(s); y+=h+GAP
     sheets[s[0]:s[0]+h,s[2]:s[2]+w]=it['img']; it['at']=(s[2],s[0],w,h); s[2]+=w+GAP
 AH=int(np.ceil(y/64)*64); sheet=sheets[:AH]; a=sheet[...,3]>0; print('sheet',AW,AH,'items',len(items)); assert AH<=4096
-sheet[...,:3]=np.where((dilate(a.astype(np.uint8), 3)>0)[...,None],sheet[...,:3],np.array([110,90,80],np.uint8)); cv2.imwrite('build/cards.png',sheet)
+sheet[...,:3]=np.where((dilate(a, 3)>0)[...,None],sheet[...,:3],np.array([110,90,80],np.uint8)); cv2.imwrite('build/cards.png',sheet)
 save_webp(f'{ROOT}/web/worlds/ejiri/cards.webp', sheet, 86, method=6, alpha_quality=92); print(os.path.getsize(f'{ROOT}/web/worlds/ejiri/cards.webp')/1e6,'MB')
 out=[]
 for it in items: x,y,w,h=it['at']; out.append({k:v for k,v in dict(name=it['name'],kind=it['kind'],box=[round(v,2) for v in it['box']],z=it.get('z') and round(it['z'],3),uv=[round(v,5) for v in ((x+.5)/AW,(y+.5)/AH,(x+w-.5)/AW,(y+h-.5)/AH)],turned=it.get('turned'),line=it.get('line'),half=it.get('half')).items() if v is not None})

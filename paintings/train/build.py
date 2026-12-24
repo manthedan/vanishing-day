@@ -81,11 +81,11 @@ def dry(pc, i, wet=.0):
 def library(groups):
     total = sum(g[1] for g in groups.values()); rows = -(-total//COLS); at = np.zeros((rows*CH, COLS*CW, 4), np.uint8); info, ranges, n = [], {}, 0; print("library", total, at.shape)
     for name, (m, want, L, W, kw) in groups.items():
-        ys, xs = np.where(erode(m.astype(np.uint8), 5)); pick = rng.choice(len(ys), min(len(ys), 2600), replace=False); got, first = [], n; sc = []
+        ys, xs = np.where(erode(m, 5)); pick = rng.choice(len(ys), min(len(ys), 2600), replace=False); got, first = [], n; sc = []
         for j in pick:
             cx, cy = xs[j], ys[j]
             if not (12 < cx < p.W-12 and 12 < cy < p.H-12): continue
-            a = float(th[cy, cx]) if kw.get("angle") is None else kw["angle"]+rng.normal(0, .12); ln, wd = L*rng.uniform(.75, 1.25), W*rng.uniform(.8, 1.25); t = np.linspace(-.42, .42, 7); px, py = np.clip(cx+np.cos(a)*t*ln, 0, p.W-1).astype(int), np.clip(cy+np.sin(a)*t*ln, 0, p.H-1).astype(int)
+            a = float(th[cy, cx]) if kw.get("angle") is None else kw["angle"]+rng.normal(0, .12); ln, wd = L*rng.uniform(.75, 1.25), W*rng.uniform(.8, 1.25); t = np.linspace(-.42, .42, 7); py, px = p.spot(cx+np.cos(a)*t*ln, cy+np.sin(a)*t*ln)
             if m[py, px].mean() < .85: continue
             c = lab[py, px]; sc.append((co[cy, cx]*kw.get("coh", 1.)-c.std(0).sum()/kw.get("calm", 14.)+rng.random()*.35, cx, cy, a, ln, wd, c[:, 0].mean()))
         if not sc: raise SystemExit('nothing for '+name)
@@ -115,7 +115,7 @@ library({
 })
 # ---------- veils: torn sheets of his sky, thin at the edges, to hang in the air. 0-11 sky, 12-19 steam, 20-23 rain ----------
 def veils(cols=4, rows=6, w=512, h=256):
-    at, mean, r = np.zeros((rows*h, cols*w, 4), np.uint8), [], np.random.default_rng(12); ok = erode(S.astype(np.uint8), 9); used = []
+    at, mean, r = np.zeros((rows*h, cols*w, 4), np.uint8), [], np.random.default_rng(12); ok = erode(S, 9); used = []
     v, u = np.mgrid[0:h, 0:w]; u, v = (u+.5)/w*2-1, (v+.5)/h*2-1
     for n in range(cols*rows):
         kind = 0 if n < 12 else 1 if n < 20 else 2; L, W = ((330, 150), (200, 100), (230, 26))[kind]; best = None

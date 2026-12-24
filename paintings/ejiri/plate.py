@@ -25,7 +25,7 @@ low=cv2.resize(s,(WW,hor//f*f),interpolation=cv2.INTER_CUBIC); hor=low.shape[0]
 res=im[:hor]-low; free=(cv2.resize(w[top],(WW,hor))>.99)&(dilate(m[:hor], 5)==0); grain=np.zeros_like(res); got=np.zeros((hor,WW),bool)
 shifts=[int(v*K) for v in (430,-330,520,610,-410,700,820,-250,930,300,200,-180,1010)]
 for sh in shifts:
-    r=np.roll(res,-sh,1); ok=np.roll(free,-sh,1); xs=np.arange(WW)+sh; ok&=((xs>=4)&(xs<WW-4))[None]; ok=erode(ok.astype(np.uint8), 5)>0; t=ok&~got; grain[t]=r[t]; got|=ok
+    r=np.roll(res,-sh,1); ok=np.roll(free,-sh,1); xs=np.arange(WW)+sh; ok&=((xs>=4)&(xs<WW-4))[None]; ok=erode(ok, 5)>0; t=ok&~got; grain[t]=r[t]; got|=ok
 print('sky grain missing',(~got&(m[:hor]>0)).sum())
 grain*=np.clip(1-np.abs(grain).mean(2,keepdims=True)/60,.3,1); a=soften(m[:hor].astype(np.float32), 1.6)[...,None]; a=np.clip(a*1.6,0,1); im[:hor]=im[:hor]*(1-a)+(low+grain)*a
 # Fuji's line and the far reeds go on behind the trees

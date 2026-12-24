@@ -23,9 +23,9 @@ def neat(pic, vans, limb, few):
     if vans: rgb = cv2.addWeighted(cv2.bilateralFilter(rgb, 9, 34, 5), .7, rgb, .3, 0); m = cv2.erode(m.astype(np.uint8), np.ones((3, 3)), iterations=1 if limb else 2) > 0
     else:
         d = np.sqrt(((lab(soften(rgb, .8))[:, :, None]-lab(PAPER[None])[0][None, None])**2).sum(3))/np.float32([40, 34, 34, 34, 22, 22, 34, 34]); d = (d[..., [0, 1, 2, 3, 6, 7]] if few else d).min(2); loose = (d < 1) & (rgb.max(2) > 112); out = ~m
-        for _ in range(0 if limb and few else 4 if limb or few else 13): out |= (dilate(out.astype(np.uint8), 3) > 0) & loose
-        m = ~out if limb and few else opened((~out).astype(np.uint8), 5, oval=True) > 0
-    m = big_parts(m, .04*m.sum()); core = erode(m.astype(np.uint8), 3)
+        for _ in range(0 if limb and few else 4 if limb or few else 13): out |= (dilate(out, 3) > 0) & loose
+        m = ~out if limb and few else opened(~out, 5, oval=True) > 0
+    m = big_parts(m, .04*m.sum()); core = erode(m, 3)
     return np.dstack([carry(rgb, core), (soften(m.astype(f32), 1.2)*255).astype(np.uint8)])
 def tidy(atlas):
     """Put the strokes of the bridge in groups by their own colour (the labels are a little loose there), and take odd ones out of the water and the far shore."""
@@ -46,7 +46,7 @@ if __name__ == "__main__":
     for n, q in parts.V_FOLK.items():
         m = poly(q["body"], grow=2); pics["v_"+n] = cutout(vg, m); hole |= m
         for j, l in enumerate(q["legs"]): m = poly(l, grow=1); pics[f"v_{n}{j}"] = cutout(vg, m); hole |= m
-    m = poly(*parts.V_SAILOR, grow=1); pics["v_sailor"] = cutout(vg, m); hole |= m; near = poly(*parts.V_RAFT, grow=5); q = soften(vg, 2).astype(int); m = near & ((q[..., 2]-q[..., 0] > 26) | poly(*parts.V_RAFT, grow=-4)); m = closed(m.astype(np.uint8), 9) > 0; pics["v_raft"] = cutout(vg, m); hole |= m
+    m = poly(*parts.V_SAILOR, grow=1); pics["v_sailor"] = cutout(vg, m); hole |= m; near = poly(*parts.V_RAFT, grow=5); q = soften(vg, 2).astype(int); m = near & ((q[..., 2]-q[..., 0] > 26) | poly(*parts.V_RAFT, grow=-4)); m = closed(m, 9) > 0; pics["v_raft"] = cutout(vg, m); hole |= m
     for n, (q, box) in pics.items():
         if n.split("_")[-1] not in ("red", "yellow", "sign", "raft"): pics[n] = (neat(q, n.startswith("v_"), n[-1].isdigit(), n == "sailor" or n.startswith("women") and n[-1].isdigit()), box)
     order = sorted(pics, key=lambda k: -pics[k][0].shape[0]); SW = 2048; x = y = row = 0; pos = {}
@@ -62,7 +62,7 @@ if __name__ == "__main__":
     filled = carry(label, label); v = np.where(hv > 0, 0, filled); vs = small(vg, 1600).astype(f32); vr = lambda k, a, b: [[float(vs[y0:y0+12][v[y0:y0+12] == k][:, c].mean())/255 if (v[y0:y0+12] == k).sum() > 60 else None for c in (2, 1, 0)] for y0 in np.linspace(a, b-13, 48).astype(int)]
     def ramp(rows): ok = [i for i, r in enumerate(rows) if r[0] is not None]; t = np.linspace(0, len(rows)-1, 1600); q = np.stack([np.interp(t, ok, [rows[i][c] for i in ok]) for c in (2, 1, 0)], 1); q = cv2.GaussianBlur(q.astype(f32)[None], (0, 0), 12, borderType=cv2.BORDER_REPLICATE); return np.repeat(np.clip(q*255+.5, 0, 255).astype(np.uint8), 2, 0)
     ramps = np.vstack([ramp(q) for q in (tones["sky"], tones["water"], tones["far"], vr(1, 0, 860), vr(3, 850, 2467), vr(2, 640, 1080))]); m = np.dstack([np.zeros_like(label), (v*32).astype(np.uint8), (label*32).astype(np.uint8)]); cv2.imwrite(WEB+"label.png", np.vstack([m, ramps]), [cv2.IMWRITE_PNG_COMPRESSION, 9])     # below the map: colours of sky (rows 0..860), water (850..2467), far shore (590..1080), then the same for his copy, two pixels each
-    vc = cv2.inpaint(small(vg, 800), scaled_hard(dilate(hole.astype(np.uint8), 9), (800, 1234)), 4, cv2.INPAINT_TELEA); hs = soften(dilate(hole.astype(np.uint8), 9).astype(f32), 2)[..., None]; vh = (vg*(1-hs)+cv2.resize(vc, (W, H))*hs).astype(np.uint8); jpg("vg.jpg", small(vh, 1800), 80)
+    vc = cv2.inpaint(small(vg, 800), scaled_hard(dilate(hole, 9), (800, 1234)), 4, cv2.INPAINT_TELEA); hs = soften(dilate(hole, 9).astype(f32), 2)[..., None]; vh = (vg*(1-hs)+cv2.resize(vc, (W, H))*hs).astype(np.uint8); jpg("vg.jpg", small(vh, 1800), 80)
     scan = cv2.imread(f"{D}/source/vangogh.jpg"); fr = scan[8:5276, 6:3836].copy(); X0, X1, Y0, Y1 = 616-6, 3176-6, 492-8, 4840-8; al = np.full(fr.shape[:2], 255, np.uint8); al[Y0:Y1, X0:X1] = 0; fr[Y0+60:Y1-60, X0+60:X1-60] = (40, 40, 60); webp("border.webp", small(np.dstack([fr, al]), 1000), 80); border = [round(v, 5) for v in (X0/fr.shape[1], Y0/fr.shape[0], X1/fr.shape[1], Y1/fr.shape[0])]; print("border opening", border, fr.shape)
     # ---------- grain: R the block's wood in the sky, G paper and speckle in the water, B the plain paper of the deck ----------
     g = cv2.cvtColor(clean, 6).astype(f32); hp = lambda a, s: a-soften(a, s); lum = lambda a, s: hp(a, s)/np.maximum(soften(a, s), 12)

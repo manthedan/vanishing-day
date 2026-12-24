@@ -14,7 +14,7 @@ def course():
     s = np.r_[0, np.cumsum(np.hypot(*np.diff(q[:, :2], axis=0).T))]; n = 2400; g = np.linspace(0, s[-1], n); q = np.stack([np.interp(g, s, q[:, i]) for i in range(3)], 1); at = lambda i: float(np.argmin(np.hypot(*(q[:n*3//4, :2]-P[i, :2]).T)))/(n-1); return q, s[-1], at(JOIN), at(REST)
 def square(p, q, x0, z0, size):
     X, Z = np.meshgrid(x0+(np.arange(N)+.5)*size/N, z0+(np.arange(N)+.5)*size/N); t = cKDTree(q[:, :2]); pts = np.stack([X.ravel(), Z.ravel()], 1); d, i = t.query(pts, k=24, workers=2); e = (q[i, 2]-d); j = np.argmax(e, 1); r = np.arange(len(pts)); mask = (e[r, j] > 0).reshape(N, N); near = i[r, j]
-    zz = np.maximum(Z, .1); px, py = 800+X/zz*p.F, p.hor+p.eye/zz*p.F; seen = (Z > p.ZC) & (px >= 0) & (px < 1599) & (py < p.H-1) & (Z < 235); lab = p.cls[np.clip(py, 0, p.H-1).astype(int), np.clip(px, 0, 1599).astype(int)]; seen &= lab >= STILL; mask = np.where(seen, lab == BAND, mask)
+    zz = np.maximum(Z, .1); px, py = 800+X/zz*p.F, p.hor+p.eye/zz*p.F; seen = (Z > p.ZC) & (px >= 0) & (px < 1599) & (py < p.H-1) & (Z < 235); lab = p.cls[p.spot(px, py)]; seen &= lab >= STILL; mask = np.where(seen, lab == BAND, mask)
     dt = lambda m: cv2.distanceTransform(m.astype(np.uint8), cv2.DIST_L2, 5); sd = np.where(mask, dt(mask)-.5, .5-dt(~mask))*size/N; sd = gf(sd, 1.1); wob = gf(np.random.default_rng(3).normal(size=(N, N)), 7/size*N, mode='wrap'); sd = sd+wob/wob.std()*smooth(80, 170, Z)*2.6; d = np.gradient(q[:, :2], axis=0); a = np.arctan2(d[:, 1], d[:, 0]); c2, s2 = [gf(f(2*a)[near].reshape(N, N), 5) for f in (np.cos, np.sin)]; m = np.hypot(c2, s2)+1e-6
     return X, Z, sd, c2/m, s2/m, near.reshape(N, N)/(len(q)-1)
 if __name__ == "__main__":

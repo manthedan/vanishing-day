@@ -75,7 +75,7 @@ q0 = [*at(1448, 425, 3.98), .66, .70, -.14, .34, .2]; best = min((minimize(miss,
 CP, CU = outline(PAR); fr = CP[:, 2]; q = kind == PARASOL; dd, jj = cKDTree(CU).query(np.stack([x[q], y[q]], 1), k=6); z[q] = np.where(dd < 9, fr[jj], 9).min(1); z[q & (z > 8)] = PAR[2]; z[q] -= .012
 chk = p.small.copy(); [cv2.circle(chk, (int(a), int(b)), 1, (0, 0, 255), -1) for a, b in CU]; gx, gy = np.meshgrid(np.arange(1255, 1600, 3.), np.arange(335, 825, 3.)); gx, gy = gx.ravel(), gy.ravel(); gd = np.stack([(gx-800)/p.F, (p.hor-gy)/p.F, np.ones(len(gx))], 1); gt, gk = fig.trace(PARTS, np.array([0, p.eye, 0]), gd); [cv2.circle(chk, (int(a), int(b)), 1, (int(k*70) % 256, int(k*140) % 256, 255-int(k*40) % 256), -1) for a, b, t, k in zip(gx, gy, gt, gk) if t < 9]; p.save("model.png", np.hstack([chk[300:, 1200:], p.small[300:, 1200:]]))
 def clear_of_her(st):                                                   # a stroke of sky that runs in under her hair would carry a dark edge away with it: end it where she begins
-    her = dilate(np.isin(p.cls, (EDMA, PARASOL)).astype(np.uint8), 5) > 0; st = st.copy(); n = 0
+    her = dilate(np.isin(p.cls, (EDMA, PARASOL)), 5) > 0; st = st.copy(); n = 0
     wall = [dilate(p.cls == WALL, d, oval=True) > 0 for d in (9, 15, 23, 35)]; ends = lambda i: wall[i*7 % 4]        # and her water ends, unevenly, before the dark edge of the parapet
     wet = (kind == WATER) & (y > 540) & (x > 380) & (x < 1420)
     for i in np.where((~np.isin(kind, (EDMA, PARASOL)) & (x > 1200) & (y > 300) & (y < 840)) | wet)[0]:
@@ -119,7 +119,7 @@ full = p.full; clean = closed(full, 7, oval=True); wt = np.clip((grey(soften(ful
 c = p.candidates(n=110000, min_len=30, max_len=190, max_wid=26, aspect=(2.4, 10), coherence=.25, thr=11.); k, L, a, b, cx, cy = c["kind"], c["L"], c["a"], c["b"], c["x"], c["y"]; is_ = lambda *v: np.isin(k, v); flat = (c["ang"] < 35) | (c["ang"] > 145)
 lv, wv, th_ = c["len"], c["wid"], np.radians(-c["ang"]); clear = np.ones(len(k), bool); lum0 = cv2.cvtColor(p.small, cv2.COLOR_BGR2GRAY)          # no scrap of mast or roof in a stroke of sky or water
 for t in np.linspace(-.6, .6, 9):
-    for v in (-.9, -.45, 0, .45, .9): X, Y = np.clip(cx+np.cos(th_)*t*lv-np.sin(th_)*v*wv, 0, p.W-1).astype(int), np.clip(cy+np.sin(th_)*t*lv+np.cos(th_)*v*wv, 0, p.H-1).astype(int); clear &= (p.cls[Y, X] == k) & (lum0[Y, X] > lum0[cy.astype(int).clip(0, p.H-1), cx.astype(int).clip(0, p.W-1)].astype(float)*.86)
+    for v in (-.9, -.45, 0, .45, .9): Y, X = p.spot(cx+np.cos(th_)*t*lv-np.sin(th_)*v*wv, cy+np.sin(th_)*t*lv+np.cos(th_)*v*wv); clear &= (p.cls[Y, X] == k) & (lum0[Y, X] > lum0[cy.astype(int).clip(0, p.H-1), cx.astype(int).clip(0, p.W-1)].astype(float)*.86)
 SKY_ = is_(SKY) & clear & flat; WATER_ = is_(WATER) & clear & flat; print("clean strokes of sky and water", SKY_.sum(), WATER_.sum())
 p.library({"sky_light": (SKY_ & (L > 84), 36), "sky_blue": (SKY_ & (b < 6) & (cy < 420), 40), "sky_warm": (SKY_ & (b > 8) & (L < 86), 30),
   "water_light": (WATER_ & (L > 78), 32), "water_blue": (WATER_ & (b < 4), 32), "water_warm": (is_(WATER) & (L < 72) & (b > 6), 26),
@@ -136,7 +136,7 @@ def lay(parts, per, L, colour, seed=3):
     P, N, K = fig.skin_points(parts, per, seed); rng = np.random.default_rng(seed); names = [parts[i][0] for i in K]; out = []
     for v, n, name in zip(P, N, names): r = colour(name, v, n, rng); down = np.array(r[2] if len(r) > 2 and r[2] is not None else (0, -1, 0), float); d = down-n*(down@n); d = d/np.linalg.norm(d) if np.linalg.norm(d) > .15 else np.cross(n, [0, 0, 1.]); ll = (L[name] if name in L else L["*"])*rng.uniform(.7, 1.35); out.append([*[round(float(q), 3) for q in v], *[round(float(q), 2) for q in n], *[round(float(q), 2) for q in d], round(float(ll), 3), *[int(np.clip(q, 0, 255)) for q in r[0]], r[1], int(name in ("arm", "palm"))])
     return out
-SUN = np.array([-.45, .62, -.64]); SUN = SUN/np.linalg.norm(SUN); soft = soften(p.small, 2.5)[..., ::-1]; own = p.cls == EDMA; own = erode(own.astype(np.uint8), 5) > 0
+SUN = np.array([-.45, .62, -.64]); SUN = SUN/np.linalg.norm(SUN); soft = soften(p.small, 2.5)[..., ::-1]; own = p.cls == EDMA; own = erode(own, 5) > 0
 BASE = dict(face=(168, 118, 88), skin=(186, 140, 108), hair=(52, 40, 34), shawl=(196, 198, 206), dress=(214, 208, 204), sleeve=(210, 186, 178), cuff=(236, 224, 204), hand=(170, 112, 70), skirt=(226, 220, 206), flounce=(232, 226, 210), shoe=(40, 34, 32))
 GROUPS = dict(face="warm", skin="warm", hair="dark", shawl="dress", dress="dress", sleeve="dress", cuff="white", hand="warm", skirt="dress", flounce="white", shoe="dark")
 def edma_colour(name, v, n, rng):

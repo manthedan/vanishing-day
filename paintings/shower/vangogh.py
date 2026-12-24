@@ -17,6 +17,7 @@ for (x, t, b), p in zip(near, [0]+NP+[1600]): P += [((vx(x), vy(t)), (p, np.inte
 src = np.array([a for a, _ in P], float); dst = np.array([b for _, b in P], float); src[dst[:, 0] == 0, 0] += 18; src[dst[:, 0] == W, 0] -= 16; src[dst[:, 1] == 0, 1] += 16; src[dst[:, 1] == H, 1] -= 20      # a finger inside his red edge
 if __name__ == "__main__":
     im = cv2.imread(f"{D}/source/vangogh.jpg"); f = RBFInterpolator(dst/1000, src, kernel="thin_plate_spline", smoothing=2e-4); r = np.hypot(*(f(dst/1000)-src).T); print("landmarks", len(P), "left over (his pixels)", r.mean().round(1), r.max().round(1))
-    gx, gy = np.meshgrid(np.arange(0, W+20, 20.), np.arange(0, H+20, 20.)); g = f(np.stack([gx.ravel(), gy.ravel()], 1)/1000).reshape(*gx.shape, 2).astype(np.float32); big = cv2.resize(g, None, fx=20*S, fy=20*S, interpolation=cv2.INTER_CUBIC); o = 10*S; big = big[o:o+H*S, o:o+W*S]
+    gx, gy = np.meshgrid(np.arange(0, W+20, 20.), np.arange(0, H+20, 20.)); g = f(np.stack([gx.ravel(), gy.ravel()], 1)/1000).reshape(*gx.shape, 2).astype(np.float32)
+    big = cv2.resize(g, None, fx=20*S, fy=20*S, interpolation=cv2.INTER_CUBIC); o = 10*S; big = big[o:o+H*S, o:o+W*S]
     out = cv2.remap(im, big[..., 0]+OX, big[..., 1]+OY, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); cv2.imwrite(f"{D}/build/vg.png", out)
     a = scaled(out, (W//2, H//2)); b = scaled(cv2.imread(f"{D}/build/base.png"), (W//2, H//2)); cv2.imwrite(f"{D}/look/reg.png", np.hstack([a, cv2.addWeighted(a, .5, b, .5, 0)]))

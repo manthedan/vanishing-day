@@ -39,7 +39,7 @@ Z[mask(DARK)] = np.minimum(Z[mask(DARK)], 23.5); hedge = (p.cls == LIGHT) & (xx 
 Z[mask(SKY)] = 600.; Z[mask(TREE) & (xx < 124)] = 48.; Z[mask(TREE) & (xx >= 124)] = 57.; Z[mask(HOUSE) & (xx < 800)] = 51.; Z[mask(HOUSE) & (xx > 800)] = 53.4; Z[mask(WALL)] = 34.
 st = p.find_strokes(size=1.2, seed=3); si, sj = np.clip(st[:, 1].astype(int), 0, p.H-1), np.clip(st[:, 0].astype(int), 0, p.W-1); kind = st[:, 5].astype(int); ink = dilate(p.cls != SKY, 9); edge_ = np.zeros(len(st), bool)      # sky strokes that carry a bit of the church's outline: they go as soon as you step aside (kind 2)
 for u in (-.5, -.25, 0, .25, .5):
-    for v in (-.5, 0, .5): c_, s_ = np.cos(st[:, 2]), np.sin(st[:, 2]); a_, b_ = u*st[:, 3], v*st[:, 4]; edge_ |= ink[np.clip(st[:, 1]+a_*s_+b_*c_, 0, p.H-1).astype(int), np.clip(st[:, 0]+a_*c_-b_*s_, 0, p.W-1).astype(int)] > 0
+    for v in (-.5, 0, .5): c_, s_ = np.cos(st[:, 2]), np.sin(st[:, 2]); a_, b_ = u*st[:, 3], v*st[:, 4]; edge_ |= ink[p.spot(st[:, 0]+a_*c_-b_*s_, st[:, 1]+a_*s_+b_*c_)] > 0
 at_ = Z[si, sj]; near_ = ndimage.distance_transform_edt(p.cls == SKY, return_distances=False, return_indices=True); at_[(kind == SKY) & edge_] = Z[near_[0], near_[1]][si, sj][(kind == SKY) & edge_]*1.01      # the bits of outline hang at the depth of what they outline
 far_ = cv2.distanceTransform((p.cls == SKY).astype(np.uint8), cv2.DIST_L2, 5); far_[1250:] = 0; edge_ |= far_[si, sj] - .4*st[:, 3] < 14+70*np.random.default_rng(8).random(len(st))**1.4      # and more of them, raggedly, or the church would leave its outline in the sky
 kind[(kind == SKY) & edge_] = 2; print("sky strokes that touch something:", (kind == 2).sum(), "of", (kind < 3).sum()); p.canvas(at_, kind); np.save(f"{p.build}/Z.npy", Z)
@@ -68,7 +68,7 @@ for name, parts in {"wheat_gold": (("wheat_up", 24), ("wheat_broad", 10)), "whea
     for i in (fa["ranges"][q][0]+j for q, n in parts for j in range(n)): r_, c_ = divmod(len(third[1]["strokes"]), 8); x, y = fa["strokes"][i][:2]; third[0][r_*80:r_*80+80, c_*512:c_*512+512] = fi[y:y+80, x:x+512]; third[1]["strokes"].append([c_*512, r_*80, *fa["strokes"][i][2:]])
 sheets = [first, second, third]; at = {"size": [4096, sum(i.shape[0] for i, _ in sheets)], "ranges": {}, "strokes": []}; y = 0
 for img, A in sheets: at["ranges"].update({n: [r[0]+len(at["strokes"]), r[1]] for n, r in A["ranges"].items()}); at["strokes"] += [[s[0], s[1]+y, *s[2:]] for s in A["strokes"]]; y += img.shape[0]
-p.atlas_img, p.atlas = np.vstack([i for i, _ in sheets]), at; al = p.atlas_img[..., 3:]/255.; p.save("library.png", scaled((128*(1-al)+p.atlas_img[..., :3]*al).astype(np.uint8), .42)); print("library", len(at["strokes"]), "strokes", at["size"])
+p.atlas_img, p.atlas = np.vstack([i for i, _ in sheets]), at; p.show_library(); print("library", len(at["strokes"]), "strokes", at["size"])
 if "library" in sys.argv: sys.exit()
 
 # ---------- the sky ----------
@@ -82,20 +82,20 @@ def swirl(AZ, EL):
 AZ, EL = p.sky_dirs(); psi, ring = swirl(AZ, EL); gy, gx = np.gradient(gaussian_filter(np.hstack([psi]*3), 2.)); W_ = AZ.shape[1]; gx, gy = gx[:, W_:2*W_]/np.maximum(np.cos(EL), .2), gy[:, W_:2*W_]; turn = np.arctan2(-gy, gx)+np.pi/2
 def colour(AZ, EL): e = np.degrees(EL); r = np.interp(e, [-6, 2, 10, 22, 40, 62, 90], [.86, .84, .74, .55, .36, .24, .16])+.17*ring+.09*p.noise3(heading(AZ, EL), 9., 3)+.06*np.sin(psi*38); return pal[(np.clip(r, 0, 1)*255).astype(int)]
 p.sky(colour=colour, angle=lambda AZ, EL: turn, hold=26., blur=6)
-clear = erode(mask(SKY).astype(np.uint8), 13).astype(np.float32); full = sum(soften(p.small.astype(np.float32)*clear[..., None], q)*w for q, w in ((14, 1.), (50, .02), (160, .0004)))/sum(soften(clear, q)*w for q, w in ((14, 1.), (50, .02), (160, .0004)))[..., None]; full = np.nan_to_num(full, nan=120.)      # the sky with nothing standing in it
+clear = erode(mask(SKY), 13).astype(np.float32); full = sum(soften(p.small.astype(np.float32)*clear[..., None], q)*w for q, w in ((14, 1.), (50, .02), (160, .0004)))/sum(soften(clear, q)*w for q, w in ((14, 1.), (50, .02), (160, .0004)))[..., None]; full = np.nan_to_num(full, nan=120.)      # the sky with nothing standing in it
 sky_ = cv2.imread(f"{p.web}/sky.png"); D_ = np.cos(EL)*np.cos(AZ); u, v = 800+np.cos(EL)*np.sin(AZ)/np.maximum(D_, .01)*p.F, p.hor-np.sin(EL)/np.maximum(D_, .01)*p.F; q = cv2.remap(full.astype(np.float32), u.astype(np.float32), v.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); t = ((D_ > .2) & (u > 0) & (u < p.W) & (v > 0) & (v < p.hor+120)).astype(np.float32); sky_[:256] = sky_[:256]*(1-t[..., None])+q*t[..., None]
 # round his canvas the strokes run as his do, but only where his sky reaches its edge; where a tree or a roof does, the whorls simply run on, or the sky would break off along a line there
 m = gaussian_filter(carry(cv2.remap(clear, u.astype(np.float32), v.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE), t), 4)[..., None]
 way = np.dstack([0*turn, np.sin(2*turn), np.cos(2*turn)])*(1-m)+(sky_[256:]/127.5-1)*m; way /= np.hypot(way[..., 1:2], way[..., 2:3])+1e-6; sky_[256:] = np.dstack([sky_[256:, :, 0], enc(way[..., 1], -1, 1), enc(way[..., 2], -1, 1)]); cv2.imwrite(f"{p.web}/sky.png", sky_)
 
 # ---------- the ground plan ----------
-g = Map(-72, -58, 172); h = height(g.X, g.Z); near = np.maximum(g.Z, .1); u, v = p.px(g.X, h, near); view = (g.Z > p.ZC) & (u > 0) & (u < p.W-1) & (v > 0) & (v < p.H-1); iu, iv = np.clip(u, 0, p.W-1).astype(int), np.clip(v, 0, p.H-1).astype(int)
+g = Map(-72, -58, 172); h = height(g.X, g.Z); near = np.maximum(g.Z, .1); u, v = p.px(g.X, h, near); view = (g.Z > p.ZC) & (u > 0) & (u < p.W-1) & (v > 0) & (v < p.H-1); iv, iu = p.spot(u, v)
 cl = np.where(view, p.cls[iv, iu], 0); seen = np.isin(cl, GROUND) & (Z[iv, iu] > near*.93) & (Z[iv, iu] < near*1.07)
 WAYS = dict(road=([(.8, 7), (.8, 3), (.3, -3), (-1.2, -12), (-1.6, -22), (.2, -33), (-1.5, -45), (-7, -57)], 1.95), left=([(.4, 5.5), (-1.6, 8), (-3.6, 10.8), (-5.6, 14.2), (-7.3, 17.6), (-9.3, 21.5), (-10.2, 27), (-8.8, 33), (-5.4, 39.5), (-.5, 45.5), (5.5, 51), (12, 54)], 1.15),
     right=([(1.4, 6.5), (2.6, 9), (4.4, 12), (5.9, 14.5), (8, 17.7), (10.3, 21.8), (13.6, 27), (17.4, 32.5), (20, 38), (20.8, 44), (19, 49.5), (15.5, 53)], 1.15), limb=([(-7.3, 17.6), (-10, 18.8), (-16, 19.5), (-26, 21), (-38, 20), (-52, 16)], .95), lane=([(13.6, 53.4), (15, 60), (16.5, 68), (19.5, 77), (21.7, 84), (22, 90), (22, 99), (22, 106.6)], 1.3), join=([(5.5, 51), (12, 54), (15.5, 53)], 1.6), door=([(14.15, 47.5), (13.7, 50.4), (13.6, 53.6)], .8))
 sd, tx, tz, each = np.full(h.shape, 1e9), 0*h, 0*h+1, {}
 for n, (q, half) in WAYS.items(): d, x, z_ = g.line(q, half); each[n] = d; m = d < sd; sd[m], tx[m], tz[m] = d[m], x[m], z_[m]
-yard = g.shape([(11.2, 90.4), (33.2, 90.4), (33., 110), (11., 110)]); path = np.where(seen, cl == PATH, sd < 0) & (~yard | (sd < 0)); path = soften(path.astype(np.float32), 1.6) > .5; way = g.distance(path); th = np.arctan2(tx, tz); c2_, s2_ = [soften(q.astype(np.float32), 3) for q in (np.cos(2*th), np.sin(2*th))]; r = np.hypot(c2_, s2_)+1e-6
+yard = g.shape([(11.2, 90.4), (33.2, 90.4), (33., 110), (11., 110)]); path = np.where(seen, cl == PATH, sd < 0) & (~yard | (sd < 0)); path = soften(path, 1.6) > .5; way = g.distance(path); th = np.arctan2(tx, tz); c2_, s2_ = [soften(q.astype(np.float32), 3) for q in (np.cos(2*th), np.sin(2*th))]; r = np.hypot(c2_, s2_)+1e-6
 church = g.shape(*land.PLAN); body = g.shape(*land.PLAN, *land.SOLID); TREES = [(-21.6, 48., 3.6, 8.4), (-21.8, 63., 2.9, 9.6), (-30.5, 51., 3.4, 8.), (-39., 38., 3.8, 9.), (-27., 27.5, 2.2, 5.), (-37., 58., 3.6, 8.6), (37.5, 58., 3.6, 9.), (42., 38., 3.8, 8.6), (24.5, 19., 2.3, 5.4), (-17.5, -4., 3.2, 7.6), (-19., -34., 3.6, 8.6), (16.5, -16., 3.2, 7.8), (18., -46., 3.8, 9.), (-5.8, -52., 3., 7.6), (21., 2., 3., 7.), (30.4, 106.6, 1.5, 5.6)]
 for x, z_, *_ in TREES: body |= np.hypot(g.X-x, g.Z-z_) < .3
 for x in (20.9, 22.2): body |= (np.abs(g.X-x) < .35) & (np.abs(g.Z-109.) < .3)
@@ -109,7 +109,7 @@ pic = np.zeros((*h.shape, 3), np.uint8); pic[:] = (90, 200, 170); pic[dark > .5]
 
 # the sand's short dashes, laid like bricks in rows across the way: place, direction, brown or olive
 from scipy.interpolate import splprep, splev
-look = lambda a, x, z: g.look(a, np.asarray(x), np.asarray(z)); rg, bricks = np.random.default_rng(8), []; owner = np.argmin(np.stack(list(each.values())), 0); way_ = soften(way.astype(np.float32), 1.)
+look = lambda a, x, z: g.look(a, np.asarray(x), np.asarray(z)); rg, bricks = np.random.default_rng(8), []; owner = np.argmin(np.stack(list(each.values())), 0); way_ = soften(way, 1.)
 for i_, (n, (q, half)) in enumerate(WAYS.items()):
     tck = splprep(np.array(q, float).T, s=0, k=min(3, len(q)-1))[0]; e = np.linspace(0, 1, 4000); c_ = np.array(splev(e, tck)).T; d_ = np.gradient(c_, axis=0); l_ = np.r_[0, np.cumsum(np.hypot(*np.diff(c_, axis=0).T))]; d_ /= np.linalg.norm(d_, axis=1, keepdims=True); S = np.arange(0, l_[-1], .46); T = np.arange(-6, 6, .155)
     for k_, s_ in enumerate(S):

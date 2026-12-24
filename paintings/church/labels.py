@@ -23,6 +23,6 @@ def label(p):
     # settle the edge against the sky by colour: his sky is a blue of middling lightness; outlines are near black, stone is pale or warm
     lab = lab_of(soften(p.small, 1.3)); L, a, b = lab[..., 0], lab[..., 1], lab[..., 2]; sky = p.cls == SKY; edge = cv2.morphologyEx(sky.astype(np.uint8), cv2.MORPH_GRADIENT, np.ones((25, 25), np.uint8)) > 0
     blue = (b < -37) & (L > 24) & (L < 60); low = np.arange(p.H)[:, None] > 1085; right = np.arange(p.W)[None] > 1540; blue &= ~(low & right)                              # the blue tiles of the house on the right are not sky
-    new = np.where(edge, blue, sky); new = opened(new.astype(np.uint8), 5, oval=True); new = closed(new, 5, oval=True)
+    new = np.where(edge, blue, sky); new = opened(new, 5, oval=True); new = closed(new, 5, oval=True)
     new = big_parts(new, 1200); new = ~big_parts(~new, 1200)
     _, near = cv2.distanceTransformWithLabels((sky | new).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); ys, xs = np.where(~(sky | new)); lut = np.zeros(near.max()+1, np.uint8); lut[near[ys, xs]] = p.cls[ys, xs]; p.cls[:] = np.where(new, SKY, np.where(sky, lut[near], p.cls))

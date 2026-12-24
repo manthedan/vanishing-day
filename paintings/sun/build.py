@@ -22,7 +22,7 @@ p.poly(LD, ld_top+[(521,862),(0,862)]); p.poly(RS, rs_top+[(1600,862),(930,862),
 lab = lab_of(soften(p.small, 1.2)); loose = np.zeros((H, W), np.uint8)
 for q in ([(968,625),(1000,605),(1040,605),(1066,640),(1080,632),(1128,630),(1140,655),(1165,648),(1190,680),(1218,705),(1216,745),(1195,772),(1180,862),(1090,862),(1070,790),(1000,785),(995,735),(965,690)], [(1240,730),(1262,718),(1310,722),(1322,742),(1312,775),(1275,850),(1262,862),(1170,862),(1180,820),(1210,830),(1238,800)], [(850,770),(870,752),(915,752),(935,775),(935,800),(960,820),(960,862),(862,862),(850,800)]): cv2.fillPoly(loose, [np.array(q, np.int32)], 1)
 green = ((lab[..., 1] < -3) & (lab[..., 2] > 9) | (lab[..., 2] > 45) | (lab[..., 1] < -14)) & (loose > 0)
-green = closed(green.astype(np.uint8), 15, oval=True); green = opened(green, 9, oval=True) & loose
+green = closed(green, 15, oval=True); green = opened(green, 9, oval=True) & loose
 p.cls[green > 0] = TREE
 #--
 p.show_labels()
@@ -95,7 +95,7 @@ for name, (first, n) in p.atlas["ranges"].items():                # a cut that c
     for j, i in enumerate(np.where(bad)[0]): p.atlas["strokes"][first+i] = list(sl_[fine[j % len(fine)]])
 def patches(name, mask, want, cw=300, ch=78, span=(95, 25), seed=1):
     """Pieces of thin, streaky colour with a brush's ragged outline, cut from quiet parts of the picture."""
-    rng = np.random.default_rng(seed); f = p.full.shape[1]/1600; ys, xs = np.where(erode(mask.astype(np.uint8), 9) > 0); best = []; L0 = lab_of(soften(p.small, 1.)); gx_ = np.abs(cv2.Sobel(L0[..., 0], cv2.CV_32F, 1, 0))+np.abs(cv2.Sobel(L0[..., 0], cv2.CV_32F, 0, 1)); busy = cv2.blur(gx_, (31, 31))
+    rng = np.random.default_rng(seed); f = p.full.shape[1]/1600; ys, xs = np.where(erode(mask, 9) > 0); best = []; L0 = lab_of(soften(p.small, 1.)); gx_ = np.abs(cv2.Sobel(L0[..., 0], cv2.CV_32F, 1, 0))+np.abs(cv2.Sobel(L0[..., 0], cv2.CV_32F, 0, 1)); busy = cv2.blur(gx_, (31, 31))
     for i in rng.choice(len(ys), 900): best.append((busy[ys[i], xs[i]]*(1+.3*rng.random()), xs[i], ys[i], rng.uniform(0, np.pi)))
     got = []; best.sort()
     for b, x, y, a in best:
@@ -116,7 +116,7 @@ cells = []
 for i, (name, m) in enumerate(w1.items()): o = patches(name, m, 14, seed=i+3); p.atlas["ranges"][name] = [at+len(cells), len(o)]; cells += o; print(" ", name, len(o))
 need = -(-(at+len(cells))//8); big = np.zeros((need*ch, 8*cw, 4), np.uint8); big[:p.atlas_img.shape[0]] = p.atlas_img[:need*ch]
 for i, (im, al) in enumerate(cells): r, c = divmod(at+i, 8); hh, ww = al.shape; big[r*ch:(r+1)*ch, c*cw:(c+1)*cw, :3] = cv2.copyMakeBorder(im, 0, ch-hh, 0, cw-ww, cv2.BORDER_REPLICATE); big[r*ch:r*ch+hh, c*cw:c*cw+ww, 3] = enc(al); p.atlas["strokes"].append([c*cw, r*ch, ww, hh, *[round(float(t), 1) for t in im[al > .5].mean(0)[::-1]], float(ww), float(hh)])
-p.atlas_img = big; p.atlas["size"] = [big.shape[1], big.shape[0]]; al = big[..., 3:]/255.; p.save("library.png", scaled((128*(1-al)+big[..., :3]*al).astype(np.uint8), .42)); print("library", len(p.atlas["strokes"]))
+p.atlas_img = big; p.atlas["size"] = [big.shape[1], big.shape[0]]; p.show_library(); print("library", len(p.atlas["strokes"]))
 
 # ---------- the ground plan ----------
 from scipy.ndimage import gaussian_filter, label as components

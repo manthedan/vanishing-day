@@ -101,7 +101,7 @@ cl[on] = YELLOW; cl[on & (wob(7., 9) > 1.1)] = PALE; cl[on & (Z > 27) & (wob(5.,
 k = X-(3.1+.45*wob(4., 11)); cl[street & (k > 0)] = ROSE; cl[street & (np.abs(k) < .3) & (wob(11., 12) > -.4)] = PALE; cl[street & (X < -1.4+1.1*wob(1.9, 13)+1.2*np.sin(Z*.55))] = SHADOW; cl[street & (Z > 17) & (X < 2.4)] = SHADOW
 dirx[on | verge], dirz[on | verge] = tx[on | verge], tz[on | verge]
 # where the painter saw the ground, his own colours decide
-x2, y2 = p.px(X, Y, np.maximum(Z, .1)); see = (Z > 3.3) & (Z < 19) & (x2 > 1) & (x2 < 1598) & (y2 > 1) & (y2 < p.H-2); xi, yi = np.clip(x2, 0, 1599).astype(int), np.clip(y2, 0, p.H-1).astype(int); see &= p.cls[yi, xi] == STREET; soft = lab_of(soften(p.small, 5))[yi, xi]
+x2, y2 = p.px(X, Y, np.maximum(Z, .1)); see = (Z > 3.3) & (Z < 19) & (x2 > 1) & (x2 < 1598) & (y2 > 1) & (y2 < p.H-2); yi, xi = p.spot(x2, y2); see &= p.cls[yi, xi] == STREET; soft = lab_of(soften(p.small, 5))[yi, xi]
 ref = {YELLOW: (74, 2, 42), ROSE: (58, 24, 14), SHADOW: (18, 6, -18), PALE: (84, 2, 16), GREEN: (34, -12, 6), OCHRE: (56, 10, 36), VIOLET: (40, 10, 4), LINE: (14, 4, 2), REDDISH: (44, 34, 22)}; keys = np.array(list(ref)); near = keys[np.argmin(((soft[..., None, :]-np.array(list(ref.values()), float))**2).sum(-1), -1)]; cl = np.where(see, near, cl)
 g.write(p, [(cl*16+np.clip(np.round(np.abs(sd)*4), 0, 15))/255., np.sin(2*np.arctan2(dirz, dirx))*.5+.5, np.cos(2*np.arctan2(dirz, dirx))*.5+.5])
 save_jpg(f"{p.web}/small.jpg", scaled(p.small, (480, round(480*p.H/p.W))), 90)     # for the colours of the invented bricks

@@ -14,9 +14,9 @@ def low(img, ok, s):                                             # blur that onl
 def borrow(im, hole, dx, dy, s=30, pad=160):                     # fill a hole with the print's own colour field from (dx, dy) further on, brought to the tone of the surroundings
     ys, xs = np.where(hole); y0, y1, x0, x1 = max(ys.min()-pad, 0), min(ys.max()+pad, H), max(xs.min()-pad, 0), min(xs.max()+pad, W)
     a = im[y0:y1, x0:x1].astype(f32); h = hole[y0:y1, x0:x1]; yy, xx = np.mgrid[y0:y1, x0:x1].astype(f32); b = cv2.remap(im, xx+dx, yy+dy, 1, borderMode=cv2.BORDER_REFLECT).astype(f32)
-    ok = ~dilate(h.astype(np.uint8), 5).astype(bool); d = a-b; q = low(d, ok, s)
+    ok = ~dilate(h, 5).astype(bool); d = a-b; q = low(d, ok, s)
     for big in (70, 160, 400): w = soften(ok.astype(f32), s)[..., None]; q = np.where(w > .02, q, low(d, ok, big)); s = big
-    m = soften(dilate(h.astype(np.uint8), 3).astype(f32), 1.5)[..., None]; im[y0:y1, x0:x1] = np.clip(a*(1-m)+(b+q)*m, 0, 255).astype(np.uint8)
+    m = soften(dilate(h, 3).astype(f32), 1.5)[..., None]; im[y0:y1, x0:x1] = np.clip(a*(1-m)+(b+q)*m, 0, 255).astype(np.uint8)
 
 def corners(im):                                                 # the block's corners were cut, so bare paper shows: carry the colour across
     for sx, sy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
@@ -48,27 +48,27 @@ if __name__ == "__main__":
         for i, l in enumerate(legs): m = neat(l, 4); hole |= m; cut(f"{name}{i}", m)
     y0, y1, x0, x1 = [v*S for v in (1205, 1362, 60, 800)]; box = np.zeros((H, W), bool); box[y0:y1, x0:x1] = True; rough = poly([(64, 1270), (130, 1262), (210, 1215), (300, 1218), (300, 1275), (560, 1300), (690, 1318), (800, 1342), (780, 1352), (560, 1342), (300, 1318), (120, 1318), (64, 1290)]); calm = low(im[y0:y1, x0:x1], ~rough[y0:y1, x0:x1], 24)
     d = np.zeros((H, W), f32); d[y0:y1, x0:x1] = np.abs(soften(im[y0:y1, x0:x1], .7)-calm).max(2); things = big_parts((d > 34) & rough, 60)
-    sail = poly(*parts.SAILOR, grow=4) & (things | poly(parts.SAILOR[0], grow=-3)); sail = closed(sail.astype(np.uint8), 5) > 0; cut("sailor", sail, .7); rest = things & ~poly(parts.SAILOR[0], grow=2); mend = dry.copy(); cut("raft", closed(rest.astype(np.uint8), 3) > 0, .7, mend)
-    raft = dilate(things.astype(np.uint8), 9) > 0; clean = dry.copy(); borrow(clean, raft, 0, -330)
+    sail = poly(*parts.SAILOR, grow=4) & (things | poly(parts.SAILOR[0], grow=-3)); sail = closed(sail, 5) > 0; cut("sailor", sail, .7); rest = things & ~poly(parts.SAILOR[0], grow=2); mend = dry.copy(); cut("raft", closed(rest, 3) > 0, .7, mend)
+    raft = dilate(things, 9) > 0; clean = dry.copy(); borrow(clean, raft, 0, -330)
     cards = np.zeros((H, W), bool)
     for name, (a, t, r, l) in parts.CARDS.items():
         m = np.zeros((H, W), bool); m[t*S:l*S, a*S:r*S] = True; col = lab[..., 1] > 138 if name != "yellow" else (lab[..., 2] > 138)
-        near = np.zeros((H, W), bool); near[(t-8)*S:(l+8)*S, (a-8)*S:(r+8)*S] = True; g = closed((col & near).astype(np.uint8), 25) > 0; g = opened(g.astype(np.uint8), 41) > 0
+        near = np.zeros((H, W), bool); near[(t-8)*S:(l+8)*S, (a-8)*S:(r+8)*S] = True; g = closed(col & near, 25) > 0; g = opened(g, 41) > 0
         g &= (g.sum(0) > .55*g.sum(0).max())[None] & (g.sum(1) > .55*g.sum(1).max())[:, None]
         if name == "yellow": g &= xs[None] < 1411
-        print(name, np.ptp(np.where(g)[1])/S, np.ptp(np.where(g)[0])/S); g = dilate(g.astype(np.uint8), 5) > 0; cut(name, g, .8, base); cards |= g
+        print(name, np.ptp(np.where(g)[1])/S, np.ptp(np.where(g)[0])/S); g = dilate(g, 5) > 0; cut(name, g, .8, base); cards |= g
     title = np.zeros((H, W), bool); title[120:740, 2290:2870] = True; title[50:1070, 2770:3104] = True; strip = np.zeros((H, W), bool); strip[230:1170, :64] = True; borrow(clean, strip, 90, 0, 30); borrow(clean, title, -900, 0, 40)
     # ---------- what is what ----------
     L = np.where(yy < tree, SKY, np.where(yy < shore, FAR, WATER)).astype(np.uint8); sm = soften(dry, 1.2); lb2 = cv2.cvtColor(sm, cv2.COLOR_BGR2LAB).astype(int)
     lvl = cv2.blur(cv2.cvtColor(clean, 6), (9, 9)).astype(f32); up = cv2.blur(np.where(yy < tree-14, lvl, 0).astype(f32), (1, 1)); s_row = np.array([np.median(lvl[max(int((t-34)*S), 0):int((t-22)*S), i]) for i, t in enumerate(tree[0])]); f_row = np.array([np.median(lvl[int((t+26)*S):int((t+44)*S), i]) for i, t in enumerate(tree[0])]); s_row, f_row = [soften(v.astype(f32)[None], 60)[0] for v in (s_row, f_row)]
     z = (np.abs(yy-tree) < 26) & (yy < shore-8); L[z] = np.where(lvl > (s_row+f_row)[None]/2, SKY, FAR)[z]; k = cv2.getStructuringElement(2, (15, 15)); a = cv2.morphologyEx(cv2.morphologyEx((L == SKY).astype(np.uint8), cv2.MORPH_OPEN, k), cv2.MORPH_CLOSE, k) > 0; L[(L <= FAR)] = np.where(a, SKY, FAR)[L <= FAR]
     z = np.abs(yy-shore) < 12; L[z] = np.where(lb2[..., 0] > 160, WATER, FAR)[z]
-    pink = (lb2[..., 1] > 134) & (lb2[..., 2] > 132) & (lb2[..., 0] > 90); dark = lb2[..., 0] < 112; navy = (sm[..., 0].astype(int)-sm[..., 2] > .36*(sm.max(2).astype(int)+12)) & (yy > 2200); navy = opened(navy.astype(np.uint8), 5) > 0; near_pink = dilate(opened(pink.astype(np.uint8), 3), 13, oval=True) > 0
+    pink = (lb2[..., 1] > 134) & (lb2[..., 2] > 132) & (lb2[..., 0] > 90); dark = lb2[..., 0] < 112; navy = (sm[..., 0].astype(int)-sm[..., 2] > .36*(sm.max(2).astype(int)+12)) & (yy > 2200); navy = opened(navy, 5) > 0; near_pink = dilate(opened(pink, 3), 13, oval=True) > 0
     band = (yy > ft-7) & (yy < fb+4); L[band & (pink | (dark & near_pink))] = RAIL; L[(yy >= fb+4) & (yy < nt+3)] = DECK; L[(yy > fb-16) & (yy < fb+10) & deckish] = DECK; band = (yy >= nt-7) & (yy < nb+30); L[band] = DECK; L[band & (pink | (dark & near_pink))] = RAIL
-    grey = ~navy & (sm.max(2).astype(int)-sm.min(2) < 34) & (lb2[..., 0] < 125); wood = opened(closed(grey.astype(np.uint8), 7), 7, oval=True) > 0
+    grey = ~navy & (sm.max(2).astype(int)-sm.min(2) < 34) & (lb2[..., 0] < 125); wood = opened(closed(grey, 7), 7, oval=True) > 0
     pale = (lb2[..., 2] > 138) & (lb2[..., 0] > 150); u = (yy > nb-3); L[u & wood] = TIMBER; L[u & ~wood & ~pale] = WATER; L[u & pale & (yy < nb+34)] = RAIL; L[(yy > nb-14) & (yy < nb+34) & pale] = RAIL
     wood = L == TIMBER; L[wood & ~big_parts(wood, 899)] = WATER; water = (L == WATER) & (yy > nt-8); small = water & ~big_parts(water, 2599); L[small] = np.where(yy < nb+24, RAIL, TIMBER)[small]
-    L[dilate((hole).astype(np.uint8), 9) > 0] = 0; L[dilate((cards & (yy > 1500)).astype(np.uint8), 9) > 0] = 0; clean = np.where((L == 0)[..., None], cv2.resize(cv2.inpaint(scaled(clean, (W//4, H//4)), (scaled(((L == 0)*255).astype(np.uint8), (W//4, H//4)) > 0).astype(np.uint8), 4, cv2.INPAINT_TELEA), (W, H)), clean)
+    L[dilate(hole, 9) > 0] = 0; L[dilate(cards & (yy > 1500), 9) > 0] = 0; clean = np.where((L == 0)[..., None], cv2.resize(cv2.inpaint(scaled(clean, (W//4, H//4)), (scaled(((L == 0)*255).astype(np.uint8), (W//4, H//4)) > 0).astype(np.uint8), 4, cv2.INPAINT_TELEA), (W, H)), clean)
     cv2.imwrite(B+"label.png", scaled_hard(L, (W//2, H//2))); cv2.imwrite(B+"clean.png", clean)
     # ---------- tones ----------
     lin = clean.astype(f32); rows = lambda m, a, b, n: [np.median(lin[int(y*S):int(y*S)+max(int((b-a)/n*S), 2)][m[int(y*S):int(y*S)+max(int((b-a)/n*S), 2)]], 0) if m[int(y*S):int(y*S)+max(int((b-a)/n*S), 2)].sum() > 40 else None for y in np.linspace(a, b-(b-a)/n, n)]

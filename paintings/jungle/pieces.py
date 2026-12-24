@@ -92,7 +92,7 @@ def heal(img, m, T=15.):                                                # bits o
         if len(k) > 3: a, b = k[0], k[-1]; w = (b-a)*.22; last = np.median(lab[u, int(a+w):int(b-w)+1], 0)
         if last is not None: core[u] = last
     k = max(9, n//3)|1; core = np.stack([ndimage.median_filter(core[:, c], size=k, mode="nearest") for c in range(3)], 1); core = soft(core, max(5, n//8)|1)
-    bad = (np.sqrt((((lab-core[:, None])*[.85, 1.1, 1.])**2).sum(2)) > T) & m; bad = opened(bad.astype(np.uint8), 3); bad = dilate(bad, (7, 5)); c, lb, st, _ = cv2.connectedComponentsWithStats(bad); out = img.astype(np.float32); done = 0
+    bad = (np.sqrt((((lab-core[:, None])*[.85, 1.1, 1.])**2).sum(2)) > T) & m; bad = opened(bad, 3); bad = dilate(bad, (7, 5)); c, lb, st, _ = cv2.connectedComponentsWithStats(bad); out = img.astype(np.float32); done = 0
     for i in range(1, c):
         x, y, w, h, area = st[i]
         if area < 40: continue

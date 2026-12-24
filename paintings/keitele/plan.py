@@ -21,7 +21,7 @@ def label():
     near = (p.cls == HILL) & (Y > at([(0,20),(130,50),(200,64),(270,96),(330,112),(430,121),(540,122),(580,113),(640,106),(700,112),(800,118),(900,117),(1400,116),(1430,84),(1500,76),(1600,76)])); p.cls[near] = RIDGE
     isle = np.zeros_like(p.cls); poly = [(893,222),(889,200),(884,190),(896,166),(910,154),(902,130),(930,108),(1000,100),(1080,92),(1100,87),(1230,88),(1262,82),(1300,78),(1345,77),(1372,86),(1420,90),(1476,90),(1496,118),(1510,150),(1500,166),(1508,196),(1518,214),(1514,236),(1494,226),(1450,224),(1300,222),(1100,221),(1000,220)]
     cv2.fillPoly(isle, [np.array(poly, np.int32)], 1); rim = cv2.morphologyEx(isle, cv2.MORPH_GRADIENT, np.ones((13, 13), np.uint8)) > 0; warm = (b > -9) & (L < 62)
-    m = np.where(rim & (Y < 152), warm & (dilate(isle, 9) > 0), isle > 0); m = opened(m.astype(np.uint8), 3); m = closed(m, 5); m = biggest_part(m); p.cls[m] = ISLE
+    m = np.where(rim & (Y < 152), warm & (dilate(isle, 9) > 0), isle > 0); m = opened(m, 3); m = closed(m, 5); m = biggest_part(m); p.cls[m] = ISLE
     for k, (up, lo) in RIBBONS.items(): inside = (Y >= at(up)) & (Y < at(lo)) & (p.cls == STILL) & (X < (900 if k in ("b1", "b2") else 1e4)); p.cls[inside] = BAND
     p.cls[(Y >= at(RIBBONS["b7"][1])) & (p.cls == STILL)] = FLECK
     return p, X, Y

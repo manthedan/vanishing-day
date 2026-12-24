@@ -52,7 +52,7 @@ def append(p, cell=(144, 64), cols=16):
         ranges[n] = [at, len(g)]
         for q in g:
             h, w = q.shape[:2]; r, c = divmod(at, cols); x, y = c*CW, r*CH; im[y:y+CH, x:x+CW, :3] = cv2.copyMakeBorder(q[..., :3], 0, CH-h, 0, CW-w, cv2.BORDER_REPLICATE); im[y:y+CH, x:x+CW, 3] = 0; im[y:y+h, x:x+w, 3] = q[..., 3]; info.append([x, y, w, h, *[round(float(v), 1) for v in q[..., :3][q[..., 3] > 128].mean(0)[::-1]], w, h]); at += 1
-    p.atlas_img, p.atlas = im, dict(size=[cols*CW, rows*CH], ranges=ranges, strokes=info); al = im[..., 3:]/255.; cv2.imwrite(f"{p.build}/library.png", scaled((128*(1-al)+im[..., :3]*al).astype(np.uint8), .5)); print("library with ornaments", total)
+    p.atlas_img, p.atlas = im, dict(size=[cols*CW, rows*CH], ranges=ranges, strokes=info); p.show_library(.5); print("library with ornaments", total)
 EYES = how(TOP((32,22,217,153),(768,436,952,570),(546,1160,729,1293),(10,1472,192,1606)), "dome")
 LARGE = [*[(f"eye{i}", *q, 1.) for i, q in enumerate(EYES)], ("bird", "s", (592,660,660,896), "bird", .62), ("rowa", "s", (46,1100,200,1142), [(47,1113),(54,1106),(64,1109),(140,1107),(194,1110),(188,1131),(197,1134),(194,1139),(60,1141),(50,1130)], 1.), ("rowb", "s", (138,404,272,440), [(139,417),(146,409),(156,412),(270,414),(262,432),(268,437),(160,438),(142,430)], 1.),
  *[(f"{n}{i}", *q, 1.) for n, l in (("bell", BELLS), ("star", STARS), ("disc", DISCS), ("ring", RINGS), ("pur", PURPLE)) for i, q in enumerate(l)]]

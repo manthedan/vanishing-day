@@ -6,12 +6,12 @@ def labels(p, lifted):
     """Kinds as if nobody were there. Soft edges (leaves against the sky, sun against shade) follow the paint."""
     H, W = p.H, 1600; c = p.cls; c[:] = SKY; L = lab_of(soften(p.small, 2.6)); l, a, b = [L[..., i] for i in range(3)]; yy, xx = np.mgrid[0:H, 0:W]
     p.poly(FAR, [(0,146),(14,144),(60,140),(70,138),(70,98),(80,92),(94,92),(102,100),(104,142),(130,150),(150,158),(175,148),(220,148),(700,160),(1100,190),(1100,232),(0,232)]); p.poly(WATER, [(0,229),(560,226),(760,223),(1000,221),(1100,224),(1100,300),(700,420),(200,700),(0,700)])
-    ground = np.zeros((H, W), np.uint8); cv2.fillPoly(ground, [np.array(SHORE+[(1600, H), (0, H)], np.int32)], 1); soft = lambda m, s: soften(m.astype(np.float32), s) > .5
+    ground = np.zeros((H, W), np.uint8); cv2.fillPoly(ground, [np.array(SHORE+[(1600, H), (0, H)], np.int32)], 1); soft = lambda m, s: soften(m, s) > .5
     # sun or shade: by lightness where the grass can be seen, carried across along each row behind the people
     seen = (ground > 0) & ~lifted; fill = np.zeros((H, W), np.float32)
     hand = np.zeros((H, W), np.uint8); fill = np.where(seen, l, 70.)
     for q in [[(0,836),(100,826),(200,802),(300,784),(450,742),(585,712),(700,690),(780,680),(900,668),(1000,655),(1120,648),(1600,644),(1600,H),(0,H)], [(1095,518),(1150,508),(1250,504),(1330,492),(1420,480),(1600,478),(1600,534),(1300,535),(1130,533)], [(845,393),(905,388),(1000,379),(1100,378),(1300,378),(1300,392),(1200,395),(1000,396),(880,400)], [(800,320),(860,314),(1000,310),(1300,310),(1300,326),(1000,324)], [(890,357),(1000,355),(1240,355),(1240,360),(900,361)], [(1040,272),(1290,272),(1290,281),(1040,281)], [(745,594),(800,606),(925,590),(1000,580),(996,566),(870,570),(790,588)], [(553,488),(560,514),(620,496),(692,472),(692,451),(620,464)], [(455,470),(492,462),(492,474),(470,484)], [(548,446),(575,432),(575,444),(552,452)]]: cv2.fillPoly(hand, [np.array(q, np.int32)], 1)
-    fill = np.where(~seen & (hand > 0), 40., fill); shade = soft(soften(fill.astype(np.float32), 2) < 53, 2.2); c[ground > 0] = SUN; c[(ground > 0) & shade] = SHADE
+    fill = np.where(~seen & (hand > 0), 40., fill); shade = soft(soften(fill, 2) < 53, 2.2); c[ground > 0] = SUN; c[(ground > 0) & shade] = SHADE
     sand = (ground > 0) & ~lifted & (l > 64) & (b < 27) & (yy < 690) & ((xx < 560) | (yy < 300)) & (xx < 860); c[soft(sand, 2)] = SAND
     # leaves: the great tree on the left hangs over the bank and the river
     leafy = (l < 66) & ((b > 14) | (l < 52)); zone = np.zeros((H, W), np.uint8); cv2.fillPoly(zone, [np.array([(175,11),(170,75),(195,150),(215,165),(232,198),(240,240),(290,275),(330,262),(372,240),(420,240),(436,215),(478,205),(600,198),(600,11)], np.int32)], 1); c[(zone > 0) & soft(leafy | (xx > 262) & (yy < 190), 2.4)] = LEFT

@@ -51,7 +51,7 @@ def finish(p):
     p.cls[:] = carry(p.cls, ~lost)
     grown = dilate(p.cls == PLANTS, 19) > 0
     refine(p, keep=(SNOW, SOIL, PLANTS, LAWN, TRUNKS, GATE, LANE)); lab = soften(lab_of(p.small), 1.1); L, a, b = lab[..., 0], lab[..., 1], lab[..., 2]
-    m = p.cls == GATE; lit = m & (L > 56) & (b > 34); p.cls[opened(lit.astype(np.uint8), 3) > 0] = LANE
+    m = p.cls == GATE; lit = m & (L > 56) & (b > 34); p.cls[opened(lit, 3) > 0] = LANE
     zone = np.zeros_like(p.cls); cv2.fillPoly(zone, [np.array([(630,585),(700,600),(850,690),(1110,735),(1250,735),(1260,830),(1000,830),(690,735),(630,620)], np.int32)], 1); m = (zone > 0) & np.isin(p.cls, (SOIL, PLANTS)); blue = soften(b, 2) < 14
     p.cls[m & blue & (L < 62)] = SOIL; p.cls[m & ~blue & (soften(b, 2) > 24) & (p.cls == SOIL) & (np.arange(p.H)[:, None] < 770) & grown] = PLANTS; k = np.isin(p.cls, (SOIL, PLANTS)); c = cv2.medianBlur(p.cls, 9); p.cls[k & np.isin(c, (SOIL, PLANTS))] = c[k & np.isin(c, (SOIL, PLANTS))]
     return p

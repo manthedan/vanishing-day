@@ -24,6 +24,6 @@ def painting(n):
     for k in (far, near): p.cls[cut(p, Q.STACKS[n][0 if k == Q.A else 1])] = k
     lab = lab_of(soften(p.small, 1.5)); warm = lab[..., 1]*.8+lab[..., 2]*.2 > (9 if n == "summer" else 14)       # the burning rim round a stack belongs to the stack, not to the trees behind it
     for k, wide in ((far, 21 if n == "summer" else 11), (near, 21 if n == "summer" else 11)):
-        m = p.cls == k; ring = (dilate(m.astype(np.uint8), 2*wide+1, oval=True) > 0) & ~np.isin(p.cls, (Q.A, Q.B, Q.SHADE)); foot = np.where(m)[0].max(); ring[foot-6:] = False; core = dilate(m.astype(np.uint8), 9) > 0
-        g = closed((ring & (warm | core)).astype(np.uint8), 7) > 0; g &= ring; nn, lb = cv2.connectedComponents((g | m).astype(np.uint8)); p.cls[g & (lb == lb[tuple(np.argwhere(m)[len(np.argwhere(m))//2])])] = k
+        m = p.cls == k; ring = (dilate(m, 2*wide+1, oval=True) > 0) & ~np.isin(p.cls, (Q.A, Q.B, Q.SHADE)); foot = np.where(m)[0].max(); ring[foot-6:] = False; core = dilate(m, 9) > 0
+        g = closed(ring & (warm | core), 7) > 0; g &= ring; nn, lb = cv2.connectedComponents((g | m).astype(np.uint8)); p.cls[g & (lb == lb[tuple(np.argwhere(m)[len(np.argwhere(m))//2])])] = k
     p.show_labels(); return p

@@ -11,7 +11,7 @@ def snap(p, band=9):                                           # let the drawn b
     out = cv2.watershed(f, mk.copy()); bad = out <= 0; out = out-1; out[bad] = p.cls[bad]; p.cls[:] = out.astype(np.uint8)
 snap(p); p.show_labels("labels2.png")
 D, I, faces = L.raster(L.A, {k: v[0] for k, v in L.meshes().items()}); Dn = erode(np.minimum(D, 1e6).astype(np.float32), 25)
-st = p.find_strokes(size=1.55, seed=2); x, y, kind = st[:, 0], st[:, 1], st[:, 5].astype(int); xi, yi = np.clip(x, 0, 1599).astype(int), np.clip(y, 0, p.H-1).astype(int); rng = np.random.default_rng(3)
+st = p.find_strokes(size=1.55, seed=2); x, y, kind = st[:, 0], st[:, 1], st[:, 5].astype(int); yi, xi = p.spot(x, y); rng = np.random.default_rng(3)
 def ball(x, y, c, r):                                          # depth of the front of an egg, or of its middle where the ray misses it
     dx, dy = (x-800)/p.F, (p.hor-y)/p.F; a = (dx/r[0])**2+(dy/r[1])**2+(1/r[2])**2; b = -2*(dx*c[0]/r[0]**2+dy*(c[1]-p.eye)/r[1]**2+c[2]/r[2]**2); q = (c[0]/r[0])**2+((c[1]-p.eye)/r[1])**2+(c[2]/r[2])**2-1; d = b*b-4*a*q; return np.where(d > 0, (-b-np.sqrt(np.maximum(d, 0)))/2/a, c[2])
 def put(px, py, z, rx, ry, rz): return dict(c=[(px-800)/p.F*z, p.eye+(p.hor-py)/p.F*z, z], r=[rx/p.F*z, ry/p.F*z, rz])
@@ -47,13 +47,13 @@ for im, at in books:
 print("library", len(atlas["strokes"]), atlas["size"])
 
 # ---------- the Courtauld picture, cut into strokes and set at its own depths ----------
-sq = q.find_strokes(size=1.45, seed=6); x2, y2, kq = sq[:, 0], sq[:, 1], sq[:, 5].astype(int); xi2, yi2 = np.clip(x2, 0, 1599).astype(int), np.clip(y2, 0, q.H-1).astype(int); DB, IB, facesB = L.raster(L.B, {n: v[1] for n, v in MO.items()}); DBn = erode(np.minimum(DB, 1e6).astype(np.float32), 25)
+sq = q.find_strokes(size=1.45, seed=6); x2, y2, kq = sq[:, 0], sq[:, 1], sq[:, 5].astype(int); yi2, xi2 = q.spot(x2, y2); DB, IB, facesB = L.raster(L.B, {n: v[1] for n, v in MO.items()}); DBn = erode(np.minimum(DB, 1e6).astype(np.float32), 25)
 g2 = L.B.ground(x2, y2); mt = DB[yi2, xi2]; mt = np.where(mt > 1e5, DBn[yi2, xi2], mt); z2 = np.minimum(g2, np.where(mt > 1e5, 420, mt)); z2[kq == SKY] = 500
 box = lambda x0, y0, x1, y1: (x2 > x0) & (x2 < x1) & (y2 > y0) & (y2 < y1) & (kq == EARTH)
 for bx, d in (((235, 760, 400, 925), 76), ((400, 845, 545, 925), 78), ((1010, 990, 1050, 1045), 52), ((1030, 865, 1100, 925), 76), ((560, 850, 615, 885), 84), ((1190, 705, 1600, 750), 148)): z2[box(*bx)] = np.minimum(z2[box(*bx)], d)
 wob = lambda s=0: np.sin(x2/83.+s)*np.sin(y2/61.+1+s); m = kq == PINE; z2[m] = 6.3+.9*wob()[m]+.5*rng.uniform(-1, 1, m.sum()); z2[kq == WOOD] = (6.2+.5*wob(2))[kq == WOOD]; m = kq == TWIG; z2[m] = 5.4+np.clip((x2[m]-240)/500, 0, 1)*.7
-near_ = dilate(np.isin(scaled_hard(q.cls.astype(np.uint8), (1600, q.H)), [PINE, WOOD, TWIG]).astype(np.uint8), 5); fr = np.zeros(len(x2))      # far strokes that carry an edge of the pine in their paint: only for who stands on the very spot
-for u, v in ((u, v) for u in (-.45, -.22, 0, .22, .45) for v in (-.4, 0, .4)): cx, sx = np.cos(sq[:, 2]), np.sin(sq[:, 2]); fr += near_[np.clip(y2 + sx*u*sq[:, 3] + cx*v*sq[:, 4], 0, q.H-1).astype(int), np.clip(x2 + cx*u*sq[:, 3] - sx*v*sq[:, 4], 0, 1599).astype(int)] / 15
+near_ = dilate(np.isin(scaled_hard(q.cls, (1600, q.H)), [PINE, WOOD, TWIG]), 5); fr = np.zeros(len(x2))      # far strokes that carry an edge of the pine in their paint: only for who stands on the very spot
+for u, v in ((u, v) for u in (-.45, -.22, 0, .22, .45) for v in (-.4, 0, .4)): cx, sx = np.cos(sq[:, 2]), np.sin(sq[:, 2]); fr += near_[q.spot(x2 + cx*u*sq[:, 3] - sx*v*sq[:, 4], y2 + sx*u*sq[:, 3] + cx*v*sq[:, 4])] / 15
 edge_ = (fr > .1) & (z2 > 12); print("pine edges in far strokes", edge_.sum(), "of", len(x2))
 rows = np.stack([x2*10, y2*10, (sq[:, 2] % np.pi)*1000, sq[:, 3]*10, sq[:, 4]*10, np.clip(z2, .5, 640)*100, kq + 100*edge_, sq[:, 6]], 1); rows = rows[np.argsort(sq[:, 6], kind="stable")]; np.clip(rows, 0, 65535).astype("<u2").tofile(f"{p.web}/view2.bin")
 save_jpg(f"{p.web}/courtauld.jpg", q.big, 80)
@@ -127,9 +127,9 @@ def pal(P, mask, n=40000, s=6, seed=1): im = soft(P, s); ys, xs = np.where(mask)
 YY, XX = np.mgrid[0:p.H, 0:1600]; earth = pal(p, (p.cls == EARTH) & ((XX < 520) | (YY > 1010)), s=3.5); YQ, XQ = np.mgrid[0:q.H, 0:1600]; qe = q.cls == EARTH; fields = pal(q, qe & (YQ > 760) & (YQ < 1060) & (XQ > 560), s=8); scrub = np.vstack([pal(q, qe & (YQ > 960) & (XQ > 250) & (XQ < 900), s=7)[:20000], pal(p, (p.cls == EARTH) & (YY > 1050))[:20000]])[rg.permutation(40000)]; hill = pal(q, (YQ > 640) & (YQ < 760) & (XQ > 560) & ((q.cls == FAR) | qe), s=8)
 C = earth[cells(2.6, 2.0, .5, 1)]; far_ = smooth(56, 70, Z+4*np.sin(X/9.)); sl = smooth(29, 37, Z+3*np.sin(X/6.+1))*(1-far_); C2 = fields[cells(17, 6.5, -.16, 2)]*.8+fields[cells(5, 3, -.16, 5)]*.2; C3 = scrub[cells(3.4, 3.0, .2, 3)]; C4 = hill[cells(22, 8, .1, 4)]; hi = smooth(112, 138, Z)
 mixc = lambda a_, b_, t: a_*(1-t[..., None])+b_*t[..., None]; C = mixc(mixc(mixc(C, C3, sl), C2, far_), C4, hi); C = mixc(C, C3, smooth(-34, -52, Z)*.8)
-bx, by, bd = L.B.px(X, Y, Z); inb = (bx > 4) & (bx < 1595) & (by > 700) & (by < q.H-4) & (bd > 4); xs, ys = np.clip(bx, 0, 1599).astype(int), np.clip(by, 0, q.H-1).astype(int); gd = L.B.ground(XQ[::4, ::4], YQ[::4, ::4]); gd = cv2.resize(gd.astype(np.float32), (1600, q.H)); vis = inb & (np.abs(gd[ys, xs]/np.maximum(bd, 1)-1) < .035) & qe[ys, xs]
+bx, by, bd = L.B.px(X, Y, Z); inb = (bx > 4) & (bx < 1595) & (by > 700) & (by < q.H-4) & (bd > 4); ys, xs = q.spot(bx, by); gd = L.B.ground(XQ[::4, ::4], YQ[::4, ::4]); gd = cv2.resize(gd.astype(np.float32), (1600, q.H)); vis = inb & (np.abs(gd[ys, xs]/np.maximum(bd, 1)-1) < .035) & qe[ys, xs]
 wB = gaussian_filter(vis.astype(np.float32), 1.5)*vis*np.maximum(smooth(30, 44, Z), 1-smooth(9, 15, np.hypot(X-L.B.x, Z-L.B.z))); C = mixc(C, soft(q, 4)[ys, xs].astype(np.float32), wB)
-ax_, ay_, ina = G.seen(p, 0.); xs, ys = np.clip(ax_, 0, 1599).astype(int), np.clip(ay_, 0, p.H-1).astype(int); okp = np.isin(p.cls, [EARTH, TWIG]); wA = gaussian_filter((ina & okp[ys, xs]).astype(np.float32), 1.)*ina*okp[ys, xs]*(1-smooth(24, 30, Z)); C = mixc(C, soft(p, 5)[ys, xs].astype(np.float32), wA)
+ax_, ay_, ina = G.seen(p, 0.); ys, xs = p.spot(ax_, ay_); okp = np.isin(p.cls, [EARTH, TWIG]); wA = gaussian_filter((ina & okp[ys, xs]).astype(np.float32), 1.)*ina*okp[ys, xs]*(1-smooth(24, 30, Z)); C = mixc(C, soft(p, 5)[ys, xs].astype(np.float32), wA)
 road = [(0, 2), (.2, 7), (.95, 12), (1.0, 15.7), (1.6, 18), (2, 20), (3, 24), (4.2, 30), (3.6, 38), (-1, 46), (-6.5, 54), (-8, 62), (-4, 71), (3, 80), (10, 91), (17, 103), (27, 114), (36, 126), (42, 138), (45, 150), (48, 175)]
 side = [(-8, 62), (-18, 65), (-30, 69), (-38, 71), (-45.3, 80.8), (-50.1, 90.6), (-55, 93.5)]; up_ = [(.2, 7.2), (-2.6, 9.2), (-6.2, 12), (-10, 15), (-16, 17.4), (-25, 19), (-35, 19), (-43, 17.6)]
 sd, tx, tz = G.line(road, 1.15)
@@ -140,7 +140,7 @@ G.write(p, [C[..., 2], C[..., 1], C[..., 0]], [np.clip(sd/16+.5, 0, 1), tx*.5+.5
 # ---------- the sky, all round ----------
 p.sky(tone=((-6, .72), (5, .62), (18, .5), (40, .42), (90, .34)), wobble=((-6, .2), (15, .3), (60, .3), (90, .28)), scale=.8, hold=30.)
 sk = cv2.imread(f"{p.web}/sky.png"); AZ, EL = p.sky_dirs(); dz = np.cos(EL)*np.cos(AZ); dz_ = np.where(dz > .05, dz, 1); u, v = 800+np.cos(EL)*np.sin(AZ)/dz_*p.F, p.hor-np.sin(EL)/dz_*p.F; ins = (dz > .05) & (u > -3) & (u < 1603) & (v > -3) & (v < p.H); clean = cv2.erode((p.cls == SKY).astype(np.uint8), np.ones((31, 31), np.uint8), borderType=cv2.BORDER_REPLICATE) > 0      # where trees or the mountain stand before the sky, carry the sky's own colour across
-bad = ins & ~clean[np.clip(v, 0, p.H-1).astype(int), np.clip(u, 0, 1599).astype(int)]; bad |= (EL < np.radians(8)) & (np.abs(AZ) < .6); lab_s = lab_of(sk[:256]); bad |= dilate((lab_s[..., 0] < 44) | (lab_s[..., 1] > -5), 5) > 0
+bad = ins & ~clean[p.spot(u, v)]; bad |= (EL < np.radians(8)) & (np.abs(AZ) < .6); lab_s = lab_of(sk[:256]); bad |= dilate((lab_s[..., 0] < 44) | (lab_s[..., 1] > -5), 5) > 0
 sky_ = carry(sk[:256].astype(np.float32), ~bad); fill = gaussian_filter(sky_, (7, 7, 0)); sk[:256][bad] = fill[bad]; cv2.imwrite(f"{p.web}/sky.png", sk)
 
 # ---------- palettes, dark to light, for the things that stand up ----------
@@ -151,7 +151,7 @@ mean = lambda P, m: P.small[m].mean(0)[::-1]; skyA, skyB = mean(p, p.cls == SKY)
 p.atlas_img, p.atlas = np.vstack([i for i, _ in books]), atlas
 
 # ---------- what is hidden behind the trees ----------
-def hidden_depth(x, y, kind): g_ = np.minimum(L.A.ground(x, y), 200.); d = D[np.clip(y, 0, p.H-1).astype(int), np.clip(x, 0, 1599).astype(int)]; return np.where(kind == SKY, 590., np.where(kind == FAR, np.minimum(np.where(d > 1e5, 300, d), 400), np.minimum(g_, 30.)))
+def hidden_depth(x, y, kind): g_ = np.minimum(L.A.ground(x, y), 200.); d = D[p.spot(x, y)]; return np.where(kind == SKY, 590., np.where(kind == FAR, np.minimum(np.where(d > 1e5, 300, d), 400), np.minimum(g_, 30.)))
 front = np.isin(p.cls, [TA, TB, TC, THICK, BUSH, TWIG, PINE]); kb = p.cls.copy(); ridge_ = np.minimum(D, 1e6) < 1e5; kb[front] = np.where(ridge_[front] | (YY[front] > 800), np.where(YY[front] > 905, EARTH, FAR), SKY); wood_ = front & (XX < 330) & (YY > 300) & (YY < 800); kb[wood_] = FAR
 if not os.path.exists(f"{p.build}/nobehind"): p.behind(front & (YY > 880), hidden_depth, kinds=kb, groups={EARTH: ["earth_orange", "earth_red", "earth_blue", "earth_green"], FAR: ["mount_blue", "mount_grey", "mount_green"]}, gap=15, size=1.7)
 p.export(quality=77, atlas_quality=72, scene=dict(pal=pals, skyA=[round(float(v), 3) for v in skyA], skyB=[round(float(v), 3) for v in skyB], trees={int(n): v for n, v in TREES.items()}))

@@ -38,8 +38,8 @@ def canvas(n):
     near, over = np.full(len(x), 1e3), np.zeros(len(x), bool)                 # strokes right behind a stack carry a little of its rim, strokes on its outline a little of the country: both go as soon as you step aside (kind 12)
     for t in np.linspace(-.5, .5, 7):
         for w in (-.35, 0, .35):
-            c, s = np.cos(st[:, 2]), np.sin(st[:, 2]); u, v = np.clip(x+c*st[:, 3]*t-s*st[:, 4]*w, 0, p.W-1).astype(int), np.clip(y+s*st[:, 3]*t+c*st[:, 4]*w, 0, p.H-1).astype(int); near = np.minimum(near, out[v, u]-st[:, 4]*.15); over |= (out[v, u] > 2) | ((inn[v, u] < 26) & like[v, u])
-    near = (near < 18) & np.isin(kind, (Q.SKY, Q.HILL, Q.TREE, Q.HOUSE)); over &= np.isin(kind, (Q.A, Q.B)); print(n, "right behind the stacks", near.sum(), "on their outline", over.sum(), "of", np.isin(kind, (Q.A, Q.B)).sum()); rim = np.isin(kind, (Q.A, Q.B)) & (inn[np.clip(y, 0, p.H-1).astype(int), np.clip(x, 0, p.W-1).astype(int)] < 24); kind = np.where(near | over, 12, np.where(rim, 13, kind)); p.canvas(z, kind)      # 13: the rest of a stack's rim, which goes early
+            c, s = np.cos(st[:, 2]), np.sin(st[:, 2]); v, u = p.spot(x+c*st[:, 3]*t-s*st[:, 4]*w, y+s*st[:, 3]*t+c*st[:, 4]*w); near = np.minimum(near, out[v, u]-st[:, 4]*.15); over |= (out[v, u] > 2) | ((inn[v, u] < 26) & like[v, u])
+    near = (near < 18) & np.isin(kind, (Q.SKY, Q.HILL, Q.TREE, Q.HOUSE)); over &= np.isin(kind, (Q.A, Q.B)); print(n, "right behind the stacks", near.sum(), "on their outline", over.sum(), "of", np.isin(kind, (Q.A, Q.B)).sum()); rim = np.isin(kind, (Q.A, Q.B)) & (inn[p.spot(x, y)] < 24); kind = np.where(near | over, 12, np.where(rim, 13, kind)); p.canvas(z, kind)      # 13: the rest of a stack's rim, which goes early
     if not big:                                               # the other three go as small packed files: 7 numbers of 16 bits a stroke
         o = np.argsort(st[:, 6], kind="stable"); s = st[o]; pack = np.stack([s[:, 0]*20, s[:, 1]*20, (s[:, 2] % np.pi)*10000, s[:, 3]*20, s[:, 4]*20, z[o]*100, kind[o]*16+s[:, 6]], 1); np.clip(np.round(pack), 0, 65535).astype("<u2").tofile(f"{WEB}/{n}.bin")
         save_jpg(f"{WEB}/{n}.jpg", p.big, 82)
@@ -56,7 +56,7 @@ def tame(atlas, sheet):
     print("strokes swapped", n); return atlas
 def bare(p):
     """The picture without its stacks and without their shadows: the ground colour everywhere, 1600 wide."""
-    m = np.isin(p.cls, (Q.A, Q.B, Q.SHADE)); m = dilate(m.astype(np.uint8), 15) > 0; kinds = p.scene_cls.copy(); f = f"{p.build}/bare.png"; key = hashlib.md5(m.tobytes()+kinds.tobytes()).hexdigest()
+    m = np.isin(p.cls, (Q.A, Q.B, Q.SHADE)); m = dilate(m, 15) > 0; kinds = p.scene_cls.copy(); f = f"{p.build}/bare.png"; key = hashlib.md5(m.tobytes()+kinds.tobytes()).hexdigest()
     if os.path.exists(f) and open(f+".key").read() == key: return cv2.imread(f)
     t = copy.copy(p); t.big, t.K, t.cls, t.patched = p.small.copy(), 1., kinds, p.patched.copy(); t.heal(m, patch=34, tries=140, reach=420); cv2.imwrite(f, t.small); open(f+".key", "w").write(key); return t.small
 
@@ -93,7 +93,7 @@ def unroll(p, k, n):
         w = np.where(m[int(y[j, 0])])[0]; hw = half*profile(UP[j]); l, h = (max(w.min(), cx-hw*1.12), min(w.max(), cx+hw*1.12)) if len(w) else (cx-hw, cx+hw)
         if n in ("gold", "violet") and k == 0: l, h = (min(l, cx-hw*.9), max(h, cx+hw*.9))
         x[j] = (l+h)/2-(h-l)/2*np.sin(rel[j])*.94
-    xi, yi = np.clip(x, 0, 1599).astype(int), np.clip(y, 0, p.H-1).astype(int); ok = (np.abs(rel) < np.radians(84)) & m[yi, xi]; col = soften(cv2.medianBlur(p.small, 9), 1.6)[yi, xi].astype(float); out = col.copy(); sun = s["yaw"]+np.radians(SUN[n][0]); lit = np.cos(A-sun); rng = np.random.default_rng(4+k)
+    yi, xi = p.spot(x, y); ok = (np.abs(rel) < np.radians(84)) & m[yi, xi]; col = soften(cv2.medianBlur(p.small, 9), 1.6)[yi, xi].astype(float); out = col.copy(); sun = s["yaw"]+np.radians(SUN[n][0]); lit = np.cos(A-sun); rng = np.random.default_rng(4+k)
     for j in range(MT):
         good = np.where(ok[j])[0]
         if len(good) == 0: good = np.where(ok[min(j+3, MT-1)] | ok[max(0, j-3)])[0]

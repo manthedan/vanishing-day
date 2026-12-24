@@ -54,7 +54,7 @@ b_img, b_a, b_box = BR["barge"]; sheet.add(b_img, b_a, "barge", box=b_box)
 for F, a, box in BR["specks"]: sheet.add(F, a, "last", box=box)
 pieces = sheet.write(p); print({k: len(v) for k, v in pieces.items()})
 # ---------- the stroke library ----------
-lab1 = lab_of(soften(p.small, 2)); yy, xx = np.mgrid[0:H, 0:W]; er = lambda m, e=7: erode(m.astype(np.uint8), e) > 0; calm = (yy < H-45) & (xx > 25) & (xx < W-25); vert = np.pi/2; sk, sm, tr, wa, sh = [er((cls == k) & calm) for k in (SKY, SMOKE, TREE, WATER, SHORE)]; pc = lambda m, *q: [float(v) for v in np.percentile(lab1[..., 0][m], q)]; a, b = pc(sk, 34, 72); c, d = pc(wa, 34, 70); e, f = pc(sh & (yy < H-90), 30, 66)
+lab1 = lab_of(soften(p.small, 2)); yy, xx = np.mgrid[0:H, 0:W]; er = lambda m, e=7: erode(m, e) > 0; calm = (yy < H-45) & (xx > 25) & (xx < W-25); vert = np.pi/2; sk, sm, tr, wa, sh = [er((cls == k) & calm) for k in (SKY, SMOKE, TREE, WATER, SHORE)]; pc = lambda m, *q: [float(v) for v in np.percentile(lab1[..., 0][m], q)]; a, b = pc(sk, 34, 72); c, d = pc(wa, 34, 70); e, f = pc(sh & (yy < H-90), 30, 66)
 clean = no_glints(p.big); img = clean; sw = lambda m, n, L, Wd, ang, seed, **k: sweeps(img, K, m, n, L, Wd, ang, seed, **k); lib = {}
 lib["sky_dark"] = sw(sk, 30, 190, 32, vert, 1, tone=(0, a)); lib["sky_mid"] = sw(sk, 36, 190, 34, vert, 2, tone=(a, b)); lib["sky_light"] = sw(sk, 26, 180, 34, vert, 3, tone=(b, 99)); lib["smoke"] = sw(sm, 26, 120, 30, vert, 4, apart=.35)
 lib["tree"] = sw(tr, 34, 130, 28, vert, 5, apart=.4); lib["black"] = sw(tr | wa, 22, 150, 28, vert, 6, tone=(0, pc(tr, 40)[0]), apart=.4)

@@ -16,10 +16,10 @@ def fresh(n,colours=None,pad=6):
     up=UP[n]; far=up==4; W=8 if far else 4; m=Z[n]; ys,xs=np.where(m>60); x0,x1,y0,y1=max(0,xs.min()-pad),xs.max()+pad+1,ys.min()-pad,ys.max()+pad+1; src=full[y0:y1,x0:x1]; m=m[y0:y1,x0:x1]; h,w=m.shape
     src=cv2.fastNlMeansDenoisingColored(src,None,3,6,5,15); big=cv2.resize(src,(w*W,h*W),interpolation=cv2.INTER_CUBIC); big=shock(big,W); lab=cv2.cvtColor(big,cv2.COLOR_BGR2LAB); M=soften(cv2.resize(m,(w*W,h*W),interpolation=cv2.INTER_LINEAR), W*.8)>128
     M=cv2.distanceTransform(M.astype(np.uint8),cv2.DIST_L2,5)>W*(1.1 if far else 1.9)
-    a=soften(M.astype(np.float32), W*.55)>.5
+    a=soften(M, W*.55)>.5
     # flat colours with smooth edges
     k=colours or (10 if far else 12); f=lab.astype(np.float32); P=f[a][::7]; cv2.setRNGSeed(3); _,_,C=cv2.kmeans(P,k,None,(3,60,.2),4,cv2.KMEANS_PP_CENTERS); best=np.full(a.shape,-1e9,np.float32); lab_i=np.zeros(a.shape,np.uint8); d=np.stack([-((f-c)**2).sum(2) for c in C],2); hard=d.argmax(2); sg=W*(.34 if far else .28)
-    for i in range(k): s=soften((hard==i).astype(np.float32), sg); b=s>best; best[b]=s[b]; lab_i[b]=i
+    for i in range(k): s=soften(hard==i, sg); b=s>best; best[b]=s[b]; lab_i[b]=i
     flat=np.zeros_like(big,np.float32); B=big.astype(np.float32)
     for i in range(k): q=((lab_i==i)&a).astype(np.float32); s2=W*2.2; den=soften(q, s2)+1e-3; loc=soften(B*q[...,None], s2)/den[...,None]; g=B[(lab_i==i)&a]; g=g.mean(0) if len(g) else np.zeros(3); mixd=np.clip(den[...,None]*6,0,1); loc=loc*mixd+g*(1-mixd); flat[lab_i==i]=loc[lab_i==i]
     # keep a little of the print's own unevenness
@@ -27,6 +27,6 @@ def fresh(n,colours=None,pad=6):
     # his contour, closed where my outline runs just outside it; it swells and thins
     if 1:
         dist=cv2.distanceTransform(a.astype(np.uint8),cv2.DIST_L2,5)/W; rng=np.random.default_rng(len(n)+ord(n[-1])); wob=cv2.resize(rng.random((9,9) if far else (17,17)).astype(np.float32),(a.shape[1],a.shape[0]),interpolation=cv2.INTER_CUBIC); orange=soften(lab[...,1].astype(np.float32), W)>141; line=smooth(.0,.35,(1.2+1.4*wob if far else .7+1.2*wob)-dist)*(~orange); line=soften(line.astype(np.float32), W*.12)[...,None]; flat=flat*(1-line)+np.array([84,66,60],np.float32)*line
-    rgb=np.clip(flat,0,255).astype(np.uint8); core=erode(a.astype(np.uint8), 3)
+    rgb=np.clip(flat,0,255).astype(np.uint8); core=erode(a, 3)
     rgb=carry(rgb, core)
     out=scaled(np.dstack([rgb,(a*255).astype(np.uint8)]), (round(w*up),round(h*up))); return out,[x0/K,y0/K,x1/K,y1/K],up

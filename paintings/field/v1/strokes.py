@@ -49,7 +49,7 @@ print("canvas strokes", len(st), [int((st[:, 6] == i).sum()) for i in range(3)])
 full = cv2.imread(f"{B}/full.png"); FK = full.shape[1]/1600
 # never pick a stroke with a crow or a patched hole in it
 diff = np.abs(cv2.imread(f"{B}/p4096.png").astype(np.int16)-big).max(2) > 12
-patched = scaled_hard(dilate(diff.astype(np.uint8), 9), (WW, HH))
+patched = scaled_hard(dilate(diff, 9), (WW, HH))
 CW, CH, COLS, ROWS = 512, 80, 8, 51
 cand = []
 for _ in range(90000):
@@ -63,7 +63,8 @@ for _ in range(90000):
     # contrast across the two long edges
     con = 0; ok = True
     for s in (-1, 1):
-        px = cx-np.sin(a)*s*(wd/2+4)+np.cos(a)*np.linspace(-.35, .35, 9)*L; py = cy+np.cos(a)*s*(wd/2+4)+np.sin(a)*np.linspace(-.35, .35, 9)*L
+        px = cx-np.sin(a)*s*(wd/2+4)+np.cos(a)*np.linspace(-.35, .35, 9)*L
+        py = cy+np.cos(a)*s*(wd/2+4)+np.sin(a)*np.linspace(-.35, .35, 9)*L
         px = np.clip(px, 0, WW-1).astype(int); py = np.clip(py, 0, HH-1).astype(int)
         if patched[py, px].any(): ok = False
         con += min(np.linalg.norm(smooth[py, px]-c, axis=1).mean(), 30)
@@ -102,7 +103,8 @@ def cut(i):
     _, lb = cv2.connectedComponents(m)
     if lb[dh//2, dw//2] == 0: return None
     m = (lb == lb[dh//2, dw//2]).astype(np.uint8)
-    cont, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); m = np.zeros_like(m); cv2.drawContours(m, cont, -1, 1, -1)
+    cont, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    m = np.zeros_like(m); cv2.drawContours(m, cont, -1, 1, -1)
     touch = (m[2].mean()+m[-3].mean())/2 + .5*(m[:, 2].mean()+m[:, -3].mean())/2
     # ragged, brush-shaped ends in place of straight cuts
     k = np.random.default_rng(int(i)); nz = soften(k.normal(size=(dh, 1)).astype(np.float32), 2.2)[:, 0]; nz /= np.abs(nz).max()+1e-6
@@ -127,7 +129,7 @@ for name, (mask, want) in groups.items():
         rgb = carry(patch, er)
         if name.startswith("sky"):                               # drop the pinprick glints of varnish; enlarged, they read as snow
             med = cv2.medianBlur(rgb, 9); glint = (rgb.max(2).astype(int)-med.max(2)) > 26
-            glint = dilate(glint.astype(np.uint8), 3) > 0; rgb = np.where(glint[..., None], med, rgb)
+            glint = dilate(glint, 3) > 0; rgb = np.where(glint[..., None], med, rgb)
         r, cc = divmod(cell, COLS); x0, y0 = cc*CW, r*CH
         atlas[y0:y0+CH, x0:x0+CW, :3] = cv2.copyMakeBorder(rgb, 0, CH-dh, 0, CW-dw, cv2.BORDER_REPLICATE)
         atlas[y0:y0+dh, x0:x0+dw, 3] = np.clip(al*255, 0, 255)
@@ -136,6 +138,7 @@ for name, (mask, want) in groups.items():
         got.append(i); cell += 1
     ranges[name] = [start, cell-start]
 print(ranges, "cells", cell, "of", COLS*ROWS)
-cv2.imwrite(f"{B}/atlas.png", atlas); json.dump({"size": [COLS*CW, ROWS*CH], "ranges": ranges, "strokes": info}, open(f"{B}/atlas.json", "w"))
+cv2.imwrite(f"{B}/atlas.png", atlas)
+json.dump({"size": [COLS*CW, ROWS*CH], "ranges": ranges, "strokes": info}, open(f"{B}/atlas.json", "w"))
 al = atlas[..., 3:]/255.; bg = np.full(atlas.shape[:2]+(3,), 128, np.float32)
 cv2.imwrite(f"{B}/dbg_atlas.png", scaled((bg*(1-al)+atlas[..., :3]*al).astype(np.uint8), .42))

@@ -119,7 +119,8 @@ colr[infr] = np.stack([cv2.remap(blurred[..., c].astype(np.float32), ui, vi, cv2
 f2 = np.hstack([field]*3); f2 = gaussian_filter(f2+.55*np.radians(np.hstack([eld]*3))*-.6, 5); gy, gxn = np.gradient(f2); gxn /= np.maximum(np.cos(np.hstack([EL]*3)), .25)
 th = np.arctan2(-gy, gxn)[:, PW:2*PW] + np.pi/2                       # angle in (azimuth, elevation), anticlockwise from level
 pth = -lean(grey(clean), 12)
-wt = np.where(infr, 1, np.exp(-dist/20.)); pc2 = carry(cv2.remap(np.cos(2*pth).astype(np.float32), ui, vi, cv2.INTER_LINEAR), infr); ps2 = carry(cv2.remap(np.sin(2*pth).astype(np.float32), ui, vi, cv2.INTER_LINEAR), infr)
+wt = np.where(infr, 1, np.exp(-dist/20.)); pc2 = carry(cv2.remap(np.cos(2*pth).astype(np.float32), ui, vi, cv2.INTER_LINEAR), infr)
+ps2 = carry(cv2.remap(np.sin(2*pth).astype(np.float32), ui, vi, cv2.INTER_LINEAR), infr)
 c2 = np.cos(2*th)*(1-wt)+pc2*wt; s2 = np.sin(2*th)*(1-wt)+ps2*wt; m = np.hypot(c2, s2)+1e-6
 ori = np.dstack([np.full((PH, PW), 0, np.uint8), enc(s2/m, -1, 1), enc(c2/m, -1, 1)])
 cv2.imwrite(f"{WEB}/sky.png", np.vstack([np.clip(colr, 0, 255).astype(np.uint8), ori]))

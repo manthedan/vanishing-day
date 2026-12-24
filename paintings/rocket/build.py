@@ -25,12 +25,12 @@ glare = up(erode(cls == GLARE, 3)); keepout = glare | up((yy > 2092) | dilate(pe
 lb, n = nd.label(speck, np.ones((3, 3))); area = nd.sum(speck, lb, range(n+1)); inside = nd.maximum(keepout, lb, range(n+1)); r = range(n+1); warm, peak = nd.mean(lab0[..., 2], lb, r), nd.maximum(dif[..., 0], lb, r); at = np.array(nd.center_of_mass(speck, lb, range(1, n+1))); cy1 = np.r_[0, at[:, 0]]/K; cx1 = np.r_[0, at[:, 1]]/K
 ok = (area > 20) & (((warm > 15) & (peak > 13)) | ((area > 60) & (peak > 24))) & (np.asarray(inside) == 0) & ((area < 420) | (cy1 < 700) | ((cx1 < 230) & (cy1 < 1430)) | (cx1 > 850)); ok &= (cy1 < 1540) | ((cx1 > 1240) & (np.abs(cy1-1619) < 14) & (area > 40)); ok[0] = False             # not the craquelure, not the dust, not the lit smoke
 speck = ok[lb]
-p.big = shift_heal(orig, dilate(speck.astype(np.uint8), 7)); p.refresh(); soft = p.big.copy(); print("specks", int(ok.sum()))
+p.big = shift_heal(orig, dilate(speck, 7)); p.refresh(); soft = p.big.copy(); print("specks", int(ok.sum()))
 p.heal(dilate(people, 7), patch=30, tries=300, reach=300); p.save("healed.png", scaled(p.big, .5))
 sheet = Sheet()
 LAMPS = [np.array(q) for q in V([(887,1137),(932,1137),(987,1137),(1088,1140),(1175,1139),(947,1190),(1000,1188),(1060,1190),(1120,1191),(1185,1190)])]
 ROWS = [(1233, 485, 680, "row"), (1293, 540, 690, "row"), (837, 640, 735, "row"), (916, 640, 735, "row"), (844, 385, 465, "row")]
-lb, n = nd.label(dilate(speck.astype(np.uint8), 3), np.ones((3, 3))); d1, d0 = lab_of(orig), lab_of(p.big); dE = np.linalg.norm((d1-d0)*[.7, 1, 1], axis=2)
+lb, n = nd.label(dilate(speck, 3), np.ones((3, 3))); d1, d0 = lab_of(orig), lab_of(p.big); dE = np.linalg.norm((d1-d0)*[.7, 1, 1], axis=2)
 for i, sl in enumerate(nd.find_objects(lb)):
     P = 3; y0, y1, x0, x1 = max(sl[0].start-P, 0), min(sl[0].stop+P, orig.shape[0]), max(sl[1].start-P, 0), min(sl[1].stop+P, orig.shape[1]); here = dilate(lb[y0:y1, x0:x1] == i+1, 3); e = dE[y0:y1, x0:x1]*here; top = np.percentile(e[here > 0], 92)
     a = np.clip(soften(smooth(.18, .55, e/max(top, 1)).astype(np.float32), .7), 0, 1); a[[0, -1]] = 0; a[:, [0, -1]] = 0; F = unmix(orig[y0:y1, x0:x1], p.big[y0:y1, x0:x1], a); w = a.sum()+1e-6; ys, xs = np.mgrid[y0:y1, x0:x1]; cx, cy = float((xs*a).sum()/w/K), float((ys*a).sum()/w/K); col = (F*a[..., None]).sum((0, 1))/w; ox, oy = cx/1.0241+20, cy/1.0241+6.4
@@ -41,5 +41,5 @@ for i, sl in enumerate(nd.find_objects(lb)):
     sheet.add(F, a, what, box=[round(v/K, 2) for v in (x0, y0, x1, y1)], col=[int(v) for v in col[::-1]], paint=round(float(w/K/K), 1))
 for m, poly in zip(figm, FIGS):                                       # see-through people: how much darker (or lighter) than the shore behind them
     ys, xs = np.where(m); x0, x1, y0, y1 = [int(v*K) for v in (xs.min()-14, xs.max()+14, ys.min()-14, ys.max()+14)]; I, B = orig[y0:y1, x0:x1], p.big[y0:y1, x0:x1]; pm = cv2.resize(m.astype(np.float32), (orig.shape[1], orig.shape[0]), interpolation=cv2.INTER_LINEAR)[y0:y1, x0:x1]
-    a = soften((soften(pm, 3) > .45).astype(np.float32), 1.8)*.9; sheet.add(unmix(I, B, a), a, "person", box=[round(v/K, 2) for v in (x0, y0, x1, y1)])
+    a = soften(soften(pm, 3) > .45, 1.8)*.9; sheet.add(unmix(I, B, a), a, "person", box=[round(v/K, 2) for v in (x0, y0, x1, y1)])
 pickle.dump(dict(items=sheet.items, big=p.big, cls=cls, orig=orig), open(f"{p.build}/stage2.pkl", "wb"), protocol=4); print({g: sum(it["group"] == g for it in sheet.items) for g in ("spark", "lamp", "row", "person")})
