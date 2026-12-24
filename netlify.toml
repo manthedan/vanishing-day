@@ -1,0 +1,9 @@
+# The museum is what lies in web/, as it is: nothing is built.
+[build]
+  publish = "web"
+
+# Until it is opened to the public, search engines are asked not to list it. Take this out on that day.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex"
