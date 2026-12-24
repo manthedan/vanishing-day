@@ -5,7 +5,9 @@ const word = new Float32Array(1), bits = new Uint32Array(word.buffer);
 export const packTint = (r, g, b) => { bits[0] = clamp(Math.round(r * 128), 40, 220) | clamp(Math.round(g * 128), 40, 220) << 8 | clamp(Math.round(b * 128), 40, 220) << 16; return word[0]; };
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = (a) => Math.hypot(a[0], a[1], a[2]), unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-export const vec = { sub, add, cross, len, unit, dot };
+// The direction az round from straight ahead and el up.
+const aim = (az, el) => [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)];
+export const vec = { sub, add, cross, len, unit, dot, aim };
 
 // For the skies: numbers of every stroke in the library side by side, [r, g, b, how unwelcome it is], and the closest to a colour among some of them taken at random.
 export const looks = (atlas, extra = () => 0) => Float64Array.from(atlas.strokes.flatMap((t) => [t[4], t[5], t[6], extra(t)]));
