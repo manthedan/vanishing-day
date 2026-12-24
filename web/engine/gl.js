@@ -170,6 +170,8 @@ export function dims({ H, HOR, HW, EYE = 1.6 }) {
   const W = 1600, K = EYE / 1.6, F = W * 3.2 / (2 * HW), of = (k) => ({ HW: HW * k, ZC: 3.2 * k, YT: (1.6 + HOR / F * 3.2) * k, YB: (1.6 - (H - HOR) / F * 3.2) * k });
   return { W, H, HOR, F, EYE, K, ...of(K), hung: of(1) };
 }
+// The place that lies z metres in front of the painter and is seen at (x, y) of the picture.
+export const seenAt = (D, x, y, z) => [(x - D.W / 2) / D.F * z, D.EYE + (D.HOR - y) / D.F * z, z];
 const rot = (v, c, s) => [v[0] * c - v[2] * s, v[1], v[0] * s + v[2] * c];
 // A pose says where the painter's feet stand in the parent world, and which way the painter faces. These work in "hung" metres, the parent's; multiply by K for the world's own.
 export const inward = (p, v) => rot([v[0] - p.x, v[1] - (p.y || 0), v[2] - p.z], Math.cos(p.yaw), Math.sin(p.yaw));

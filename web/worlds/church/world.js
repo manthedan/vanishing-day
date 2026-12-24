@@ -1,5 +1,5 @@
 // Vincent van Gogh, The Church at Auvers. The whole church stands here, built on the painting's own leaning lines, with the village below it and the wheat above.
-import { clamp, mix, lerp, ease, random, breathe, textureInSteps, pixelsInSteps, cards, triangles } from '../../engine/gl.js';
+import { clamp, mix, lerp, ease, random, breathe, textureInSteps, pixelsInSteps, seenAt, cards, triangles } from '../../engine/gl.js';
 import { vec, looks, closest, tinted } from '../../engine/brush.js';
 import { pictures } from '../../museum.js';
 import { bristles, corner, edge, guard, inputs, pushed, swap } from '../../engine/shaders.js';
@@ -137,7 +137,7 @@ export default {
     // the woman
     const [me, face] = scene.sprites, [x0, y0, x1, y1] = me.box, cx = (x0 + x1) / 2; let z = 5; while (z < 12 && D.EYE + (D.HOR - (y1 - 6)) / D.F * z > height((cx - 800) / D.F * z, z)) z += .01;
     const way = scene.walk, run = [0]; way.forEach((p, i) => { const q = way[(i + 1) % way.length]; run.push(run[i] + Math.hypot(q[0] - p[0], q[1] - p[1])); });
-    w.state = { t: 0, wait: 0, sp: 0, ph: 0, back: me.uv, front: (face ?? me).uv, toward: false, home: [(cx - 800) / D.F * z, D.EYE + (D.HOR - (y0 + y1) / 2) / D.F * z, z], size: [(x1 - x0) / D.F * z, (y1 - y0) / D.F * z], way, run };
+    w.state = { t: 0, wait: 0, sp: 0, ph: 0, back: me.uv, front: (face ?? me).uv, toward: false, home: seenAt(D, cx, (y0 + y1) / 2, z), size: [(x1 - x0) / D.F * z, (y1 - y0) / D.F * z], way, run };
     w.spriteData = new Float32Array(12);
   },
   *solids(b, w) {
@@ -162,9 +162,8 @@ export default {
       for (let i = 0; i < 320; i++) { const x = (r() * 2 - 1) * Wd, y = r() * 3.6, lim = y < Hs ? 0 : Math.acos(Math.min(1, (Math.abs(x) + Wd) / (2 * Wd))); if (y > Hs + 2 * Wd * Math.sin(lim) - .1) continue; b.stroke(on(x, y, .06), [0, 1, 0], .55, { n, W: .13, groups: ['mound_blue', 'path_brown', 'line'], rgb: lerp([34, 38, 62], r() < .3 ? [96, 66, 44] : [52, 66, 104], r()), hidden: true, rank: r() * .5 }); }
       for (const g of [-1, 1]) for (const [k, W, grp, rgb, z] of [[1.16, .15, ['line'], LINE, .09], [1.04, .20, ['edge'], CREAM, .13], [.94, .09, ['line'], LINE, .15]]) for (let t = -1; t < 1; t += .11) { const [x, y] = side(t), [x2, y2] = side(t + .1); b.stroke(on(g * x * k, y * (y > Hs ? (k + 1) / 2 : 1), z), add(e.map((v) => v * g * (x2 - x)), up, y2 - y), .36, { n, W, groups: grp, rgb, hidden: true, rank: r() * .3 }); } }
     yield;
-    const spot = (x, y, z) => [(x - 800) / D.F * z, D.EYE + (D.HOR - y) / D.F * z, z];
-    for (const [x, y, z, s] of [[838, 246, 29.2, .34], [1015, 212, 28.1, .30], [1128, 300, 29., .36]]) b.blob(spot(x, y, z), [s, s * 1.1, s], { L: .32, groups: ['mound_blue', 'edge', 'line'], sway: 0, colour: (n) => (n[1] > .2 ? [120, 160, 214] : [32, 44, 84]) });
-    for (let i = 0; i < 7; i++) { const p = spot(917, 158 - i * 8, 28.5); b.stroke(p, [.1, 1, 0], .4, { W: .16 - .012 * i, groups: i % 2 ? ['line'] : ['edge'], rgb: i % 2 ? LINE : CREAM }); }
+    for (const [x, y, z, s] of [[838, 246, 29.2, .34], [1015, 212, 28.1, .30], [1128, 300, 29., .36]]) b.blob(seenAt(D, x, y, z), [s, s * 1.1, s], { L: .32, groups: ['mound_blue', 'edge', 'line'], sway: 0, colour: (n) => (n[1] > .2 ? [120, 160, 214] : [32, 44, 84]) });
+    for (let i = 0; i < 7; i++) { const p = seenAt(D, 917, 158 - i * 8, 28.5); b.stroke(p, [.1, 1, 0], .4, { W: .16 - .012 * i, groups: i % 2 ? ['line'] : ['edge'], rgb: i % 2 ? LINE : CREAM }); }
     // trees: near-black green masses with curls of light, as at the left edge of the picture
     for (const [x, z, R, h] of scene.trees) {
       yield; const g = height(x, z), yew = R < 1.6, lobes = yew ? [[0, h * .32, 0, 1, 1.5], [0, h * .68, 0, .75, 1.5]] : [[0, h - R, 0, 1, 1], [-.55 * R, h - R * 1.35, .1 * R, .62, 1], [.6 * R, h - R * 1.25, -.1 * R, .6, 1], [.1 * R, h - R * 1.5, .5 * R, .6, .9]], L = Math.max(R * .30, .5), lit = (n, c) => Math.sin(n[0] * 4.1 + c[0]) + Math.sin(n[1] * 5.3 + c[2]) + Math.sin(n[2] * 4.7 + c[1] * 2) + n[1] * .9;

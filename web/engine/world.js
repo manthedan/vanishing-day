@@ -1,5 +1,5 @@
 // A painted world: loads its files, keeps its buffers, and draws itself for any camera.
-import { gl, canvas, UNIT, compile, texture, textureInSteps, buffer, refill, cards, triangles, file, numbers, strokes, unpack, Ahead, gate, json, pixelsInSteps, inOrder, dims, clamp, mix, random, breathe, caughtUp } from './gl.js';
+import { gl, canvas, UNIT, compile, texture, textureInSteps, buffer, refill, cards, triangles, file, numbers, strokes, unpack, Ahead, gate, json, pixelsInSteps, inOrder, dims, seenAt, clamp, mix, random, breathe, caughtUp } from './gl.js';
 import * as sh from './shaders.js';
 import { Brush, looks, closest, tinted } from './brush.js';
 let empty = null; canvas.addEventListener('webglcontextlost', () => { empty = null; });
@@ -65,7 +65,7 @@ export class World {
   // paint.py's behind(): what is hidden behind the things in front, so that no hole opens when the visitor walks round them.
   async layBehind(b) {
     const { D } = this, { rows = [], groups = {} } = this.scene.behind ?? {}, all = Object.keys(this.scene.atlas?.ranges ?? {});
-    for (const [i, [x, y, a, l, z, r, g, bl, kind]] of rows.entries()) { if (!(i & 511)) await breathe(); b.stroke([(x - D.W / 2) / D.F * z, D.EYE + (D.HOR - y) / D.F * z, z], [Math.cos(a), -Math.sin(a), 0], l / D.F * z, { rgb: [r, g, bl], groups: groups[kind] ?? all, pull: .85, hidden: true }); }
+    for (const [i, [x, y, a, l, z, r, g, bl, kind]] of rows.entries()) { if (!(i & 511)) await breathe(); b.stroke(seenAt(D, x, y, z), [Math.cos(a), -Math.sin(a), 0], l / D.F * z, { rgb: [r, g, bl], groups: groups[kind] ?? all, pull: .85, hidden: true }); }
     delete this.scene.behind;
   }
   // Could the painter, at E, not have seen a stroke of length L at p? Then it may always be drawn: his own strokes cover it.
