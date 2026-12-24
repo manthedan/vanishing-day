@@ -2,24 +2,26 @@
 // contour lines and hanging hatches on the rocks. The shaders here do the same from wherever you stand, because every mark asks where the sun is as you see it.
 import { bristles, cell, comesAndGoes, corner, depthOf, dice, edge, f, full, inputs, ring, soFar, toAtlas, unlaid } from '../../engine/shaders.js';
 export const MAP = [-96, -84, 208], SEA = -9.6;
-const none = 'gl_Position = vec4(2, 2, 2, 1);';
+// the wanted colour, three bytes in one number; the stroke of that number in the library, and how far it is tinted
+const unpacked = 'vec3(pk & 255u, (pk >> 8u) & 255u, (pk >> 16u) & 255u) / 255.', dash = (n) => `vec4 rc = texelFetch(uTab, ivec2(int(${n}), 0), 0), mean = texelFetch(uTab, ivec2(int(${n}), 1), 0); vTint = clamp(want / max(mean.rgb, .06), .06, 2.6);`;
 
 // ---------- the sun, its heartbeat, and the white night ----------
-export const light = (sun) => `
+// The same colour on a northern summer night: light becomes lilac, shade becomes deep blue, and a little of the day's red and green stays.
+export const nightly = `vec3 nightly(vec3 c) {
+  float l = dot(c, vec3(.30, .55, .15)); vec3 q = c - l;
+  vec3 n = l < .5 ? mix(vec3(.055, .075, .19), vec3(.20, .27, .50), l * 2.) : mix(vec3(.20, .27, .50), vec3(.63, .66, .84), (l - .5) * 2.); return clamp(n + q * vec3(.46, .30, .32), 0., 1.);
+}`;
+const light = (sun) => `
 uniform vec3 uSun; uniform float uNight; uniform vec4 uBeat;             // where the sun is; 0 morning, 1 white night; three rings running outwards and their strength
 const vec3 SUN0 = vec3(${sun.map(f).join(', ')});
 float beat(float r) { vec3 d = r - uBeat.xyz; vec3 e = exp(-d * d / (.0009 + .0045 * r * r)); return (e.x + e.y + e.z) * uBeat.w * smoothstep(.02, .12, r); }
 float gone(float seed) { return uMode == 0 ? 0. : smoothstep(17., 42., distance(uP, E) + (seed - .5) * 16.); }      // far from his window, the water is ours
 float turned(float seed) { return smoothstep(0., .12, uNight * 1.12 - seed); }   // the night comes mark by mark
-// The same colour on a northern summer night: light becomes lilac, shade becomes deep blue, and a little of the day's red and green stays.
-vec3 nightly(vec3 c) {
-  float l = dot(c, vec3(.30, .55, .15)); vec3 q = c - l;
-  vec3 n = l < .5 ? mix(vec3(.055, .075, .19), vec3(.20, .27, .50), l * 2.) : mix(vec3(.20, .27, .50), vec3(.63, .66, .84), (l - .5) * 2.); return clamp(n + q * vec3(.46, .30, .32), 0., 1.);
-}
+${nightly}
 vec3 dusk(vec3 c, float seed) { return mix(c, nightly(c), turned(seed)); }
 vec3 duskLand(vec3 c, float seed) { return mix(c, nightly(c) * vec3(.80, .82, .90), turned(seed)); }
 `;
-export const land = `
+const land = `
 uniform sampler2D uExtra;                                              // the coast from above: height, slope east, slope north, sunlight
 const float SEA = ${f(SEA)};
 vec2 mapAt(vec2 xz) { return (xz - vec2(${f(MAP[0])}, ${f(MAP[1])})) / ${f(MAP[2])}; }
@@ -28,9 +30,9 @@ vec3 normalAt(vec4 t) { return normalize(vec3(-t.y, 1., -t.z)); }
 `;
 
 // ---------- the bare ground and the thin washes ----------
-export const background = (D, sh, sun, near, far) => [sh.common(D) + full, sh.common(D) + sh.rays + light(sun) + land + `
+export const background = (D, sh, sun) => [sh.common(D) + full, sh.common(D) + sh.rays + light(sun) + land + `
 uniform sampler2D uPaint, uSky, uExtra2, uExtra3; out vec4 o;
-${depthOf(f(near), f(far))}
+${depthOf()}
 vec3 skyAt(vec3 d) { return textureLod(uSky, vec2(atan(d.x, d.z) / 6.2831853 + .5, clamp((90. - degrees(asin(clamp(d.y, -1., 1.)))) / 96., .004, .99) * .5), 0.).rgb; }
 void main() {
   vec3 d = normalize(ray()), c; float tSea = d.y < -1e-5 ? (SEA - uP.y) / d.y : 1e9, stop = min(tSea, 260.), t = .12, last = 0.; bool hit = false;
@@ -54,7 +56,7 @@ void main() {
 }`];
 
 // ---------- his own canvas, cut into strokes ----------
-export const canvas = (D, sh, sun) => [sh.common(D) + light(sun) + `
+const canvas = (D, sun) => [`
 ${inputs(2)}      // centre, angle, length | width, depth, kind, layer
 uniform float uShow; uniform int uPart; out vec2 vUV, vQ; out float vG, vSeed, vAsp, vNight, vSky, vGlow, vCorner;
 void main() {
@@ -73,8 +75,8 @@ void main() {
   float s = flatten(z); vec3 C = E + (X - E) * s; if (sky && uMode > 0) C += (uP - E) * smoothstep(7., 26., distance(uP, E)); float zz = z * s;       // the sky goes along with you
   vec3 W = C + vec3(off / F * zz, 0.); if (sea) { vec2 q2 = vec2(a0.x + off.x - IMG.x * .5, max(a0.y - off.y - HOR, 4.)); W = E + vec3(q2.x, -q2.y, F) * min((E.y - ${f(SEA)}) / q2.y, 700. / F) * s; }     // the water lies flat
   vec3 v = toView(W), a = toView(C); gl_Position = proj(v); vec4 ac = proj(vec3(a.xy, a.z * (1. - .0006 * a1.w))); if (sky) gl_Position.z = gl_Position.w * FARTHEST; else if (a.z > .06) gl_Position.z = ac.z / ac.w * gl_Position.w;
-  vQ = q; vG = g; vSeed = h.z; vAsp = len / wid; if (g < .01 || (!sky && cut(X)) || (uMode == 0 && z < ZC) || uPart == (sky ? 2 : 1)) ${none}
-}`, sh.common(D) + light(sun) + `
+  vQ = q; vG = g; vSeed = h.z; vAsp = len / wid; if (g < .01 || (!sky && cut(X)) || (uMode == 0 && z < ZC) || uPart == (sky ? 2 : 1)) gl_Position = vec4(2, 2, 2, 1);
+}`, `
 uniform sampler2D uPaint; in vec2 vUV, vQ; in float vG, vSeed, vAsp, vNight, vSky, vGlow, vCorner; out vec4 o;
 void main() {
   if (vUV.x < .001 || vUV.x > .999 || vUV.y < .002 || vUV.y > .998) discard;
@@ -86,7 +88,7 @@ void main() {
 }`];
 
 // ---------- marks on the land and the water, laid round the visitor ----------
-export const ground = (D, sh, sun, R) => [sh.common(D) + sh.palette(R) + light(sun) + land + `
+const ground = `
 uniform sampler2D uTab, uExtra2, uExtra3; uniform int uN, uLevel; uniform float uCell, uR0, uR1, uCov; ${toAtlas}
 float seenByHim(vec3 X, float seed, bool his) {                                  // his own strokes stand alone until you walk away from his spot
   vec3 v = X - E; vec2 q = onCanvas(X); if (v.z > ZC && q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { float side = over() * (1. - clamp((min(q.x, 1. - q.x) * IMG.x - 30. - 120. * seed) / 14., 0., 1.)); return max(his || uMode == 0 ? smoothstep(.05, .22, moved(X) + (seed - .5) * .10) : smoothstep(.004, .03, moved(X)), side); }
@@ -142,29 +144,29 @@ void main() {
   vec2 qv = ${corner}; vec3 cr = normalize(cross(n, ax)); float fl = uMode == 0 ? flatten(X.z) : 1.; vec3 P = E + (X - E) * fl + (ax * qv.x * L * .5 + cr * qv.y * W * .5) * fl, p = toView(P);
   vec3 ctr = toView(X); if (ctr.z < .12 || p.z < .06) return; gl_Position = proj(p); float lift = (.05 + bias + .012 * seed) * (1. + dist * .05) * fl; vec4 near = proj(vec3(p.xy, max(p.z - lift, .055))); gl_Position.z = near.z / near.w * gl_Position.w;
   vUV = rc.xy + (qv * vec2(k.y < .5 ? -1. : 1., seed < .5 ? -1. : 1.) * .5 + .5) * rc.zw; vQ = qv; vG = g; vSeed = seed;
-}`, sh.atlasFrag(D)];
+}`;
 
 // ---------- his own marks, lying in the world where he saw them ----------
-export const his = (D, sh, sun) => [sh.common(D) + light(sun) + `
+const his = `
 ${inputs(3)} layout(location = 3) in float a3;   // place, length | direction, width | normal, stroke | colour
 uniform sampler2D uTab; ${toAtlas}
 void main() {
   ${unlaid} vec3 X = a0.xyz, h = hash3(ivec3(gl_InstanceID, 8, 2)); if (cut(X) || (uMode == 0 && X.z < ZC + .1)) return; vec3 v = X - uP; float d = length(v), g = smoothstep(.10, .26, moved(X) + (h.x - .5) * .08); if (g < .01 || toView(X).z < .12) return;
-  uint pk = floatBitsToUint(a3); vec3 want = vec3(pk & 255u, (pk >> 8u) & 255u, (pk >> 16u) & 255u) / 255., n = a2.xyz, ax = normalize(a1.xyz - n * dot(a1.xyz, n)), cr = normalize(cross(n, ax)); float nv = abs(dot(n, v / d)), b = beat(acos(clamp(dot(v / d, uSun), -1., 1.))) * uCalm;
+  uint pk = floatBitsToUint(a3); vec3 want = ${unpacked}, n = a2.xyz, ax = normalize(a1.xyz - n * dot(a1.xyz, n)), cr = normalize(cross(n, ax)); float nv = abs(dot(n, v / d)), b = beat(acos(clamp(dot(v / d, uSun), -1., 1.))) * uCalm;
   want = duskLand(mix(want, want + (want - dot(want, vec3(.33))) * .7 + .06, b), h.y); float L = a0.w * (1. + .2 * b), W = max(a1.w * (1. + .3 * b) * mix(1., .8 / clamp(nv, .35, 1.), smoothstep(4., 14., d)), d * .0020), fl = uMode == 0 ? flatten(X.z) : 1.; vec2 qv = ${corner};
   vec3 p = toView(E + (X - E) * fl + (ax * qv.x * L + cr * qv.y * W) * .5 * fl); if (p.z < .06) return; gl_Position = proj(p); vec4 near = proj(vec3(p.xy, max(p.z - (.10 + .02 * h.z) * (1. + d * .05) * fl, .055))); gl_Position.z = near.z / near.w * gl_Position.w;
-  vec4 rc = texelFetch(uTab, ivec2(int(a2.w), 0), 0), mean = texelFetch(uTab, ivec2(int(a2.w), 1), 0); vTint = clamp(want / max(mean.rgb, .06), .06, 2.6); vUV = rc.xy + (qv * vec2(h.x < .5 ? -1. : 1., h.y < .5 ? -1. : 1.) * .5 + .5) * rc.zw; vQ = qv; vG = g; vSeed = h.z;
-}`, sh.atlasFrag(D)];
+  ${dash('a2.w')} vUV = rc.xy + (qv * vec2(h.x < .5 ? -1. : 1., h.y < .5 ? -1. : 1.) * .5 + .5) * rc.zw; vQ = qv; vG = g; vSeed = h.z;
+}`;
 
 // ---------- the light: rings, rays, clouds, far mountains, the sun's road, the moon ----------
 // a0: place (angle from the sun and way round it, or azimuth and elevation), turn, type. a1: length, width (radians), stroke, seed. a2: colour.
 // types: 0 wash, 1 ring dash, 2 ray, 3 cloud, 4 far mountains, 5 moon, 6 the road on the water, 7 the open sea.
 // All that hangs in the sky lies on the far plane, so the order of painting decides what is on top. All of it is painted after his canvas, whose edge it covers; uTurn 0: the day, 1: the night over it.
-export const sky = (D, sh, sun) => [sh.common(D) + light(sun) + `
+const sky = `
 ${inputs(2)} layout(location = 2) in float a2; uniform sampler2D uTab; uniform int uTurn; ${toAtlas}
 void main() {
   ${unlaid} int type = int(a0.w); bool open_ = fract(a0.w) > .1; float seed = a1.w, g = 1., L = a1.x, W = a1.y, b = 0., ph = fract(uTime * mix(.02, .045, fract(seed * 7.7)) * uCalm + seed * 3.1), fade = ${comesAndGoes};
-  uint pk = floatBitsToUint(a2); vec3 want = vec3(pk & 255u, (pk >> 8u) & 255u, (pk >> 16u) & 255u) / 255., d, ax; bool polar = type == 1 || type == 2 || type == 5, water = type == 7; float n = turned(seed);
+  uint pk = floatBitsToUint(a2); vec3 want = ${unpacked}, d, ax; bool polar = type == 1 || type == 2 || type == 5, water = type == 7; float n = turned(seed);
   if (polar) {
     vec3 S = uSun, right = normalize(cross(vec3(0., 1., 0.), S)), up = cross(S, right); float r = a0.x, breathe = 0.;
     if (type != 5) { b = beat(r) * uCalm; r += (ph - .5) * (.02 + .02 * r) + b * .02; g *= fade; L *= (type == 2 ? 1. + .28 * sin(uTime * .55 * uCalm - r * 5.) : 1.) * (1. + .3 * b); W *= 1. + .35 * b; g *= mix(1., type == 2 ? .35 : .8, n * step(seed * .7 + .15, .6)); }
@@ -185,5 +187,10 @@ void main() {
   vec3 v0 = normalize(d), cr = normalize(cross(v0, ax)); vec2 qv = ${corner}; float s = uMode == 0 ? flatten(max(X.z, .1)) : 1.; vec3 C = uMode == 0 ? E + (X - E) * s : X, P = C + (ax * qv.x * L + cr * qv.y * W) * .5 * far * s;
   vec3 a = toView(C); if (a.z < .1) return; gl_Position = proj(toView(P)); vec4 ac = proj(vec3(a.xy, a.z - .08 - .05 * seed - a.z * .004)); gl_Position.z = low ? ac.z / ac.w * gl_Position.w : gl_Position.w * FARTHEST;
   if (type != 5) { want = mix(want, want + (want - dot(want, vec3(.33))) * .7 + .03, b); vec3 nn = type == 6 ? mix(vec3(.88, .74, .36), vec3(.98, .93, .72), fract(seed * 13.)) : nightly(mix(want, vec3(.58, .57, .60) + .16 * exp(-max(d.y, 0.) * 5.), type == 0 ? .35 : type == 4 ? .2 : .62)); if (type < 5) nn += vec3(.17, .09, .06) * exp(-max(d.y, 0.) * 6.) * (.6 + .6 * fract(seed * 17.)) - vec3(.05, .05, .02) * smoothstep(.2, .9, d.y); if (low && (type == 7 || type < 3 && type > 0)) nn = nightly(mix(want, vec3(.34, .46, .60), .55)); want = mix(want, nn, n); }
-  vec4 rc = texelFetch(uTab, ivec2(int(a1.z), 0), 0), mean = texelFetch(uTab, ivec2(int(a1.z), 1), 0); vTint = clamp(want / max(mean.rgb, .06), .06, 2.6); vUV = rc.xy + (qv * vec2(1., seed < .5 ? -1. : 1.) * .5 + .5) * rc.zw; vQ = qv; vG = g; vSeed = seed;
-}`, sh.atlasFrag(D)];
+  ${dash('a1.z')} vUV = rc.xy + (qv * vec2(1., seed < .5 ? -1. : 1.) * .5 + .5) * rc.zw; vQ = qv; vG = g; vSeed = seed;
+}`;
+
+export function programs(D, sh, sun, R) {
+  const all = sh.common(D), lit = all + light(sun), stroke = (text) => [text, sh.atlasFrag(D)];
+  return { canvas: canvas(D, sun).map((text) => lit + text), ground: stroke(all + sh.palette(R) + light(sun) + land + ground), light: stroke(lit + sky), his: stroke(lit + his) };
+}
