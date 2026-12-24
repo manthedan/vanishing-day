@@ -46,6 +46,9 @@ export class Card {
   compileShader(o) { if (!o) throw new TypeError("Failed to execute 'compileShader': parameter 1 is not of type 'WebGLShader'"); }
   attachShader(p, o) { if (!p || !o) throw new TypeError("Failed to execute 'attachShader': parameter 1 is not of type 'WebGLProgram'"); }
   linkProgram(p) { if (!p) throw new TypeError("Failed to execute 'linkProgram': parameter 1 is not of type 'WebGLProgram'"); }
+  // A mark in the line of what the card has been asked to do; it is reached the second time one looks. It is held like anything else, and has to be given back.
+  fenceSync() { if (this.lost) return null; const o = { kind: 'Sync', card: this.cards, dead: false, by: who.getStore() }; this.live.add(o); return o; } deleteSync(o) { if (o) { o.dead = true; this.live.delete(o); } }
+  getSyncParameter(o) { if (!o) throw new TypeError("Failed to execute 'getSyncParameter': parameter 1 is not of type 'WebGLSync'"); return this.lost || o.card !== this.cards ? null : (o.asked = (o.asked ?? 0) + 1) > 1 ? 'SIGNALED' : 'UNSIGNALED'; }
   getExtension(n) { return this.lost ? null : n === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: 'COMPLETION' } : n === 'EXT_texture_filter_anisotropic' ? { TEXTURE_MAX_ANISOTROPY_EXT: 'ANISO' } : null; }
   // A program is ready the second time it is asked for.
   getProgramParameter(p, k) { if (!p) throw new TypeError("Failed to execute 'getProgramParameter': parameter 1 is not of type 'WebGLProgram'"); if (this.lost) return null; if (k === 'COMPLETION') return (p.asked = (p.asked ?? 0) + 1) > 1; return k === 'LINK_STATUS' ? true : 0; }
@@ -79,22 +82,22 @@ export const settle = () => new Promise((ok) => setImmediate(ok));
 export class Page {
   now = 0; seq = 0; tasks = []; helpers = []; frame = null; errors = []; said = []; calm = 0; steps = 0; wrongs = [];
   // defs: { name: source text of a world.js }, or null for the worlds in web/. museum: { hall, inside, pictures }. files(url): what the server answers (null: there is no such file; 'cut': the line breaks; 'never': nothing, ever; { late, then }: this, after so many milliseconds). over: a folder whose files come before those in web/.
-  constructor({ defs = null, museum = null, files, over = null, hand = false, nulls = false, search = '?full', tick = 50, eager = false, helper = '' }) {
+  constructor({ defs = null, museum = null, files, over = null, hand = false, nulls = false, search = '?full', tick = 50, eager = false, helper = '', hidden = false }) {
     Object.assign(this, { defs, museum, files, tick, dirs: [...over ? [path.resolve(over)] : [], path.join(ROOT, 'web')], over, hand, search, eager, helper }); this.hung = 0; this.clock = 0;
     this.card = new Card({ nulls, onlost: () => this.later(0, () => { this.told = this.view.fire('webglcontextlost').prevented; }, 'the page hears that the card has gone') });
-    this.ids = {}; this.thing('note').hidden = true; this.view = this.thing('view'); this.view.id = 'view'; this.window = new Thing('window', this); this.document = new Thing('document', this); this.audio = [];
+    this.ids = {}; this.thing('note').hidden = true; this.view = this.thing('view'); this.view.id = 'view'; this.window = new Thing('window', this); this.document = new Thing('document', this); this.document.hidden = hidden; this.audio = [];
   }
   thing(id) { return this.ids[id] ??= new Thing(id, this); }
   guard(f, what) { try { return f(); } catch (e) { this.errors.push(`${what}: ${e.message}`); this.trace ??= e.stack; } }
   later(ms, run, what) { const t = { at: this.now + ms, n: this.seq++, run, what }; this.tasks.push(t); return t.n + 1; }
   globals() {
-    const page = this, bitmap = (b) => new Promise((ok) => page.later(3, () => ok({ width: 64, height: 64, close() {} }), 'unpack ' + b?.name)), el = (t) => new Thing(t, page), loc = { search: this.search, hash: '' };
+    const page = this, bitmap = (b) => new Promise((ok) => page.later(3, () => ok({ width: 64, height: 64, close() {} }), 'unpack ' + b?.name)), el = (t) => new Thing(t, page), hidden = () => page.document.hidden, loc = { search: this.search, hash: '' };
     // Asked for the time, the clock always says that a long while has passed, so that every place in the code that may pause does (eager: that none does).
     const performance = { now: () => (page.eager ? page.now : page.clock += 1000) };
     return { document: Object.assign(this.document, { getElementById: (id) => page.thing(id), createElement: el, body: this.thing('body'), pointerLockElement: null }), location: loc, matchMedia: (q) => ({ matches: q.includes('coarse') ? page.hand : false }), addEventListener: (w, f) => page.window.addEventListener(w, f), devicePixelRatio: 1, innerWidth: 640, innerHeight: 360, performance,
-      requestAnimationFrame: (f) => { page.frame = { at: Math.max(page.now + page.tick, 0), run: f }; return 1; }, setTimeout: (f, ms = 0) => page.later(Math.max(1, ms), f, `timer ${ms}`), clearTimeout: (id) => { page.tasks = page.tasks.filter((t) => t.n + 1 !== id); },
+      requestAnimationFrame: (f) => { page.frame = { at: Math.max(page.now + page.tick, 0), run: f }; return 1; }, setTimeout: (f, ms = 0) => page.later(Math.max(hidden() ? 1000 : 1, ms), f, `timer ${ms}`), clearTimeout: (id) => { page.tasks = page.tasks.filter((t) => t.n + 1 !== id); },
       fetch: (url) => new Promise((ok, no) => page.later(page.files(url)?.late ?? 5, () => { let f = page.files(url); f = f?.then ?? f; if (f === 'never') return; if (f === 'cut') return no(new TypeError('Failed to fetch')); const body = (v) => new Promise((ok) => page.later(1, () => ok(v), 'body ' + url)); ok({ ok: f !== null, status: f === null ? 404 : 200, blob: () => body({ name: url }), json: () => body(structuredClone(f)), text: () => body(f) }); }, 'download ' + url)),
-      createImageBitmap: bitmap, Worker: this.worker(bitmap), URL: class extends URL { static createObjectURL(b) { return b; } static revokeObjectURL() {} }, AudioContext: class extends FakeAudio { constructor() { if (page.asked === 'none') throw new Error('no loudspeaker'); super(); page.audio.push(this); } resume() { return page.asked ? new Promise((ok, no) => page.asked.push({ yes: () => super.resume().then(ok), no: () => no(new Error('not now')) })) : super.resume(); } }, URLSearchParams, structuredClone,
+      createImageBitmap: bitmap, MessageChannel: class { constructor() { this.port1 = {}; this.port2 = { postMessage: (data) => page.later(0, () => this.port1.onmessage({ data }), 'a message to itself') }; } }, Worker: this.worker(bitmap), URL: class extends URL { static createObjectURL(b) { return b; } static revokeObjectURL() {} }, AudioContext: class extends FakeAudio { constructor() { if (page.asked === 'none') throw new Error('no loudspeaker'); super(); page.audio.push(this); } resume() { return page.asked ? new Promise((ok, no) => page.asked.push({ yes: () => super.resume().then(ok), no: () => no(new Error('not now')) })) : super.resume(); } }, URLSearchParams, structuredClone,
       // Numbers are unpacked by the browser: what goes through it comes out later, whole, or as a fault.
       Blob: class { constructor(parts) { this.parts = parts; } stream() { return { pipeThrough: ({ how }) => ({ how, parts: this.parts }) }; } }, DecompressionStream: class { constructor(how) { this.how = how; } },
       Response: class { constructor({ how, parts }) { this.arrayBuffer = () => new Promise((ok, no) => page.later(1, () => { try { if (how !== 'deflate') throw new TypeError(`Unsupported compression format: '${how}'`); ok(new Uint8Array(inflateSync(Buffer.concat(parts))).buffer); } catch (e) { no(e); } }, 'unpack numbers')); } },
@@ -130,7 +133,7 @@ export class Page {
   }
   lose() { this.card.lose(); }
   // Only a page that asked for it gets the card back, and only once it has heard that it was gone.
-  restore() { if (this.card.lost) this.later(1, () => { if (!this.card.lost) return; if (!this.told) return this.restore(); this.card.giveBack(); this.told = false; this.view.fire('webglcontextrestored'); }, 'the card comes back'); }
+  restore(ms = 1) { if (this.card.lost) this.later(ms, () => { if (!this.card.lost) return; if (!this.told) return this.restore(ms); this.card.giveBack(); this.told = false; this.view.fire('webglcontextrestored'); }, 'the card comes back'); }
   click(id) { return this.thing(id).fire('click'); }
   pick(name) { const b = this.thing('pictures').children[[...this.worlds.keys()].indexOf(name)]; return b.fire('click'); }
   key(what, key, o = {}) { return this.window.fire(what, { key, code: /^[a-z]$/i.test(key) ? 'Key' + key.toUpperCase() : key, ...o }); }

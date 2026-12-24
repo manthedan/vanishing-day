@@ -8,7 +8,7 @@ const PLACES = { small: () => toys(['picky', 'lazy'], ['lazy']), large: () => to
 // Choose from the list of pictures, once it is there.
 const pick = (p, which) => { if (p.thing('pictures').children.length) p.pick(which([...p.worlds.values()]).name); };
 export const EVENTS = {
-  lose: (p) => p.lose(), restore: (p) => p.restore(),
+  lose: (p) => p.lose(), restore: (p) => p.restore(), blink: (p) => { p.lose(); p.restore(0); },      // blink: it is back before any timer that was running has ended, so whoever was waiting for one never sees that it was gone
   back: (p) => p.click('back'), walk: (p) => p.click('walk'), list: (p) => p.click('list'),
   inner: (p) => pick(p, (l) => l.find((w) => w.parent !== p.root)), far: (p) => pick(p, (l) => l.filter((w) => w.parent === p.root).at(-1)), first: (p) => pick(p, (l) => l[0]),
   // Someone (a test, or whoever makes a recording) gives a world's memory back: the one being built, else the one before you.
@@ -37,6 +37,8 @@ export default {
     for (const nulls of [false, true]) for (const before of [[], [[90, 'far']], [[90, 'inner']], [[90, 'inner'], [60, 'back']], [[90, 'far'], [90, 'inner']]]) {
       const n = await length('small', before); for (let i = 0; i < n; i += all ? 1 : before.length || nulls ? 3 : 1) for (const g of all ? gaps : [one(gaps), one(gaps)]) yield { story: [...before, [i, 'lose'], [g, 'restore']], nulls };
     }
+    for (const nulls of [false, true]) for (const before of [[], [[90, 'far']]]) { const n = await length('small', before); for (let i = 0; i < n; i++) yield { story: [...before, [i, 'blink']], nulls }; }
+    { const n = await length('small', []); for (let i = 0; i < n; i++) for (const g of [1, 2, 3]) yield { story: [[i, 'blink'], [g, 'walk']] }; }      // and the visitor asks for something before what was being hung has come to its end
     // given back at every step of opening the page, and of going to the far end
     for (const before of [[], [[90, 'far']]]) { const n = await length('small', before); for (let i = 0; i < n; i += all ? 1 : 3) yield { story: [...before, [i, 'free']] }; }
     for (let i = 0; i < 40; i++) yield { story: [[i * 2, 'lose']], nulls: !!(i & 1) };

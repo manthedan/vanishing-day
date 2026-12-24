@@ -45,9 +45,9 @@ export async function textureInSteps(src, { mips = true, wrapX = gl.CLAMP_TO_EDG
   const { width: w, height: h } = src, t = gl.createTexture(), rows = Math.max(64, 2 ** 20 / w | 0), bind = () => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); }; bind(); gl.texStorage2D(gl.TEXTURE_2D, mips ? 1 + Math.log2(Math.max(w, h)) | 0 : 1, gl.RGBA8, w, h);
   for (let y = 0; y < h; y += rows) {
     bind(); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, Math.min(rows, h - y), gl.RGBA, gl.UNSIGNED_BYTE, src); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); await breathe(3); if (gl.isContextLost()) return t;
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, Math.min(rows, h - y), gl.RGBA, gl.UNSIGNED_BYTE, src); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); await caughtUp(); if (gl.isContextLost()) return t;
   }
-  bind(); finish(t, mips, wrapX, false); await breathe(1); return t;
+  bind(); finish(t, mips, wrapX, false); await caughtUp(); return t;
 }
 export function buffer(data, layout, instanced, usage = gl.STATIC_DRAW) {
   const a = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(a); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, usage);
@@ -55,8 +55,11 @@ export function buffer(data, layout, instanced, usage = gl.STATIC_DRAW) {
   layout.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride, off); if (instanced) gl.vertexAttribDivisor(i, 1); off += n * 4; });
   gl.bindVertexArray(null); return { a, b, n: data.length * 4 / stride };
 }
-// Long jobs call this now and then, so the picture on screen keeps moving while a new world is prepared.
-let since = performance.now(); export async function breathe(ms = 6) { if (performance.now() - since < ms) return; await new Promise((r) => setTimeout(r)); since = performance.now(); }
+// Long jobs call breathe() now and then, so the picture on screen keeps moving while a new world is prepared. A message lets everybody else have a turn as a timer does, but comes back at once: not after four milliseconds, nor after a whole second in a tab that nobody looks at.
+const bell = new MessageChannel(), turns = []; bell.port1.onmessage = () => turns.shift()(); const pause = () => new Promise((r) => { turns.push(r); bell.port2.postMessage(0); });
+let since = performance.now(); export async function breathe(ms = 6) { if (performance.now() - since < ms) return; await pause(); since = performance.now(); }
+// What is asked of the card is done later, in the order asked, and the next frame waits behind all of it. So wait until it has caught up before asking for more; not in a tab that nobody looks at, where there are no frames and timers come once a second.
+export async function caughtUp() { const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); await pause(); while (s && !document.hidden && !gl.isContextLost() && gl.getSyncParameter(s, gl.SYNC_STATUS) === gl.UNSIGNALED) await new Promise((r) => setTimeout(r)); gl.deleteSync(s); since = performance.now(); }
 // index.html has asked for the first picture already, before there was any code (window.early).
 const ask = async (url) => { const r = window.early?.[url]; if (!r) return fetch(url); delete window.early[url]; return r.catch(() => fetch(url)); };
 const got = (url, how) => ask(url).then((r) => { if (!r.ok) throw new Error(`${url} (${r.status})`); return r[how](); });

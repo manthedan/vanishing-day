@@ -1,5 +1,5 @@
 // A painted world: loads its files, keeps its buffers, and draws itself for any camera.
-import { gl, canvas, UNIT, compile, texture, textureInSteps, buffer, file, numbers, strokes, unpack, Ahead, gate, json, pixelsInSteps, inOrder, dims, clamp, mix, random, breathe } from './gl.js';
+import { gl, canvas, UNIT, compile, texture, textureInSteps, buffer, file, numbers, strokes, unpack, Ahead, gate, json, pixelsInSteps, inOrder, dims, clamp, mix, random, breathe, caughtUp } from './gl.js';
 import * as sh from './shaders.js';
 import { Brush, packTint } from './brush.js';
 let empty = null; canvas.addEventListener('webglcontextlost', () => { empty = null; });
@@ -98,7 +98,7 @@ export class World {
   async #build(me) {
     const gone = () => this.card !== me || gl.isContextLost(), jobs = {}, ahead = new Ahead(hand ? 0 : 3); let end = OFF, tasks = [];
     try { if (!gone()) await this.#hang({ jobs, ahead, gone, over: me.over, tasks }); if (!gone()) end = READY; } catch (why) { if (!gone()) end = { is: 'failed', why }; }
-    ahead.end(); me.quit(); await Promise.allSettled(tasks);
+    ahead.end(); me.quit(); await Promise.allSettled(tasks); if (gone()) end = OFF;                      // it may have been dropped at the very end
     if (this.card.done === me.done) this.card = end;                       // not if the next build is waiting already
     if (end !== READY) { for (const k in jobs) jobs[k].drop(); this.#clear(); } if (end.why) throw end.why; return end === READY;
   }
@@ -121,19 +121,19 @@ export class World {
       return Object.assign(text, def.programs?.(D, def, sh, R));                      // a world may bring its own instead of one of these: compile only what will be used
     };
     // What the shaders will most likely say; once the strokes are laid it is certain, and what turned out differently is compiled again.
-    await wait(on.scene); if (gone()) return; let text = {}; try { text = texts(def.solids || files.scene.behind, on.sky && def.sky !== false, on.sprites); } catch { /* it needs what setup() finds out */ } for (const k in text) { jobs[k] = compile(text[k], k); await breathe(3); if (gone()) return; }
+    await wait(on.scene); if (gone()) return; let text = {}; try { text = texts(def.solids || files.scene.behind, on.sky && def.sky !== false, on.sprites); } catch { /* it needs what setup() finds out */ } for (const k in text) { jobs[k] = compile(text[k], k); await caughtUp(); if (gone()) return; }
     await wait(laid); if (gone()) return; const own = Object.keys(def.files ?? {}).filter((k) => on[k] && !this.read.has(k) && !PICTURES.some((p) => p[1] === k) && /\.(jpg|webp)$/.test(def.files[k])); ahead.add(...own.map((k) => files[k]));
     const sure = texts(this.solidData?.length, this.skyData, this.spriteData); for (const k in jobs) if (!sure[k] || sure[k].join() !== text[k].join()) { jobs[k].drop(); delete jobs[k]; } for (const k in sure) jobs[k] ??= compile(sure[k], k);
     await Promise.all(tasks); if (gone()) return; this.tex = PICTURES.flatMap(([u]) => this.tex.filter((t) => t[0] === u)); if (this.tab) this.tex.push([UNIT.uTab, texture(this.tab, { data: [512, 2] })]);
     while (!gone() && Object.values(jobs).some((j) => j.busy())) await new Promise((r) => setTimeout(r, 12)); if (gone()) return;
-    const P = {}; for (const k in jobs) P[k] = jobs[k].done(); await breathe(1); if (gone()) return;
+    const P = {}; for (const k in jobs) { P[k] = jobs[k].done(); await caughtUp(); if (gone()) return; }
     const B = { canvas: buffer(this.canvasData, [4, 4], true) }; if (this.solidData?.length) B.solids = buffer(this.solidData, [4, 4, 4, 4], true); if (this.skyData) B.sky = buffer(this.skyData, [4, 4, 1], true); if (this.spriteData) B.sprites = buffer(this.spriteData, [4, 4, 4], true, gl.DYNAMIC_DRAW);
     this.P = P; this.B = B; await def.build?.(this, { gl, UNIT, texture, buffer, unpack: (blob, most) => ahead.take(blob, most), gone, addTexture: (u, t) => this.tex.push([u, t]) });
   }
   // Nobody wants it there any more. True when all of it is, and can go now.
   #drop() { const { is, done, quit } = this.card; if (is === 'hanging') { this.card = { is: 'dropped', done }; quit(); } if (is === 'ready') this.card = OFF; return is === 'ready'; }
-  // The card has gone, and whatever was on it. Resolves once nothing works on this world any more.
-  stop() { const { done } = this.card; if (this.#drop()) this.#forget(); return done; }
+  // The card has gone, and whatever was on it, also what a build at work has made so far. Resolves once nothing works on this world any more.
+  stop() { const { done } = this.card; this.#drop(); this.#forget(); return done; }
   // Give the card's memory back. load() has kept the files, so build() can hang it again quickly. While a build is at work, what it has made stays with it until it stops.
   free() { if (this.#drop()) this.#clear(); }
   #forget() { this.tex = []; this.B = {}; this.P = {}; }
