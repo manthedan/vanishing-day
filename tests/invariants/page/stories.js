@@ -1,8 +1,9 @@
 // What happens in a world by itself while you walk about: a cat, a tiger, lightning, a painter at work, sheets of paper coming down. Two things that can't both be true never are, however you come, go and turn back.
-import { p, S, move, rand, round } from '/_bugs/kit.js';
+import { p, S, probe, move, rand, round } from '/_bugs/kit.js';
 
 const DT = 1 / 60, TELL = {
-  glow: (w) => w.state.flash,                                             // how bright the lightning is, 0..1
+  glow: (w) => w.def.glow(w),                                             // how bright the lightning is, 0..1
+  bolt: (w) => { const g = probe.gl, d = new Float32Array(48 * 8); g.bindBuffer(g.ARRAY_BUFFER, w.B.bolt.b); g.getBufferSubData(g.ARRAY_BUFFER, 0, d); return d.join(); },       // the zigzag, as it lies on the card
   tiger: (w) => { const c = w.state.cat; return { up: c.up, leaps: c.mode === 'leap', home: c.at < 0 }; },
   cat: (w) => { const c = w.state.cat.inner; return { at: c.at, does: c.does.is, sits: c.sit > .9, home: c.guided }; },
   landed: (w, x, z) => { const n = w.def.lay_(w, [x, w.height(x, z) + 1.6, z], false), out = w.state.sheets; let k = 0; for (let i = 0; i < n; i++) if (out[i * 12 + 10] >= 0) k++; return k; },      // how many of the views have come down, or are coming
@@ -30,8 +31,13 @@ const STORIES = {
     'the cat never gets stuck'(w) { for (const x of [-5, 0, 5]) for (const z of [6, 14, 22, 30]) { start(w); const who = me(w, x, z), step = 2 * DT; let was = '', since = 0; for (let t = 0; t < 90; t += step) { w.step(step, who); const { does, home } = TELL.cat(w); if (does !== was) { was = does; since = t; } if (t - since > 30 && !(home && does === 'sitting')) return `you stand still at ${x}, ${z}, and for half a minute it has been ${does}${home ? ' on its way home' : ''}`; } if (TELL.cat(w).home && (was !== 'sitting' || Math.hypot(TELL.cat(w).at[0] + .95, TELL.cat(w).at[1] - 4.98) > .6)) return `you stand still at ${x}, ${z}, have seen the far end, and after a minute and a half it isn't at its door`; } },
   },
   jungle: {
-    // Out over the frame during a flash, and in again a little later: the light always comes up softly, in half a second.
-    'lightning never comes at once'(w) { for (let out = 11; out < 14.4; out += .1) for (const gap of [.02, .4, 2, 30]) { start(w); let was = 0; const go = (secs, who) => { for (let i = Math.round(secs / DT); i-- > 0;) { w.step(DT, who); const now = TELL.glow(w); if (now - was > .07) return `out after ${out.toFixed(1)} s and in again ${gap} s later: from one frame to the next the light goes from ${was.toFixed(2)} to ${now.toFixed(2)}`; was = now; } }; const bad = go(out, me(w, 0, 5)) ?? go(gap, null) ?? go(6, me(w, 0, 5)); if (bad) return bad; } },
+    // Out over the frame during a flash, and in again a little later: the light always comes up softly, in half a second, and only for somebody who is there.
+    'lightning never comes at once, nor for nobody'(w) { for (let out = 11; out < 14.4; out += .1) for (const gap of [.02, .4, 2, 30]) { start(w); let was = 0; const go = (secs, who) => { for (let i = Math.round(secs / DT); i-- > 0;) { w.step(DT, who); const now = TELL.glow(w); if (now && !who) return `out after ${out.toFixed(1)} s, and it goes on without you`; if (now - was > .07) return `out after ${out.toFixed(1)} s and in again ${gap} s later: from one frame to the next the light goes from ${was.toFixed(2)} to ${now.toFixed(2)}`; was = now; } }; const bad = go(out, me(w, 0, 5)) ?? go(gap, null) ?? go(6, me(w, 0, 5)); if (bad) return bad; } },
+    // Three flashes, one of them on a card that was emptied while it lasted: each dies down, each is drawn, and no two alike.
+    async 'every flash has a bolt of its own, and ends'(w) {
+      start(w); p.place(w, 0, 5, 0, 0); const who = me(w, 0, 5), bolts = [], none = Array(48 * 8).fill(0).join(), wait = (lit, most) => { for (let t = 0; TELL.glow(w) > .01 !== lit; t += DT) { if (t > most) return `after ${most} s it is still ${lit ? 'dark' : 'light'}`; w.step(DT, who); } };
+      for (let n = 0; n < 3; n++) { const bad = wait(true, 21); if (bad) return bad; stay(w, .3, who); p.render(); if (n === 1) { w.free(); await w.build(); p.render(); } const b = TELL.bolt(w); if (b === none) return `flash ${n + 1} has no bolt`; if (bolts.includes(b)) return `flash ${n + 1} has the bolt of one before`; bolts.push(b); const late = wait(false, 4); if (late) return late; }
+    },
     // However you come upon him: 2.5 m where he was painted, 3.7 m everywhere else.
     'no tiger lets you come close'(w, { seed }) { const r = rand(seed); let to = null, n = 0; start(w); return chase(w, 400, () => { if (!to || Math.hypot(to[0] - S.x, to[1] - S.z) < 1 || ++n > 900) { n = 0; const q = w.def.catAt(w); to = r() < .5 ? [(r() * 2 - 1) * 14, 3 + r() * 55] : [q.x, q.z]; } return [...to, r() < .8]; }, (t) => { const c = TELL.tiger(w), q = w.def.catAt(w), d = Math.hypot(q.x - S.x, q.z - S.z); return c.up > .4 && !c.leaps && d < (c.home ? 2.5 : 3.7) && `the tiger stands there and does nothing, with you ${d.toFixed(2)} m from him, ${t.toFixed(0)} s into the forest`; }); },
   },
@@ -49,5 +55,5 @@ const STORIES = {
 export default {
   says: 'what happens in a world by itself never contradicts itself, however you come, go and turn back',
   cases: (w, r, all) => Object.keys(STORIES[w.name] ?? {}).flatMap((story) => Array.from({ length: STORIES[w.name][story].length > 1 ? (all ? 40 : 3) : 1 }, () => ({ story, seed: r() * 1e6 | 0 }))),
-  check(w, c) { const what = STORIES[w.name][c.story](w, c); return what ? { what: `${c.story}: ${what}` } : null; },
+  async check(w, c) { const what = await STORIES[w.name][c.story](w, c); return what ? { what: `${c.story}: ${what}` } : null; },
 };
