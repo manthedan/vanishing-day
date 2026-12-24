@@ -8,6 +8,7 @@ import { pool, touches, mirrorTarget } from './water.js';
 import { town } from './town.js';
 import { makeMoving, stepMoving, EASEL } from './moving.js';
 import { pictures } from '../../museum.js';
+import { bristles, corner, edge, fromHall, full, inputs, through } from '../../engine/shaders.js';
 
 let W = null;                                                              // this world, once it is laid out
 const swap = (s, a, b) => { if (!s.includes(a)) console.warn('harbour: the engine changed, look at', a); return s.replace(a, b); };
@@ -64,7 +65,7 @@ export default {
     }
     vec3 air = airAt(dir) * (.975 + .05 * fract(seed * 41.3)), own = texelFetch(uTab, ivec2(int(a1.z), 1), 0).rgb; return mix(tint, air / max(own, vec3(.05)), .93); }`,
 
-  background: (D, def, sh) => [sh.common(D) + `void main() { vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); gl_Position = vec4(p, 1., 1.); }`, sh.common(D) + sh.rays + DEPTH + MAPU + `const float THICK = ${THICK};` + AIR + SOIL + `
+  background: (D, def, sh) => [sh.common(D) + full, sh.common(D) + sh.rays + DEPTH + MAPU + `const float THICK = ${THICK};` + AIR + SOIL + `
 uniform sampler2D uPaint; out vec4 o;
 void main() {
   vec3 d = normalize(ray()), c = airAt(d); float k = 0.; vec4 m;
@@ -76,7 +77,7 @@ void main() {
     vec3 X = uP + d * k; c = soil(X.xz, m, .5); bool wall = m.b < .3 && m.r < .5 && X.y < m.g - .15; if (wall) c = mix(vec3(.62, .52, .36), vec3(.40, .35, .25), smoothstep(-2.4, -2.9, X.y)); c *= .84 + .2 * vnoise(X.xz * vec2(1.3, 3.1));
     vec2 q = onCanvas(X); if (X.z > ZC - .2 && all(greaterThan(q, vec2(0))) && all(lessThan(q, vec2(1)))) c = mix(textureLod(uPaint, q, 5.).rgb, c, wall || m.b > .3 && m.r < m.b ? 1. : smoothstep(.02, uMode > 0 ? .06 : .2, moved(X)));
   }
-  if (uMode == 0) { vec3 Q = uP + d * (ZC - uP.z) / d.z; vec2 q = vec2(Q.x / (2. * HW) + .5, (YT - Q.y) / (YT - YB)); c = mix(textureLod(uPaint, clamp(q, 0., 1.), uT * 5.).rgb, c, smoothstep(.6, 1., uT)); }
+  if (uMode == 0) { ${through} ${fromHall} }
   gl_FragDepth = k > 0. && (uMode > 0 || uT > .99) ? depthOf(sunk(k, uP.y - (uP + d * k).y) * dot(d, uFw)) : 1.; o = vec4(c, 1.);
 }`],
 
@@ -114,17 +115,17 @@ void main() {
     return {
       canvas: [c, fs], ground: [gv, soft], movers: [head + body, sf], washMain: washMain(D, sh), washMirror: washMirror(D, sh), skyMirror: skyMirror(D, sh), pool: pool(D, sh), touches: touches(D, sh, R),
       // the picture on her easel: this one, stroke by stroke
-      easel: [sh.common(D) + `layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1;    // place on the picture, angle, length | width, number, shape, 1 = Edma herself
+      easel: [sh.common(D) + `${inputs(2)}    // place on the picture, angle, length | width, number, shape, 1 = Edma herself
 uniform vec2 uCount; out vec2 vUV, vQ; out float vG, vSeed, vAsp; flat out float vHer;
 void main() {
-  vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1., dir = vec2(cos(a0.z), sin(a0.z)), off = dir * q.x * a0.w * .5 + vec2(-dir.y, dir.x) * q.y * a1.x * .5; vec2 at = a0.xy + off; vG = a1.y < uCount.x ? 1. : a1.y < uCount.x + 1. ? uCount.y : 0.; vUV = at / IMG; vQ = q; vSeed = a1.z; vHer = a1.w; vAsp = a0.w / a1.x;
+  vec2 q = ${corner}, dir = vec2(cos(a0.z), sin(a0.z)), off = dir * q.x * a0.w * .5 + vec2(-dir.y, dir.x) * q.y * a1.x * .5; vec2 at = a0.xy + off; vG = a1.y < uCount.x ? 1. : a1.y < uCount.x + 1. ? uCount.y : 0.; vUV = at / IMG; vQ = q; vSeed = a1.z; vHer = a1.w; vAsp = a0.w / a1.x;
   vec3 up = vec3(0., ${Math.cos(EASEL.tilt).toFixed(5)}, ${Math.sin(EASEL.tilt).toFixed(5)}), n = vec3(0., -up.z, up.y), X = vec3(${EASEL.c.join(', ')}) + vec3(1., 0., 0.) * (at.x / IMG.x - .5) * ${EASEL.w} + up * (.5 - at.y / IMG.y) * ${EASEL.h} - n * (.008 + .006 * a1.y / 1600.);
   vec3 v = toView(X); gl_Position = proj(v); if (vG < .01 || v.z < .08 || dot(-n, uP - X) < 0. || cut(X)) gl_Position = vec4(2, 2, 2, 1); else { vec4 b = proj(vec3(v.xy, max(v.z - .07, .055))); gl_Position.z = b.z / b.w * gl_Position.w; }
 }`, sh.common(D) + `uniform sampler2D uPaint; in vec2 vUV, vQ; in float vG, vSeed, vAsp; flat in float vHer; out vec4 o;
 float limb(vec2 p, vec2 a, vec2 b, float r0, float r1) { vec2 d = b - a; float t = clamp(dot(p - a, d) / dot(d, d), 0., 1.); return length(p - a - d * t) - mix(r0, r1, t); }
 void main() {
-  if (any(lessThan(vUV, vec2(.004))) || any(greaterThan(vUV, vec2(.996)))) discard; float br = vnoise(vec2(vQ.y * 5. + vSeed * 90., vSeed * 31.)), br2 = vnoise(vec2(vQ.x * vAsp * 2.2 + vSeed * 50., vQ.y * 2. + vSeed * 77.));
-  float m = min((1. - abs(vQ.x)) * vAsp - .7 * br, 1. - abs(vQ.y) - .35 * br2); m = min(m, (vG * 1.2 - (vQ.x * .5 + .5) - .16 * br) * vAsp); float a = clamp(m / max(fwidth(m), .02) + .5, 0., 1.); if (a < .1) discard;
+  if (any(lessThan(vUV, vec2(.004))) || any(greaterThan(vUV, vec2(.996)))) discard; ${bristles};
+  float m = min((1. - abs(vQ.x)) * vAsp - .7 * br, 1. - abs(vQ.y) - .35 * br2); m = min(m, (vG * 1.2 - (vQ.x * .5 + .5) - .16 * br) * vAsp); float ${edge}
   vec3 c = textureLod(uPaint, vUV, 2.5).rgb * (.94 + .12 * br2);
   if (vHer < .5) {                                                       // where Edma will sit there is only primed canvas yet, and a few lines of the brush to place her
     vec2 p = vUV * IMG; float s = min(min(min(limb(p, vec2(1355, 385), vec2(1357, 428), 42., 30.), limb(p, vec2(1435, 378), vec2(1482, 470), 62., 46.)), min(limb(p, vec2(1330, 484), vec2(1408, 502), 44., 44.), limb(p, vec2(1365, 505), vec2(1372, 600), 58., 62.))), min(min(limb(p, vec2(1312, 520), vec2(1292, 640), 24., 15.), limb(p, vec2(1380, 610), vec2(1508, 750), 68., 72.)), limb(p, vec2(1440, 770), vec2(1572, 800), 34., 22.)));

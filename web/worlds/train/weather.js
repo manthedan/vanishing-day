@@ -1,16 +1,17 @@
 // Haze, steam and rain. There is no fog here: the air is made of torn pieces of Turner's sky (veils.webp), half transparent, hanging at many depths. They thin out as you walk into them and close again behind you.
 import { terrain, land, TX } from './place.js';
+import { corner, inputs, pushed } from '../../engine/shaders.js';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, ease = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const hash = (a, b, c) => { let h = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(c, 2147483647 ^ 0x9E3779B9); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 export const MOST = 900, WIND = [-.62, -.78, -.12];                    // rain falls from the upper right, as he dragged it
 const COLS = 4, ROWS = 6;                                              // tiles: 0-11 veils, 12-19 steam, 20-23 rain
 
 export const veilShader = (sh, D) => [sh.common(D, terrain) + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; layout(location = 2) in vec4 a2;   // place, how thick | width, height, turn, tile | colour, how near it may come
+${inputs(3)}   // place, how thick | width, height, turn, tile | colour, how near it may come
 out vec2 vUV; out vec3 vTint, vW; out float vA, vUp;
 void main() {
   gl_Position = vec4(2, 2, 2, 1); vUV = vec2(0); vTint = vec3(1); vW = vec3(0); vA = vUp = 0.; vec3 X = a0.xyz; if (cut(X) || (uMode == 0 && X.z < ZC + .4)) return;
-  vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; float fl = uMode == 0 ? flatten(X.z) : 1.; vec3 C = E + (X - E) * fl, v = toView(C); if (v.z < .3 * uK) return;
+  vec2 q = ${corner}; float ${pushed}, v = toView(C); if (v.z < .3 * uK) return;
   float c = cos(a1.z), s = sin(a1.z); vec2 off = vec2(q.x * a1.x * c - q.y * a1.y * s, q.x * a1.x * s + q.y * a1.y * c) * .5;
   gl_Position = projCard(C, off * fl, 0.); vW = X + uR * off.x + uU * off.y; vA = a0.w * smoothstep(a2.w * .3, a2.w, v.z / fl); vUp = (X.y + off.y * uU.y - terrain(X.xz)) / (1. + a1.y * .28) + .06;
   int t = int(a1.w); vUV = (vec2(t % ${COLS}, t / ${COLS}) + vec2(q.x * .495 + .5, .5 - q.y * .495)) / vec2(${COLS}., ${ROWS}.); vTint = a2.rgb;
@@ -30,7 +31,7 @@ void main() {
   vec3 v = toView(X); float d = length(v); if (v.z < 1.2 || cut(X) || (uMode == 0 && X.z < ZC + .5) || uT < .95) return;
   if (X.y < terrain(X.xz) || (onBridge(X.xz) && X.y < -2.6 && uP.y < -2.) || k.x < uOpen * .93) return;
   vec2 a = vec2(dot(W, uR), dot(W, uU)) - v.xy / v.z * dot(W, uFw); float al = length(a); a /= max(al, 1e-3); float L = (id % 3 == 0 ? mix(4., 13., k.y) : mix(1.2, 4.6, k.y)) * clamp(al, .35, 1.3), wd = L * mix(.02, .07, k.z * k.z);
-  vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1., off = a * q.x * L * .5 + vec2(-a.y, a.x) * q.y * wd * .5; gl_Position = projCard(X, off, 0.);
+  vec2 q = ${corner}, off = a * q.x * L * .5 + vec2(-a.y, a.x) * q.y * wd * .5; gl_Position = projCard(X, off, 0.);
   vA = mix(.12, mix(.16, .40, k.x), uMode == 0 ? smoothstep(.3, 3.1, uP.z / uK) : 1.) * smoothstep(0., .18, ph) * (1. - smoothstep(.55, 1., ph)) * smoothstep(1.2, 4., d) * (1. - smoothstep(box.x * .38, box.x * .5, d)); vWipe = ph * 3.2 - (q.x * .5 + .5);
   int tile = 20 + int(k.z * 3.99); vUV = (vec2(tile % ${COLS}, tile / ${COLS}) + vec2(q.x * .495 + .5, .5 - q.y * .495)) / vec2(${COLS}., ${ROWS}.);
   vec3 c = skyTo(normalize(vec3(v.x * uR + v.y * uU + v.z * uFw) + vec3(0., .25 * d, 0.))); vTint = mix(c, vec3(.93, .91, .84), .35 + .3 * k.x) * (k.y < .22 ? vec3(.66, .70, .80) : vec3(1.05));

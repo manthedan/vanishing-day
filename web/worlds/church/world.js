@@ -2,6 +2,7 @@
 import { clamp, mix, ease, random, breathe, textureInSteps, pixelsInSteps } from '../../engine/gl.js';
 import { vec, looks, closest, tinted } from '../../engine/brush.js';
 import { pictures } from '../../museum.js';
+import { bristles, corner, edge, guard, inputs, pushed } from '../../engine/shaders.js';
 const X0 = -72, Z0 = -58, EXT = 172;                                   // the ground plan covers this square, in metres
 const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * .25; };
 // The same formula three times: here, in GLSL below, and in paintings/church/land.py.
@@ -20,14 +21,6 @@ bool onPlan(vec2 xz) { vec2 m = (xz - vec2(${X0}., ${Z0}.)) / ${EXT}.; return al
 float unseen(vec2 xz) { return onPlan(xz) ? planAt(xz, 2.).g : 1.; }
 float river(vec2 xz) { return abs(xz.y + 84. + 5. * sin(xz.x * .035)) - 6.5; }
 `;
-// Keeps what is built out of the painter's own view until the visitor has walked off to the side. The engine's own rule, for the programs below.
-const guard = `
-float guard(vec3 X, float reach, float seed) {
-  vec3 v = X - E; vec2 q = onCanvas(X); float mv = moved(X);
-  if (v.z > ZC && q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { float side = over() * (1. - clamp((min(q.x, 1. - q.x) * IMG.x - 30. - 130. * seed) / 14., 0., 1.)); return max(smoothstep(.15, .5, mv + (seed - .5) * .15), side); }
-  if (uMode == 0 && v.z > ZC) { float o = max(max(-q.x, q.x - 1.) * IMG.x, max(-q.y, q.y - 1.) * IMG.y); return mix(smoothstep(.45, 1., o * v.z / (F * reach * .5)), 1., smoothstep(.1, 1.3, uP.z / K)); }
-  return 1.;
-}`;
 const { sub, add, cross, len, unit, dot } = vec, GRAVES = [21.35, 22.65, 109];
 const LETTERS = { V: [[0, 1, .5, 0], [.5, 0, 1, 1]], I: [[.5, 0, .5, 1]], N: [[0, 0, 0, 1], [0, 1, 1, 0], [1, 0, 1, 1]], C: [[1, .9, .35, 1], [.35, 1, 0, .5], [0, .5, .35, 0], [.35, 0, 1, .1]], E: [[0, 0, 0, 1], [0, 1, 1, 1], [0, .5, .8, .5], [0, 0, 1, 0]], T: [[0, 1, 1, 1], [.5, 1, .5, 0]], H: [[0, 0, 0, 1], [1, 0, 1, 1], [0, .5, 1, .5]], O: [[.3, 1, 0, .7], [0, .7, 0, .3], [0, .3, .3, 0], [.3, 0, .7, 0], [.7, 0, 1, .3], [1, .3, 1, .7], [1, .7, .7, 1], [.7, 1, .3, 1]] };
 
@@ -214,7 +207,7 @@ export default {
       ground, sky, canvas,
       mesh: [sh.common(D, terrain) + `
 layout(location = 0) in vec3 a0; layout(location = 1) in vec2 a1; layout(location = 2) in vec4 a2; out vec3 vX; out vec2 vU; out vec4 vA;
-void main() { float fl = uMode == 0 ? flatten(max(a0.z, .1)) : 1.; vec3 C = E + (a0 - E) * fl * (1. + .004 * a2.y); gl_Position = proj(toView(C)); vX = a0; vU = a1 / IMG; vA = a2; }`, sh.common(D, terrain) + guard + `
+void main() { float fl = uMode == 0 ? flatten(max(a0.z, .1)) : 1.; vec3 C = E + (a0 - E) * fl * (1. + .004 * a2.y); gl_Position = proj(toView(C)); vX = a0; vU = a1 / IMG; vA = a2; }`, sh.common(D, terrain) + guard() + `
 uniform sampler2D uPaint, uExtra; in vec3 vX; in vec2 vU; in vec4 vA; out vec4 o;
 void main() {
   if (cut(vX) || (uMode == 0 && vX.z < ZC + .1)) discard; vec2 q = onCanvas(vX); float n = vnoise(vX.xy * 2.3 + vX.z * 1.7) * .6 + vnoise(vX.zy * 7.1 + vX.x * 5.) * .4, mv = moved(vX);
@@ -222,21 +215,21 @@ void main() {
   else if (vA.x < .5 && guard(vX, 1., n) < n * .98 + .01) discard;
   vec3 c = texture(uPaint, vU).rgb; o = vec4(c * vA.z * (.93 + .12 * vnoise(vX.xz * .6 + vX.y * .8)), 1.);
 }`],
-      wall: [sh.common(D, terrain) + guard + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; layout(location = 2) in vec4 a2; layout(location = 3) in vec4 a3; layout(location = 4) in vec4 a4;   // place, rank | direction, length | normal, width | place in the painting, angle, length | width, hidden, shade, village
+      wall: [sh.common(D, terrain) + guard() + `
+${inputs(5)}   // place, rank | direction, length | normal, width | place in the painting, angle, length | width, hidden, shade, village
 uniform float uFull; out vec2 vUV, vQ; out float vG, vSeed, vAsp, vS, vWid;
 void main() {
   gl_Position = vec4(2, 2, 2, 1); vUV = vQ = vec2(0); vG = vSeed = vAsp = vS = vWid = 0.; vec3 X = a0.xyz, n = a2.xyz; if (cut(X) || (uMode == 0 && X.z < ZC + .1) || dot(n, uP - X) < 0.) return;
   vec3 v0 = toView(X); if (v0.z < .12) return; float d = length(v0), seed = fract(a0.w * 57.31), g = smoothstep(0., .12, clamp(uFull / d, .25, 1.) * 1.12 - a0.w); if (a4.y < .5) g *= guard(X, a1.w, seed); if (g < .01) return;
-  vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; float fl = uMode == 0 ? flatten(X.z) : 1.; vec3 C = E + (X - E) * fl, cr = normalize(cross(n, a1.xyz)) * sign(a2.w), P = C + (a1.xyz * q.x * a1.w * .5 + cr * q.y * abs(a2.w) * .5 + n * (.012 + .03 * seed)) * fl, v = toView(P);
+  vec2 q = ${corner}; float ${pushed}, cr = normalize(cross(n, a1.xyz)) * sign(a2.w), P = C + (a1.xyz * q.x * a1.w * .5 + cr * q.y * abs(a2.w) * .5 + n * (.012 + .03 * seed)) * fl, v = toView(P);
   if (v.z < .06) return; gl_Position = proj(v); vec4 b = proj(vec3(v.xy, max(v.z - (.01 + .03 * seed) * fl - .002 * v.z * seed, .055))); gl_Position.z = b.z / b.w * gl_Position.w;
   vec2 dir = vec2(cos(a3.z), sin(a3.z)); vUV = (a3.xy + dir * q.x * a3.w * .5 + vec2(-dir.y, dir.x) * q.y * a4.x * .5) / IMG; vQ = q; vG = g; vSeed = seed; vAsp = a3.w / a4.x; vS = a4.z; vWid = abs(a2.w) * .5;
 }`, sh.common(D) + `
 uniform sampler2D uPaint; in vec2 vUV, vQ; in float vG, vSeed, vAsp, vS, vWid; out vec4 o;
 void main() {
   if (vUV.x < .001 || vUV.x > .999 || vUV.y < .002 || vUV.y > .998) discard; vec2 px = vUV * vec2(textureSize(uPaint, 0)); float mag = clamp(1.3 - length(dFdx(px)) - length(dFdy(px)), 0., 1.);
-  float br = vnoise(vec2(vQ.y * 5. + vSeed * 90., vSeed * 31.)), br2 = vnoise(vec2(vQ.x * vAsp * 2.2 + vSeed * 50., vQ.y * 2. + vSeed * 77.)), ex = (1. - abs(vQ.x)) * vAsp - .55 * br, ey = 1. - abs(vQ.y) - .22 * br2;
-  float m = min(min(ex * 2., ey * 2.), (vG * 1.2 - (vQ.x * .5 + .5) - .16 * br) * vAsp * 2.), a = clamp(m / max(fwidth(m), .02) + .5, 0., 1.); if (a < .1) discard;
+  ${bristles}, ex = (1. - abs(vQ.x)) * vAsp - .55 * br, ey = 1. - abs(vQ.y) - .22 * br2;
+  float m = min(min(ex * 2., ey * 2.), (vG * 1.2 - (vQ.x * .5 + .5) - .16 * br) * vAsp * 2.), ${edge}
   o = vec4(texture(uPaint, vUV).rgb * vS * (.97 + .06 * br2) * (1. + .30 * mag * (vnoise(vec2(vQ.y * vWid * 260. + vSeed * 40., vQ.x * vWid * vAsp * 14. + vSeed * 9.)) - .5)), a);
 }`],
     };

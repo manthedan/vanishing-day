@@ -1,6 +1,7 @@
 // The water. First a pool of colour that covers it all, then her touches: long level dabs and short upright ones, each filled with one colour of whatever stands above that place.
 import { MAPU as MAP } from './plan.js';
 import { GUARD, DEPTH } from './wash.js';
+import { cell, corner, edge, full, toAtlas, unlaid } from '../../engine/shaders.js';
 
 // What the water makes of the colour it mirrors. X: where, r: the mirrored colour, up: how steeply you look down (0 level, 1 straight down).
 const WET = `
@@ -20,7 +21,7 @@ vec4 hers(vec3 X) {
   return vec4(textureLod(uPaint, e, 4. + min(3.5, off * 9.)).rgb, exp(-gap * .11 - off * 4.5) * (1. - smoothstep(.10, .5, distance(uP, E) / distance(X, E))));
 }
 `;
-export const pool = (D, sh) => [sh.common(D) + `void main() { vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); gl_Position = vec4(p, 1., 1.); }`, sh.common(D) + sh.rays + DEPTH + MAP + 'uniform sampler2D uPaint;' + WET + `
+export const pool = (D, sh) => [sh.common(D) + full, sh.common(D) + sh.rays + DEPTH + MAP + 'uniform sampler2D uPaint;' + WET + `
 uniform sampler2D uExtra; out vec4 o;
 void main() {
   vec3 d = normalize(ray()); if (d.y > -.0004) discard; float k = (SEA - uP.y) / d.y; if (k > 890.) discard; vec3 X = uP + d * k; if (cut(X) || (uMode == 0 && X.z < ZC)) discard; if (mapAt(X.xz).r > .12) discard;
@@ -33,11 +34,11 @@ void main() {
   gl_FragDepth = uMode > 0 || uT > .99 ? depthOf(sunk(k, uP.y - SEA) * dot(d, uFw)) : 1.; o = vec4(c, 1.);
 }`];
 export const touches = (D, sh, R) => [sh.common(D) + sh.palette(R) + GUARD + MAP + 'uniform sampler2D uPaint;' + WET + `
-uniform sampler2D uTab, uExtra; uniform int uN, uLevel; uniform float uCell, uR0, uR1, uCov; out vec2 vUV, vQ; out vec3 vTint; out float vG, vSeed; out vec2 vAsp;
+uniform sampler2D uTab, uExtra; uniform int uN, uLevel; uniform float uCell, uR0, uR1, uCov; ${toAtlas} out vec2 vAsp;
 vec3 at(vec2 uv, float l) { return textureLod(uExtra, clamp(uv, .003, .997), l).rgb; }
 void main() {
-  gl_Position = vec4(2, 2, 2, 1); vUV = vQ = vec2(0); vTint = vec3(1); vG = vSeed = 0.; vAsp = vec2(4., 0.);
-  ivec2 id = ivec2(floor(uP.xz / uCell)) + ivec2(gl_InstanceID % uN, gl_InstanceID / uN) - uN / 2; vec3 h = hash3(ivec3(id, uLevel + 300)), k = hash3(ivec3(id, uLevel + 340));
+  ${unlaid} vAsp = vec2(4., 0.);
+  ${cell} vec3 h = hash3(ivec3(id, uLevel + 300)), k = hash3(ivec3(id, uLevel + 340));
   float life = uTime * mix(.05, .085, h.x) * uCalm + h.y * 9., ph = fract(life); vec3 e = hash3(ivec3(id, uLevel + 400 + 16 * int(floor(life)))), e2 = hash3(ivec3(id.yx, uLevel + 401 + 16 * int(floor(life))));
   vec2 xz = (vec2(id) + e.xy) * uCell; vec3 X = vec3(xz.x, SEA, xz.y), to = X - uP; float d = length(to), up = -to.y / d; if (cut(X) || (uMode == 0 && X.z < ZC + .05)) return;
   float g = (uLevel > 0 ? smoothstep(uR0 * .72, uR0 * .95, d + (k.x - .5) * uR0 * .12) : 1.) * (1. - smoothstep(uR1 * .75, uR1 * .98, d + (k.x - .5) * uR1 * .06)); if (g < .01) return;
@@ -56,7 +57,7 @@ void main() {
   float lum = dot(c, vec3(.33)), cool = c.b - c.r; ivec2 grp = lum < .40 ? G_water_warm : cool > -.06 && e2.y > .35 ? G_water_blue : (lum > .58 ? G_water_light : (cool < -.14 ? G_water_warm : G_water_light));
   vec2 wl = onWall(xz); { float own = guard(X, L, k.z, .10, .36), unseen = wl.y < -11.5 || wl.x > 24. + wl.y ? 0. : uMode == 0 ? smoothstep(.8, 1., uT) : 1.; g *= max(own, unseen) * smoothstep(0., .2, living() * 1.2 - k.z); } if (g < .01) return;
   ivec2 cell = ivec2(grp.x + int(e2.z * float(grp.y)), 0); vec4 a = texelFetch(uTab, cell, 0), own = texelFetch(uTab, cell + ivec2(0, 1), 0);
-  vTint = clamp(mix(vec3(1.), c / max(own.rgb, .05), .90), .3, 1.9); vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.;
+  vTint = clamp(mix(vec3(1.), c / max(own.rgb, .05), .90), .3, 1.9); vec2 q = ${corner};
   float sl = (e2.x - .5) * .10 + sin(uTime * .8 * uCalm + h.x * 6.28) * .015; vec2 ax = tall ? vec2(sl * 1.6, 1.) : vec2(1., sl), off = ax * q.x * L * .5 + vec2(-ax.y, ax.x) * q.y * W * .5; off.x += dx + (tall ? sin(uTime * 1.1 * uCalm + X.z * .4 + k.y * 6.28) * W * .5 : (ph - .5) * L * .22);
   gl_Position = projCard(X, off, .0); vUV = a.xy + (vec2(q.x, q.y * (h.z < .5 ? -1. : 1.)) * .5 + .5) * a.zw; vQ = q; vG = g; vSeed = k.y; vAsp = vec2(L / W, tall ? 0. : (h.x - .5) * 1.1);
 }`, sh.common(D) + `
@@ -64,7 +65,7 @@ uniform sampler2D uAtlas; in vec2 vUV, vQ; in vec3 vTint; in float vG, vSeed; in
 void main() {                                                            // a wet brush drawn once across: it thins out towards both ends and leaves a few bristle lines
   float x = vQ.x, y = vQ.y * 1.25 + vAsp.y * (x * x - .35), br = vnoise(vec2(y * 4. + vSeed * 90., vSeed * 31.)), br2 = vnoise(vec2(x * vAsp.x * .8 + vSeed * 50., y * 1.5 + vSeed * 77.)), dry = vnoise(vec2(x * vAsp.x * .35 + vSeed * 13., y * 6. + vSeed * 40.));
   float m = min((1. - abs(x) - .30 * br) * vAsp.x, 1. - abs(y) - .34 * br2 - .35 * x * x); m = min(m, (dry + .55 - .75 * abs(x)) * 1.4); m = min(m, (vG * 1.35 - (x * .5 + .5) - .3 * br) * vAsp.x);
-  float a = clamp(m / max(fwidth(m), .02) + .5, 0., 1.); if (a < .1) discard; vec2 uv = vUV; o = vec4(mix(texture(uAtlas, uv).rgb, textureLod(uAtlas, uv, 3.).rgb, .35) * vTint, a);
+  float ${edge} vec2 uv = vUV; o = vec4(mix(texture(uAtlas, uv).rgb, textureLod(uAtlas, uv, 3.).rgb, .35) * vTint, a);
 }`];
 
 // The small upside-down picture the water is painted from.

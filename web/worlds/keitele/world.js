@@ -4,7 +4,8 @@ import { clamp, mix, ease, random, inOrder, breathe, gl } from '../../engine/gl.
 import { packTint, looks, closest } from '../../engine/brush.js';
 import { emptyArray, layStrokes } from '../../engine/world.js';
 import { pictures } from '../../museum.js';
-const { abs, sin, cos, hypot, exp, PI, min, max, floor, atan2, sqrt } = Math, TAU = 2 * PI, f = (v) => (Number.isInteger(v) ? v + '.' : String(v));
+import { cell, corner, depthOf, dice, f, fromHall, full, libraryEdge, ring, skyAt, through, toAtlas } from '../../engine/shaders.js';
+const { abs, sin, cos, hypot, exp, PI, min, max, floor, atan2, sqrt } = Math, TAU = 2 * PI;
 const STRETCH = 2.5, WIDE = .86;                                       // reflections are 2.5 times as long as the things (measured on the island); the mirror sees a little wider than the eye
 const NEAR = [-48, 0, 96, 4], FAR = [-280, -10, 560, 16];              // ground.webp: two maps of the ribbons. x0, z0, size, metres spanned by the distance
 const SKERRIES = [[-30, 30, 3, 1.9], [30, 44, 2.6, 2.2], [62, 120, 7, 4], [-84, 150, 9, 5], [120, 250, 10, 6], [-40, 330, 8, 5]];
@@ -48,14 +49,9 @@ float mine(vec3 X, float L, float seed) {
   return 1.;
 }
 `;
-const depthOf = `float depthOf(float z) { const float n = .05, f = 900.; z /= uK; return clamp(.5 + .5 * ((f + n) / (f - n) - 2. * f * n / (f - n) / max(z, n)), 0., 1.); }
-`;
-const full = `void main() { vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); gl_Position = vec4(p, 1., 1.); }`;
-const skyAt = `vec3 skyAt(vec3 d) { vec2 a = vec2(atan(d.x, d.z) / 6.2831853 + .5, (90. - degrees(asin(clamp(d.y, -1., 1.)))) / 96.); return textureLod(uSky, vec2(a.x, clamp(a.y, .004, .99) * .5), 0.).rgb; }
-`;
 
 // ---------- under the strokes ----------
-const background = (D, def, sh) => [sh.common(D, def.terrain) + full, sh.common(D, def.terrain) + sh.rays + depthOf + water + `
+const background = (D, def, sh) => [sh.common(D, def.terrain) + full, sh.common(D, def.terrain) + sh.rays + depthOf('.05') + water + `
 uniform sampler2D uPaint, uSky; out vec4 o;
 ${skyAt}
 vec3 land(vec3 X, float s) { float n = vnoise(X.xz * .8), m = vnoise(X.xz * 2.7 + 9.); vec3 rock = mix(vec3(.46, .42, .42), vec3(.66, .60, .57), n), moss = mix(vec3(.17, .20, .17), vec3(.33, .35, .22), m); return mix(rock, moss, smoothstep(1., 3.4, s + (n - .5) * 3.) * (1. - .55 * smoothstep(8., 24., s))); }
@@ -69,7 +65,7 @@ void main() {
     if (hit) c = land(X, s); else { vec2 t; float sd = ribbon(X.xz, t); c = mix(silver(textureLod(uExtra, clamp((gl_FragCoord.xy / uRes - .5) * ${WIDE} + .5, .003, .997), 2.).rgb), WIND, smoothstep(-.05, .05, sd)); }
     vec2 q = onCanvas(X); if (X.z > ZC - .2 && all(greaterThan(q, vec2(0))) && all(lessThan(q, vec2(1)))) c = mix(textureLod(uPaint, q, 4.).rgb, c, max(smoothstep(.1, .3, moved(X)), 1. - smoothstep(30., 260., min(q.x, 1. - q.x) * IMG.x)));
   }
-  if (uMode == 0) { vec3 Q = uP + d * (ZC - uP.z) / d.z; vec2 q = vec2(Q.x / (2. * HW) + .5, (YT - Q.y) / (YT - YB)); c = mix(textureLod(uPaint, clamp(q, 0., 1.), uT * 5.).rgb, c, smoothstep(.6, 1., uT)); }
+  if (uMode == 0) { ${through} ${fromHall} }
   gl_FragDepth = ground && (uMode > 0 || uT > .99) ? depthOf(880. * uK) : 1.; o = vec4(c, 1.);
 }`];
 
@@ -77,16 +73,16 @@ void main() {
 // Upright strokes where the water is still, each one colour out of the mirror; matt level dabs in the ribbons; thin level flecks close by and where somebody has just walked.
 const lake = (D, def, sh, R) => [sh.common(D, def.terrain) + sh.palette(R) + water + mine + `
 uniform sampler2D uTab, uPaint; uniform int uN, uLevel; uniform float uCell, uR0, uR1, uCov; uniform vec4 uStep[12], uBoat;
-out vec2 vUV, vQ; out vec3 vTint; out float vG, vSeed; flat out float vKind;
+${toAtlas} flat out float vKind;
 void main() {
   gl_Position = vec4(2, 2, 2, 1); vUV = vQ = vec2(0); vTint = vec3(1); vG = vSeed = vKind = 0.;
-  ivec2 id = ivec2(floor(uP.xz / uCell)) + ivec2(gl_InstanceID % uN, gl_InstanceID / uN) - uN / 2;
-  vec3 h = hash3(ivec3(id, uLevel)), k = hash3(ivec3(id, uLevel + 40)), e = hash3(ivec3(id, uLevel + 80));
+  ${cell}
+  ${dice}
   vec2 xz = (vec2(id) + h.xy) * uCell, to = xz - uP.xz; vec3 X = vec3(xz.x, 0., xz.y); float d = length(to), up = max(uP.y, .5), dd = sqrt(d * d + up * up);
   if (d > uR1 || (uLevel > 0 && d < uR0 * .7) || (uMode == 0 && xz.y < ZC + .15) || cut(X)) return;
   vec3 v = toView(X); if (v.z < .1 || abs(v.x) * uFoc.x > v.z * 1.15 + .3 || abs(v.y) * uFoc.y > v.z * 1.25 + .3) return;
   if (inland(xz) > .25) return;
-  float g = (uLevel > 0 ? smoothstep(uR0 * .72, uR0 * .95, d + (e.x - .5) * uR0 * .12) : 1.) * (1. - smoothstep(uR1 * .75, uR1 * .98, d + (e.x - .5) * uR1 * .06)); if (g < .01) return;
+  ${ring} if (g < .01) return;
   vec2 dir; float sd = ribbon(xz, dir), slope = up / dd, stir = 0., ring = 0., bright = 0.; vec2 tang = vec2(1., 0.);
   if (uLevel < 6) for (int i = 0; i < 12; i++) {                       // rings spread from every step, and the mirror behind them heals
     vec4 st = uStep[i]; if (st.w <= 0.) continue; vec2 q = xz - st.xy; float r = length(q), fr = .3 + 11. * (1. - exp(-.5 * st.z)); if (r > fr * 1.3 + 1.) continue; float life = st.w * exp(-st.z * .42), wd = .20 + .11 * st.z, a = (r - fr) / wd, b = (r - fr * .55) / wd;
@@ -113,15 +109,15 @@ void main() {
   g *= mine(X, L, e.y); if (uMode == 0) g *= smoothstep(.9, .99, uT); if (g < .01) return;
   vTint = clamp(target / max(c.rgb, .05), .35, 1.9);
   if (level_) { a2 = vec2(dot(ax, uR), dot(ax, uU)) - v.xy / max(v.z, .1) * dot(ax, uFw); float al = length(a2); a2 /= max(al, 1e-3); L *= clamp(al, .4, 1.); } else { float lean = (k.y - .5) * .07; a2 = vec2(sin(lean), cos(lean)); }
-  vec2 qv = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1., off = a2 * qv.x * L * .5 + vec2(-a2.y, a2.x) * qv.y * W * .5;
+  vec2 qv = ${corner}, off = a2 * qv.x * L * .5 + vec2(-a2.y, a2.x) * qv.y * W * .5;
   gl_Position = projCard(X, off, 0.); if (v.z < .3) gl_Position = vec4(2, 2, 2, 1);
   vUV = r.xy + (vec2(qv.x, qv.y * (h.z < .5 ? -1. : 1.)) * .5 + .5) * r.zw; vQ = qv; vG = g; vSeed = e.y; vKind = kind;
-}`, sh.common(D, def.terrain) + sh.rays + depthOf + water + `
+}`, sh.common(D, def.terrain) + sh.rays + depthOf('.05') + water + `
 uniform sampler2D uAtlas; in vec2 vUV, vQ; in vec3 vTint; in float vG, vSeed; flat in float vKind; out vec4 o;
 void main() {
   vec3 r = ray(); if (r.y > -1e-5) discard; float k = -uP.y / r.y; vec2 p = (uP + r * k).xz; if (uMode == 0 && p.y < ZC) discard;    // the paint lies on the water: past the shore, or past the edge of a ribbon, it stops
   vec4 t = texture(uAtlas, vUV); vec2 px = vUV * vec2(textureSize(uAtlas, 0)); float mag = clamp(1.4 - length(dFdy(px)) - length(dFdx(px)) * .5, 0., 1.), br = vnoise(vec2(px.y * .9 + vSeed * 40., px.x * .035)) - .5, a = t.a + br * .25 * mag;
-  a = min(a, (vG * 1.2 - (vQ.x * .5 + .5) - .14 * vnoise(vec2(vQ.y * 4. + vSeed * 60., 1.))) * 8.); float w = max(fwidth(a) * .7, .04); a = smoothstep(.45 - w, .45 + w, a); if (a < .1) discard;
+  ${libraryEdge}
   if (inland(p) > .1) discard;
   if (vKind < 1.5) { vec2 dir; float sd = ribbon(p, dir) + (vSeed - .5) * min(.03 * k, 1.2); if ((vKind < .5) == (sd > 0.)) discard; }
   gl_FragDepth = uMode > 0 || uT > .99 ? depthOf(k * 1.004) : gl_FragCoord.z;

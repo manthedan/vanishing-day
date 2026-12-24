@@ -1,6 +1,7 @@
 // The lie of the land: a lawn at height 0, its bank down to the river on the left, and across the water the other bank, where the bathers are. The same formulas as paintings/jatte/land.py.
 import { clamp, dims } from '../../engine/gl.js';
 import { pictures } from '../../museum.js';
+import { f } from '../../engine/shaders.js';
 export const D = dims(pictures.jatte.frame), WATER = -1.25;
 export const TWO = { x: -20.5, y: .35, z: -8, yaw: -40 * Math.PI / 180, F: 2200, HOR: 381, H: 1062 };                 // where Seurat's Bathers at Asnières lines up: the eye, which way it looks, its lens
 export const D2 = dims({ H: TWO.H, HOR: TWO.HOR, HW: 1600 * 3.2 / (2 * TWO.F), EYE: 1.6 });
@@ -12,7 +13,6 @@ export const shore2 = (v) => Math.min(1.4 + .84 * Math.min(v, 0), Math.max(.86, 
 export function land(x, z) { const s = x - shore(z), a = -1.05 * (1 - ss(.2, 3.4, s)) - .8 * (1 - ss(-.4, .2, s)); const [u, v] = local2(x, z), t = shore2(v) - u, b = -.45 - .8 * (1 - ss(-.35, .25, t)) - .6 * (1 - ss(-2, -.3, t)) + .45 * ss(3, 14, t); return Math.max(a, b); }
 export const onDeck = (x, z, m = 0) => x > DECK.x0 + m && x < DECK.x1 - m * .2 && z > DECK.z0 + m && z < DECK.z1 - m;
 export const height = (x, z) => (onDeck(x, z) ? Math.max(land(x, z), DECK.y) : land(x, z));
-const f = (v) => (Number.isInteger(v) ? v + '.' : String(v));
 export const terrainParts = `
 float shore(float z) { return -4.95 - 2.9 * (smoothstep(14., 29., z) - smoothstep(33., 52., z)) + .075 * max(z - 48., 0.) + .9 * max(z - 230., 0.) + .6 * (1. - smoothstep(-12., 0., z)) * sin(z * .21); }
 const vec3 E2 = vec3(${f(TWO.x)}, ${f(TWO.y)}, ${f(TWO.z)}); const vec2 T2 = vec2(${c2}, ${s2}); const float F2 = ${f(TWO.F)}, HOR2 = ${f(TWO.HOR)}, WATER = ${f(WATER)}; const vec2 IMG2 = vec2(1600., ${f(TWO.H)});

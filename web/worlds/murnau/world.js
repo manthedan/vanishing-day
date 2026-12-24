@@ -3,7 +3,7 @@
 import { clamp, mix, ease, random, inOrder, breathe, textureInSteps } from '../../engine/gl.js';
 import { packTint } from '../../engine/brush.js';
 import { laySky } from '../../engine/world.js';
-import { guard, laws, thingsV, skyV, formsV, formsF, background } from './letgo.js';
+import { laws, thingsV, skyV, formsV, formsF, background } from './letgo.js';
 import { village } from './village.js';
 import { pictures } from '../../museum.js';
 const TOP = [4, 98], EYES = 1.6;                                        // where the hill ends: from here the forms in the air fall into place
@@ -68,7 +68,7 @@ export default {
     Object.assign(s, await hang(w)); w.files.forms = null;
   },
   *solids(b, w) { Object.assign(w.state, yield* village(b, w, far)); w.state.scan = null; },
-  programs: (D, def, sh, R) => ({ things: [sh.common(D, def.terrain) + laws + guard + thingsV, sh.atlasFrag(D)], dome: [sh.common(D, def.terrain) + laws + skyV, sh.atlasFrag(D)], forms: [sh.common(D, def.terrain) + laws + formsV, sh.common(D) + formsF] }),
+  programs: (D, def, sh, R) => ({ things: [sh.common(D, def.terrain) + laws + sh.guard() + thingsV, sh.atlasFrag(D)], dome: [sh.common(D, def.terrain) + laws + skyV, sh.atlasFrag(D)], forms: [sh.common(D, def.terrain) + laws + formsV, sh.common(D) + formsF] }),
   async build(w, { gl, texture, buffer, addTexture, unpack, UNIT }) {
     const s = w.state; for (const [unit, k] of [['uExtra', 'rowing'], ['uExtra2', 'sky2']]) { const i = await unpack(w.files[k]); addTexture(UNIT[unit], await textureInSteps(i, k === 'sky2' ? { mips: false, wrapX: gl.REPEAT } : {})); i.close?.(); }
     addTexture(UNIT.uExtra3, texture(s.parts, { data: [s.parts.length / 32, 8] })); addTexture(UNIT.uExtra4, texture(s.table, { data: [s.table.length / 16, 4] }));

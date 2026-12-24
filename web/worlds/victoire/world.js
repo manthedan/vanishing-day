@@ -4,12 +4,13 @@ import { vec } from '../../engine/brush.js';
 import { land, E2 } from './land.js';
 import { grow } from './things.js';
 import { pictures } from '../../museum.js';
-const lie = land.toString().replace(/^[\s\S]*?=>/, '').replace(/\bz < 18\. \? \.16 : 1\./, 'z < 18. ? .16 : 1.'), g1 = (v) => (Number.isInteger(v) ? v + '.' : String(v));
+import { bristles, corner, edge, f, inputs, pushed, soFar, toAtlas, unlaid } from '../../engine/shaders.js';
+const lie = land.toString().replace(/^[\s\S]*?=>/, '').replace(/\bz < 18\. \? \.16 : 1\./, 'z < 18. ? .16 : 1.');
 const EY2 = land(E2.x, E2.z) + 1.6, SKY2 = [.54, .59, .54], X0 = -130, Z0 = -70, EXT = 260;
 
 // Shared by several shaders. E2 is where Cézanne stood for the Courtauld picture, some fifty metres from where he stood for this one.
 const spot = `
-const vec3 P2 = vec3(${g1(E2.x)}, ${EY2.toFixed(4)}, ${g1(E2.z)}); const float C2 = ${Math.cos(E2.yaw).toFixed(6)}, S2 = ${Math.sin(E2.yaw).toFixed(6)}, F2 = ${g1(E2.F)}, HOR2 = ${g1(E2.HOR)}; const vec2 IMG2 = vec2(1600., ${g1(E2.H)});
+const vec3 P2 = vec3(${f(E2.x)}, ${EY2.toFixed(4)}, ${f(E2.z)}); const float C2 = ${Math.cos(E2.yaw).toFixed(6)}, S2 = ${Math.sin(E2.yaw).toFixed(6)}, F2 = ${f(E2.F)}, HOR2 = ${f(E2.HOR)}; const vec2 IMG2 = vec2(1600., ${f(E2.H)});
 float near2() { return uMode == 0 ? 0. : 1. - smoothstep(2.4, 10., distance(uP, P2)); }                       // 1 standing on his spot
 float morph() { return uMode == 0 ? 0. : 1. - smoothstep(9., 37., distance(uP.xz, P2.xz)); }                   // 1904 -> 1887
 vec3 in2(vec3 X) { vec3 v = X - P2; return vec3(v.x * C2 - v.z * S2, v.y, v.x * S2 + v.z * C2); }
@@ -72,7 +73,7 @@ export default {
     const plain = [swap(sh.atlasFrag(D), 'in vec3 vTint;', 'in vec3 vTint, vOwn;')].map((s) => swap(s, 'o = vec4(t.rgb * vTint * (1. + br * .16 * mag), a);', 'float k = dot(t.rgb, vec3(.3, .6, .1)) / max(dot(vOwn, vec3(.3, .6, .1)), .02); o = vec4(max(vTint * k + (t.rgb - vOwn * k) * .55, 0.) * (1. + br * .16 * mag), a);'))[0];   // for strokes that change colour a good deal: the new colour, with the old stroke's lights and hairs
     ground[0] = swap(ground[0], 'target = mix(target, seen, .5 * (1. - blue));', '');                                    // and the map already has his colours
 
-    const sky = sh.skyStrokes(D, def), common = sh.common(D, def.terrain), frag = sh.atlasFrag(D), off = 'gl_Position = vec4(2, 2, 2, 1); vUV = vQ = vec2(0); vTint = vec3(1); vG = vSeed = 0.;', corner = 'vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.;';
+    const sky = sh.skyStrokes(D, def), common = sh.common(D, def.terrain), frag = sh.atlasFrag(D);
     const guard = `float held(vec3 X, float seed, float span) {                                                  // stay out of the painter's own view until somebody is inside
       vec2 q = onCanvas(X); if (X.z > ZC && q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) return uMode == 0 ? 0. : smoothstep(0., 1., (uP.z - ZC) / 3. - seed * .6 + abs(uP.x) * .2);
       if (uMode == 0) { float o = max(max(-q.x, q.x - 1.) * IMG.x, max(-q.y, q.y - 1.) * IMG.y); return X.z < ZC + .5 ? 0. : mix(smoothstep(.45, 1., o * X.z / (F * span * .5)), 1., smoothstep(.1, 1.3, uP.z / K)); } return 1.; }`;
@@ -88,13 +89,13 @@ export default {
       sky: [sky[0].replaceAll('400.', '820.').replace('(ph - .5) * a1.x * .6', '(ph - .5) * a1.x * .3'), plain],
       // The mountain. Every stroke knows its place in both pictures, and passes from one to the other as you walk between the two spots.
       mount: [common + spot + guard + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; layout(location = 2) in vec4 a2; layout(location = 3) in vec4 a3; layout(location = 4) in vec4 a4; layout(location = 5) in vec4 a5; layout(location = 6) in vec4 a6; layout(location = 7) in vec4 a7;
+${inputs(8)}
 uniform sampler2D uTab; out vec2 vUV, vQ; out vec3 vTint, vOwn; out float vG, vSeed;
-void main() { ${off} ${corner} vOwn = vec3(1);
+void main() { ${unlaid} vec2 q = ${corner}; vOwn = vec3(1);
   float fh = a4.w, seed = a0.w, m = morph(); m = smoothstep(0., 1., clamp(m * 1.7 - .7 * fh, 0., 1.)); bool line = a5.w > .5;
   vec3 X = mix(a0.xyz, a1.xyz, m); if (cut(X)) return; vec3 ax = normalize(mix(a2.xyz, a3.xyz, m)), n = mix(a4.xyz, a5.xyz, m), v0 = toView(X); if (v0.z < 1.) return;
   float g = held(X, seed, a2.w); g *= clear2(X, seed); if (g < .01) return;
-  float fl = uMode == 0 ? flatten(X.z) : 1.; vec3 C = E + (X - E) * fl; float turn = 0.;
+  float ${pushed}; float turn = 0.;
   if (line) { vec2 a = vec2(dot(ax, uR), dot(ax, uU)) - v0.xy / v0.z * dot(ax, uFw); a = normalize(a); vec2 o = (a * q.x * a2.w * .5 + vec2(-a.y, a.x) * q.y * a3.w * .5) * fl; gl_Position = projCard(C, o, -4. * fl); }
   else {
     n = normalize(n); vec3 n0 = n, eye = normalize(uP - X); if (dot(n, eye) < 0.) n = -n; n = normalize(n * .55 + eye); ax = normalize(ax - n * dot(ax, n)); vec3 cr = normalize(cross(n, ax)), P = C + (ax * q.x * a2.w * .5 + cr * q.y * a3.w * .5) * fl, v = toView(P); if (v.z < .5) return;
@@ -107,9 +108,9 @@ void main() { ${off} ${corner} vOwn = vec3(1);
 }`, plain],
       // Contour lines. Each egg of leaves is outlined where it turns away from the eye, wherever the eye is: broken off, and drawn again.
       line: [common + spot + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; layout(location = 2) in vec4 a2;   // middle, angle | half sizes, stroke | length, width, seed, wind
-uniform sampler2D uTab; out vec2 vUV, vQ; out vec3 vTint; out float vG, vSeed;
-void main() { ${off} ${corner}
+${inputs(3)}   // middle, angle | half sizes, stroke | length, width, seed, wind
+uniform sampler2D uTab; ${toAtlas}
+void main() { ${unlaid} vec2 q = ${corner};
   if (uMode == 0) return; q.x = float(gl_VertexID >> 1) / 4. - 1.; q.y = float(gl_VertexID & 1) * 2. - 1.;
   vec3 S = (uP - a0.xyz) / a1.xyz; float s2 = dot(S, S); if (s2 < 1.6) return; vec3 u = normalize(cross(vec3(0., 1., 0.), S)), v = normalize(cross(S, u)); float size = (a1.x + a1.y) * .5, th = a0.w + q.x * a2.x * .5 / size, h = sqrt(1. - 1. / s2) * (mix(.86, 1.02, a2.z) + (fract(a2.z * 31.) - .5) * .09 * q.x);
   vec3 n = S / s2 + h * (cos(th) * u + sin(th) * v), t = (cos(th) * v - sin(th) * u) * a1.xyz, X = a0.xyz + n * a1.xyz; vec3 vw = toView(X); if (vw.z < .3 || cut(a0.xyz)) return;
@@ -121,8 +122,8 @@ void main() { ${off} ${corner}
 }`, frag],
       // The Courtauld picture, stroke by stroke, laid while you come up to the place he painted it from.
       view2: [common + spot + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; out vec2 vUV, vQ; out float vG, vSeed, vAsp;
-void main() { ${corner} gl_Position = vec4(2, 2, 2, 1); vUV = vQ = vec2(0); vG = vSeed = vAsp = 0.;
+${inputs(2)} out vec2 vUV, vQ; out float vG, vSeed, vAsp;
+void main() { vec2 q = ${corner}; gl_Position = vec4(2, 2, 2, 1); vUV = vQ = vec2(0); vG = vSeed = vAsp = 0.;
   vec3 h = hash3(ivec3(gl_InstanceID, 5, 17)); float n = near2(), z = a1.y, kind = mod(a1.z, 100.), late = kind == 1. ? .0 : kind == 8. ? .08 : kind == 3. ? .2 : .32; if (kind == 1. || kind == 8.) late += .27 * (1. - smoothstep(50., 130., abs(a0.x - mix(60., 200., a0.y / 1156.)) - 110. * h.x));      // beside the trunk, only when it stands where he saw it
   float g = smoothstep(0., .22, n * 1.25 - late - .68 * h.y); if (a1.z > 99.) g *= 1. - smoothstep(.9, 2.1, distance(uP, P2) + (h.x - .5) * .6); if (g < .01) return; vec2 e = min(a0.xy, IMG2 - a0.xy); g *= clamp((min(e.x, e.y) - 6. - .5 * a0.w - 200. * h.z) / 16., 0., 1.); if (g < .01) return;
   vec2 dir = vec2(cos(a0.z), -sin(a0.z)), o = dir * q.x * a0.w * .5 + vec2(dir.y, -dir.x) * q.y * a1.x * .5; vUV = (a0.xy + vec2(o.x, -o.y)) / IMG2;
@@ -132,8 +133,8 @@ void main() { ${corner} gl_Position = vec4(2, 2, 2, 1); vUV = vQ = vec2(0); vG =
 }`, sh.common(D) + `
 uniform sampler2D uExtra; in vec2 vUV, vQ; in float vG, vSeed, vAsp; out vec4 o;
 void main() { if (vUV.x < .002 || vUV.x > .998 || vUV.y < .003 || vUV.y > .997) discard;
-  float br = vnoise(vec2(vQ.y * 5. + vSeed * 90., vSeed * 31.)), br2 = vnoise(vec2(vQ.x * vAsp * 2.2 + vSeed * 50., vQ.y * 2. + vSeed * 77.)), m = min(((1. - abs(vQ.x)) * vAsp - .55 * br) * 2., (1. - abs(vQ.y) - .22 * br2) * 2.);
-  m = min(m, (vG * 1.2 - (vQ.x * .5 + .5) - .16 * br) * vAsp * 2.); float a = clamp(m / max(fwidth(m), .02) + .5, 0., 1.); if (a < .1) discard; o = vec4(texture(uExtra, vUV).rgb, a); }`],
+  ${bristles}, m = min(((1. - abs(vQ.x)) * vAsp - .55 * br) * 2., (1. - abs(vQ.y) - .22 * br2) * 2.);
+  ${soFar} float ${edge} o = vec4(texture(uExtra, vUV).rgb, a); }`],
     };
   },
   async setup(w) {

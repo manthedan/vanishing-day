@@ -1,8 +1,8 @@
 // How this world is printed: flat colours with a contour of even width, the grain of the block, and the print itself wherever it can still be seen from where the visitor stands.
 import { planGLSL } from './plan.js';
 import { vanGLSL } from './vango.js';
+import { corner, depthOf, full, inputs, through } from '../../engine/shaders.js';
 export const SKY = 1, FAR = 2, WATER = 3, TIMBER = 4, RAIL = 5, DECK = 6;
-const full = `void main() { vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); gl_Position = vec4(p, 1., 1.); }`;
 
 // ---------- shared by every pass ----------
 export const ink = `
@@ -51,7 +51,7 @@ export const inkV = ink.replaceAll(', -.7).', ').');                      // for
 
 // ---------- sky and water, all round ----------
 export const background = (D, w, sh) => [sh.common(D, w.terrain) + full, sh.common(D, w.terrain) + sh.rays + ink + `
-out vec4 o; float depthOf(float z) { const float n = ${sh.NEAR}, f = ${sh.FAR}.; z /= uK; return clamp(.5 + .5 * ((f + n) / (f - n) - 2. * f * n / (f - n) / max(z, n)), 0., 1.); }
+out vec4 o; ${depthOf()}
 // Drops on the water: thin rings that widen and go.
 float rings(vec2 p, float d, float ppm) {
   float a = 0.; for (int l = 0; l < 2; l++) { float cell = l == 0 ? .8 : 1.7; vec2 g = p / cell + float(l) * 7.3; ivec2 i = ivec2(floor(g)); vec3 h = hash3(ivec3(i, l + 60)); float t = uTime * (.55 + .4 * h.z) + h.z * 9.; ivec2 j = i + ivec2(int(floor(t)) * 17, int(floor(t)) * 5); h = hash3(ivec3(j, l + 70)); t = fract(t);
@@ -62,7 +62,7 @@ float rings(vec2 p, float d, float ppm) {
 void main() {
   vec3 d = ray(), O = uP, dir = d;
   if (uMode == 0) {                                                    // through the frame the world unfolds from the flat sheet: work out where this line of sight runs in the unfolded world
-    vec3 Q = uP + d * (ZC - uP.z) / d.z; vec2 q = vec2(Q.x / (2. * HW) + .5, (YT - Q.y) / (YT - YB)); if (uT < .03) { o = vec4(texture(uExtra, q, -.7).rgb, 1.); gl_FragDepth = 1.; return; }
+    ${through} if (uT < .03) { o = vec4(texture(uExtra, q, -.7).rgb, 1.); gl_FragDepth = 1.; return; }
     if (uT < .999) { float zc = min(ZC * 1.5, ZC * (1. + .5 * uT / max(1. - uT, 1e-3))), z = zc * ZC * uT / (ZC - zc * (1. - uT)); vec3 C2_ = uP + d * (zc - uP.z) / d.z; O = Q; dir = E + (C2_ - E) * z / zc - Q; }
   }
   float k = dir.y < -1e-5 ? (WATER - O.y) / dir.y : -1.; vec3 X = O + dir * k, c; float dist = distance(X, uP); gl_FragDepth = 1.; vec2 res = uRes;
@@ -87,7 +87,7 @@ void main() {
 
 // ---------- everything built ----------
 export const mesh = (D, w, sh) => [sh.common(D, w.terrain) + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; layout(location = 2) in vec4 a2; uniform vec4 uMove; uniform vec3 uPin;             // uMove: shift, turn (cos, sin) about uPin.xy; uPin.z = 1 for things that move
+${inputs(3)} uniform vec4 uMove; uniform vec3 uPin;             // uMove: shift, turn (cos, sin) about uPin.xy; uPin.z = 1 for things that move
 out vec3 vX, vC; out vec4 vA; flat out vec3 vN; flat out vec2 vM;
 void main() {
   vec3 X = a0.xyz, n = a2.xyz; float m = a0.w; vec4 A = a1; if (uPin.z > .5) { vec2 v = X.xz - uPin.xy; X.xz = uPin.xy + uMove.xy + vec2(v.x * uMove.z - v.y * uMove.w, v.x * uMove.w + v.y * uMove.z); n.xz = vec2(n.x * uMove.z - n.z * uMove.w, n.x * uMove.w + n.z * uMove.z); }
@@ -138,7 +138,7 @@ void main() {
 export const pads = (D, w, sh) => [sh.common(D, w.terrain) + `
 layout(location = 0) in vec4 a0; layout(location = 1) in vec2 a1; out vec2 vQ; out vec3 vX, vC; out float vS, vA;
 void main() {
-  vec3 X = a0.xyz; vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; float fl = uMode == 0 ? flatten(max(X.z, .3 * ZC)) : 1.; vec3 C = E + (X - E) * fl; float gs = gust(X.xz) * .05 * a0.w;
+  vec3 X = a0.xyz; vec2 q = ${corner}; float fl = uMode == 0 ? flatten(max(X.z, .3 * ZC)) : 1.; vec3 C = E + (X - E) * fl; float gs = gust(X.xz) * .05 * a0.w;
   gl_Position = projCard(C, (q * vec2(a0.w, a1.x) * .62 + vec2(gs * (q.y + .3), 0.)) * fl, a1.y * .05 * fl); vQ = q * 1.24; vX = X; vec2 of = (q * vec2(a0.w, a1.x) * .62) * fl; vC = C + uR * of.x + uU * of.y; vS = a1.y * 61.; vA = a0.w / a1.x; vec3 v = toView(C); if (v.z < .3 || cut(X) || (uMode == 0 && X.z < ZC)) gl_Position = vec4(2., 2., 2., 1.);
 }`, sh.common(D, w.terrain) + ink + `
 in vec2 vQ; in vec3 vX, vC; in float vS, vA; out vec4 o;
@@ -154,7 +154,7 @@ uniform int uN; out vec2 vQ; out vec3 vX; out float vS, vF;
 void main() {                                                          // tufts on a grid that follows the visitor
   gl_Position = vec4(2., 2., 2., 1.); vQ = vec2(0.); vX = vec3(0.); vS = vF = 0.; if (uMode == 0) return; const float CELL = .55; ivec2 id = ivec2(floor(uP.xz / CELL)) + ivec2(gl_InstanceID % uN, gl_InstanceID / uN) - uN / 2; vec3 h = hash3(ivec3(id, 3)), k = hash3(ivec3(id, 4)); vec2 p = (vec2(id) + h.xy) * CELL, r = river(p); if (r.y > 0.) r = -r;
   float d = distance(p, uP.xz); if (d > float(uN) * CELL * .5 || h.z > .30 + .55 * smoothstep(.35, .7, vnoise(p * .16)) || r.y > shoreAt(r.x) - .7) return; vec2 b = bridge(p); if (b.y > -1.2 && b.y < WIDE + 1.2 && abs(b.x - MID) < END + 3.5) return;
-  if (pathAt(p) < 1.25) return; float g = smoothstep(float(uN) * CELL * .5, float(uN) * CELL * .32, d) * smoothstep(.5, 1.1, d); vec3 X = vec3(p.x, groundAt(p) + .085 * g, p.y); if (cut(X)) return; vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; g *= 1. - van(river(p).y, k.z); if (g < .02) return; float s = (.07 + .10 * k.x) * g, gs = gust(p) * .25;
+  if (pathAt(p) < 1.25) return; float g = smoothstep(float(uN) * CELL * .5, float(uN) * CELL * .32, d) * smoothstep(.5, 1.1, d); vec3 X = vec3(p.x, groundAt(p) + .085 * g, p.y); if (cut(X)) return; vec2 q = ${corner}; g *= 1. - van(river(p).y, k.z); if (g < .02) return; float s = (.07 + .10 * k.x) * g, gs = gust(p) * .25;
   gl_Position = projCard(X, vec2(q.x * s * 1.5 + gs * s * (q.y + 1.) * .5, q.y * s), .03); vQ = q; vX = X; vS = k.y * 50.; vF = d;
 }`, sh.common(D, w.terrain) + ink + `
 in vec2 vQ; in vec3 vX; in float vS, vF; out vec4 o;
@@ -165,7 +165,7 @@ void main() {                                                          // five o
 
 // ---------- paper puppets and slips ----------
 export const puppets = (D, w, sh) => [sh.common(D, w.terrain) + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; out vec2 vUV; out vec3 vX; flat out vec3 vK;
+${inputs(2)} out vec2 vUV; out vec3 vX; flat out vec3 vK;
 void main() { vec3 X = a0.xyz, C = uMode == 0 ? E + (X - E) * flatten(max(X.z, .3 * ZC)) : X; vUV = a1.xy; vX = X; vK = vec3(a0.w, a1.zw); gl_Position = proj(toView(C)); if (cut(X) || (uMode == 0 && X.z < ZC)) gl_Position = vec4(2., 2., 2., 1.); }`, sh.common(D, w.terrain) + `
 uniform sampler2D uSprites; in vec2 vUV; in vec3 vX; flat in vec3 vK; out vec4 o;                                                  // vK: how far taken over, 0 his 1 Van Gogh's 2 a slip, seed
 void main() {
@@ -177,7 +177,7 @@ void main() {
 // ---------- rain ----------
 // The lines of the print itself, each hung at its own depth, so that they come apart as you step through them. Every few seconds each is drawn afresh from the top.
 export const lines = (D, w, sh) => [sh.common(D, w.terrain) + inkV + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; out vec3 vC; out vec4 vQ; flat out vec2 vG;                      // top, foot (picture) | width, depth, seed, strength
+${inputs(2)} out vec3 vC; out vec4 vQ; flat out vec2 vG;                      // top, foot (picture) | width, depth, seed, strength
 void main() {
   vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1), d = normalize(a0.zw - a0.xy), p = mix(a0.xy - d * 3., a0.zw + d * 3., q.y) + vec2(d.y, -d.x) * (q.x - .5) * (a1.x + 4.5); float z = a1.y;
   vec3 X = E + vec3((p.x - 800.) / F * z, (HOR - p.y) / F * z, z), C = uMode == 0 ? E + (X - E) * flatten(z) : X; vC = C; float near = uMode > 0 ? smoothstep(.12, .5, distance(uP, E)) : 0., px = a1.x * .5 * z / F * uFoc.y * uRes.y * .5 / max(distance(X, uP), .1); vQ = vec4((q.x - .5) * (a1.x + 4.5), q.y, a1.x, near); float go = fract(uTime * (.11 + .08 * fract(a1.z * 7.3)) + a1.z); vG = vec2(go * 14., a1.w);

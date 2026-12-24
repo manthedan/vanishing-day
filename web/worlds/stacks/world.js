@@ -3,6 +3,7 @@
 import { clamp, mix, ease, random, breathe, textureInSteps } from '../../engine/gl.js';
 import { emptyArray } from '../../engine/world.js';
 import { pictures } from '../../museum.js';
+import { cell, comesAndGoes, corner, cutEdge, depthOf, fromHall, full, inputs, pushed, ring, through, toAtlas, unlaid } from '../../engine/shaders.js';
 const PI = Math.PI, TAU = 2 * PI, RH = 170, RT = 56, SKY_STROKES = 30000, EASEL = 1.15;            // EASEL: how far each standing canvas is from its painter's eye
 const BL = [-11.6, 4.6], PLACES = new Float32Array([BL[0], -.16, BL[1], 1.2, -13.6, 0, 7.4, -1.95, -13.25, 0, 9.0, -1.75]);                       // Blanche; the canvases leaning in the grass, and the way they face
 const CUTS = new Float32Array([.0039, .0029, .9766, .7478, .002, .7507, .498, .9919, .502, .7507, .998, .9912]), wrap = (a, m = TAU) => ((a % m) + m) % m, four = (f) => [0, 1, 2, 3].map(f);
@@ -68,19 +69,16 @@ vec2 belts(float az) { return texelFetch(uProf, ivec2(int(fract(az / 6.2831853 +
 `;
 // Picking a stroke: a few of the season's own, and of those the nearest in colour; then tinted part of the way.
 const brush = `
-out vec2 vUV, vQ; out vec3 vTint; out float vG, vSeed;
+${toAtlas}
 int pick(ivec2 grp, vec3 want, ivec3 s, int tries) {
   int best = grp.x; float e = 1e9; vec3 h = hash3(s), k = hash3(s + 77);
   for (int j = 0; j < tries; j++) { float r = j < 3 ? h[j] : k[j - 3]; int n = grp.x + int(r * float(grp.y)); vec3 c = abs(texelFetch(uTab, ivec2(n, 1), 0).rgb - want); float d = c.r + c.g + c.b; if (d < e) { e = d; best = n; } } return best;
 }
 vec3 tintTo(vec3 want, vec3 own, float pull) { return clamp(mix(vec3(1.), want / max(own, .05), pull), .22, 1.75); }
 `;
-const start = `gl_Position = vec4(2, 2, 2, 1); vUV = vQ = vec2(0); vTint = vec3(1); vG = vSeed = 0.;`, corner = `vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.;`;
-const fullScreen = `void main() { vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); gl_Position = vec4(p, 1., 1.); }`;
-const depthOf = `float depthOf(float z) { const float n = .05, f = 900.; z /= uK; return clamp(.5 + .5 * ((f + n) / (f - n) - 2. * f * n / (f - n) / max(z, n)), 0., 1.); }`;
 
 // ---------- under the paint ----------
-const ground0 = (D, sh, R) => [sh.common(D) + fullScreen, sh.common(D) + sh.rays + depthOf + shared(R) + `
+const ground0 = (D, sh, R) => [sh.common(D) + full, sh.common(D) + sh.rays + depthOf('.05') + shared(R) + `
 uniform sampler2D uPaint, uSky; out vec4 o;
 vec3 skyAt(int i, vec3 d) { float el = degrees(asin(clamp(d.y, -1., 1.))); return textureLod(uSky, vec2(atan(d.x, d.z) / 6.2831853 + .5, (float(i) + clamp((90. - el) / 96., .01, .99)) * .25), 0.).rgb; }
 // The far country in dabs, for the chinks between the strokes.
@@ -96,7 +94,7 @@ void main() {
     else { X = uP + d * kh; az = atan(X.x - uMid.x, X.z - uMid.y); i = season(X, moment(vec2(az * 2., 17.), seed), seed, w); h = belts(az).x; if (X.y < h) { c = dabs(i, 0, az, X.y, h, ${RH}.); far = depthOf(200.); } else { X = uP + d * 230.; i = season(X, moment(d.xz * 1.6 + 5., seed), seed, w); c = skyAt(i, d); } }
   }
   if (allowed(X, vec3(0), 0., .5, 0) < .5) far = 1.;
-  if (uMode == 0) { vec3 Q = uP + d * (ZC - uP.z) / d.z; vec2 q = vec2(Q.x / (2. * HW) + .5, (YT - Q.y) / (YT - YB)); c = mix(textureLod(uPaint, clamp(q, 0., 1.), uT * 5.).rgb, c, smoothstep(.6, 1., uT)); { vec3 Y = uP + d * (E.y / max(uP.y, .1)) * kg; if (kg < 90. && uT > .6) { vec2 p = inPicture(0, X, local(0, X.xz)); if (p.y > IMG.y - 14. && p.x > 0. && p.x < 1600.) c = textureLod(uPaint, vec2(p.x, IMG.y - 14. - abs(p.y - IMG.y + 14.)) / IMG, 0.).rgb; } } if (uT < .99) far = 1.; }
+  if (uMode == 0) { ${through} ${fromHall} { vec3 Y = uP + d * (E.y / max(uP.y, .1)) * kg; if (kg < 90. && uT > .6) { vec2 p = inPicture(0, X, local(0, X.xz)); if (p.y > IMG.y - 14. && p.x > 0. && p.x < 1600.) c = textureLod(uPaint, vec2(p.x, IMG.y - 14. - abs(p.y - IMG.y + 14.)) / IMG, 0.).rgb; } } if (uT < .99) far = 1.; }
   gl_FragDepth = far; o = vec4(c, 1.);
 }`];
 // The dark heart of each stack, so nothing shows through between the straws.
@@ -116,11 +114,11 @@ void main() {
 const field = (D, sh, R) => [sh.common(D) + shared(R) + brush + `
 uniform int uN, uLevel; uniform float uCell, uR0, uR1, uCov;
 void main() {
-  ${start}
-  ivec2 id = ivec2(floor(uP.xz / uCell)) + ivec2(gl_InstanceID % uN, gl_InstanceID / uN) - uN / 2; ivec3 me = ivec3(id, uLevel); vec3 h = hash3(me), k = hash3(me + ivec3(0, 0, 40)), e = hash3(me + ivec3(0, 0, 80));
+  ${unlaid}
+  ${cell} ivec3 me = ivec3(id, uLevel); vec3 h = hash3(me), k = hash3(me + ivec3(0, 0, 40)), e = hash3(me + ivec3(0, 0, 80));
   vec2 xz = (vec2(id) + h.xy) * uCell, to = xz - uP.xz; float d = length(to), high = max(uP.y - 1.6, 0.), dd = sqrt(d * d + high * high);
   if (d > uR1 || (uLevel > 0 && d < uR0 * .7) || (uMode == 0 && xz.y < ZC + .15) || cut(vec3(xz.x, 0., xz.y)) || distance(xz, uMid) > ${RT - .5}) return; if (d > 1.5 && dot(to / d, uFw.xz) < -.15) return;
-  float g = (uLevel > 0 ? smoothstep(uR0 * .72, uR0 * .95, d + (e.x - .5) * uR0 * .12) : 1.) * (1. - smoothstep(uR1 * .75, uR1 * .98, d + (e.x - .5) * uR1 * .06)); if (g < .01) return;
+  ${ring} if (g < .01) return;
   float foot = 1e3; for (int j = 0; j < 2; j++) foot = min(foot, distance(xz, uStack[j].xy) - uStack[j].z * .88); if (foot < -.25) return;
   float w; int i = season(vec3(xz.x, 0., xz.y), moment(xz * .22, e.x), e.x, w); if (w < .06) return; bool snow = i > 1; int hide = 1; for (int j = 0; j < 2; j++) if (distance(xz, uStack[j].xy) < uStack[j].z * 1.7 && dot(xz - uStack[j].xy, uP.xz - uStack[j].xy) > 0.) hide = 0;
   float L = .33 * pow(max(dd, 1.2) / 4., .6) * (.65 + .75 * k.x), thin = 1., y = .015, pull = .62, heff = 1.35; vec3 want = fieldAt(i, xz); ivec2 grp = FIELD[i];
@@ -136,7 +134,7 @@ void main() {
   vec3 X = vec3(xz.x, y, xz.y); g *= allowed(X, vec3(0), L * .5, e.y, hide); if (g < .01) return;
   vTint = tintTo(want, c.rgb, pull) * (.95 + .1 * e.x); vec3 vx = toView(X); if (vx.z < .12) return;
   vec2 a = vec2(dot(ax, uR), dot(ax, uU)) - vx.xy / max(vx.z, .1) * dot(ax, uFw); float al = length(a); a /= max(al, 1e-3); L *= clamp(al, .45, 1.4) * (.45 + .55 * w);
-  float fl = uMode == 0 ? flatten(X.z) : 1.; vec3 C = E + (X - E) * fl; ${corner}
+  float ${pushed}; vec2 q = ${corner};
   gl_Position = projCard(C, (a * q.x * L * .5 + vec2(-a.y, a.x) * q.y * W * w * .5) * fl, 0.); if (toView(C).z < .12) gl_Position = vec4(2, 2, 2, 1);
   vUV = r.xy + (vec2(q.x, q.y * (k.y < .5 ? -1. : 1.)) * .5 + .5) * r.zw; vQ = q; vG = g; vSeed = e.y;
 }`, sh.atlasFrag(D)];
@@ -144,9 +142,9 @@ void main() {
 // ---------- what stands in it: stacks, trees, hills, easels ----------
 // a0: kind, two coordinates on its surface, rank. a1: length, thinness, seed, extra. a2, a3: place, colour, direction, for kinds that don't move.
 const things = (D, sh, R) => [sh.common(D) + shared(R) + brush + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; layout(location = 2) in vec4 a2; layout(location = 3) in vec4 a3; uniform float uFull, uFig;
+${inputs(4)} uniform float uFull, uFig;
 void main() {
-  ${start}
+  ${unlaid}
   int kind = int(a0.x), i; float u = a0.y, v = a0.z, L = a1.x, seed = a1.z, w = 1., pull = .78, thin = a1.y, g = 1.; vec3 X, n = vec3(0), ax, want; ivec2 grp; ivec3 me = ivec3(gl_InstanceID, 5, 9); vec3 j = hash3(me); int behind = 1;
   if (kind < 2) {                                                     // on a stack: it is thatched downwards; the walls are a tangle
     vec4 S = uStack[kind]; bool fringe = a1.w > .5, roof = v > .375; float h = rise(v), r = S.z * wide(h) * (1. + .05 * (vnoise(vec2(u * 4., v * 9.)) - .5)); behind = 0; vec3 out_ = vec3(sin(u), 0., cos(u)), round_ = vec3(cos(u), 0., -sin(u)); vec3 up = roof ? normalize(vec3(-out_.x * S.z, S.w * .64, -out_.z * S.z)) : vec3(0, 1, 0); n = roof ? normalize(vec3(out_.x * S.w * .64, S.z, out_.z * S.w * .64)) : out_;
@@ -166,7 +164,7 @@ void main() {
   if (kind < 2) { float keep = clamp(uFull / length(v0), .3, 1.); g = smoothstep(0., .12, keep * 1.12 - a0.w); L *= pow(keep, -.5); } if (g < .01) return;
   g *= allowed(X, n, L * .5, seed, behind); if (kind < 2 && a1.w > .5) g *= smoothstep(.6, 1., g); if (g < .01) return;
   int s = pick(grp, want, me + 300, kind < 4 ? 6 : 3); vec4 r = texelFetch(uTab, ivec2(s, 0), 0), c = texelFetch(uTab, ivec2(s, 1), 0); float W = L * clamp(r.w / r.z * c.a, .16, .5) * thin * w; L *= .45 + .55 * w; vTint = tintTo(want, c.rgb, pull);
-  float gs = kind == 3 ? gust(X.xz) * .35 * smoothstep(.2, 1., uT) : 0., fl = uMode == 0 ? flatten(X.z) : 1.; vec3 C = E + (X - E) * fl; ${corner}
+  float gs = kind == 3 ? gust(X.xz) * .35 * smoothstep(.2, 1., uT) : 0., ${pushed}; vec2 q = ${corner};
   if (dot(n, n) < .25) {
     vec2 a = vec2(dot(ax, uR), dot(ax, uU)) - v0.xy / max(v0.z, .1) * dot(ax, uFw); float al = length(a); a = al > 1e-3 ? a / al : vec2(1., 0.); a = normalize(a + vec2(-a.y, a.x) * gs * .12);
     gl_Position = projCard(C, (a * q.x * L * clamp(al, .5, 1.2) * .5 + vec2(-a.y, a.x) * q.y * W * .5) * fl, seed * .04 * fl);
@@ -179,16 +177,16 @@ void main() {
 
 // ---------- the sky ----------
 const heaven = (D, sh, R) => [sh.common(D) + shared(R) + brush + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; layout(location = 2) in float a2; uniform sampler2D uSky, uGround;   // direction, seed | length, thinness, two seeds
+${inputs(2)} layout(location = 2) in float a2; uniform sampler2D uSky, uGround;   // direction, seed | length, thinness, two seeds
 void main() {
-  ${start}
+  ${unlaid}
   vec3 dir = a0.xyz; float seed = a0.w, w, tau = moment(dir.xz * 1.6 + 5., seed); vec3 far = uP + dir * 230.; int i = season(far, tau, seed, w); if (w < .06) return; float g = 1.;
   if (uMode > 0) g = allowed(far, vec3(0), 0., seed, 2); else { vec2 l = far.xz; if (dir.z < .1) return; vec3 at = E + dir * 230.; vec2 q = vec2(800. + at.x / at.z * F, HOR - (at.y - E.y) / at.z * F), e = min(q, vec2(IMG.x - q.x, 1e4)); g = 1. - clamp((min(e.x, e.y) - (30. + 340. * seed) * fray(0)) / 14., 0., 1.); }
   if (g < .01) return; float el = degrees(asin(clamp(dir.y, -1., 1.))), az = fract(atan(dir.x, dir.z) / 6.2831853 + .5), row = clamp((90. - el) / 96., 0., .999);
   vec3 want = texelFetch(uSky, ivec2(int(az * 1023.9), i * 256 + int(row * 256.)), 0).rgb; int was; float dip = wet(i, tau, was); want = mix(want, texelFetch(uSky, ivec2(int(az * 1023.9), was * 256 + int(row * 256.)), 0).rgb, .42 * dip); float th = texelFetch(uGround, ivec2(int(az * 511.9), i * 128 + int(row * 128.)), 0).r * PI; vec3 j = hash3(ivec3(gl_InstanceID, 2, 8)); want *= 1. + (j - .5) * vec3(.05, .035, .055) + .05 * smoothstep(.16, .02, abs(uSeason - floor(uSeason) - tau * .86 - .12));
-  float ph = fract(uTime * mix(.022, .045, fract(seed * 7.7)) * uCalm + a1.w), fade = smoothstep(0., .12, ph) * (1. - smoothstep(.88, 1., ph)); th += (a1.z - .5) * .5;                         // repainted, slowly, without end
+  float ph = fract(uTime * mix(.022, .045, fract(seed * 7.7)) * uCalm + a1.w), fade = ${comesAndGoes}; th += (a1.z - .5) * .5;                         // repainted, slowly, without end
   int s = pick(SKY[i], want, ivec3(gl_InstanceID, 3, 1), 6); vec4 r = texelFetch(uTab, ivec2(s, 0), 0), c = texelFetch(uTab, ivec2(s, 1), 0); float L = a1.x * (.5 + .5 * w), W = a1.x * clamp(r.w / r.z * c.a, .17, .42) * a1.y * w; vTint = tintTo(want, c.rgb, .94);
-  vec3 east = normalize(vec3(dir.z, 0., -dir.x)), north = cross(dir, east); if (north.y < 0.) north = -north; ${corner}
+  vec3 east = normalize(vec3(dir.z, 0., -dir.x)), north = cross(dir, east); if (north.y < 0.) north = -north; vec2 q = ${corner};
   vec2 ax = vec2(cos(th), sin(th)), off = ax * (q.x * L * .5 + (ph - .5) * L * .6) + vec2(-ax.y, ax.x) * q.y * W * .5; float fl = uMode == 0 ? flatten(max(dir.z * 400., .1)) : 1.; vec3 base = uMode == 0 ? E : uP, C = base + dir * 400. * fl, P = C + (east * off.x + north * off.y) * 400. * fl, a = toView(C); if (a.z < .1) return;
   gl_Position = proj(toView(P)); vec4 ac = proj(a); gl_Position.z = ac.z / ac.w * gl_Position.w; vUV = r.xy + (q * .5 + .5) * r.zw; vQ = q; vSeed = seed; vG = g * fade;
 }`, sh.atlasFrag(D)];
@@ -202,20 +200,20 @@ const canvases = (D, def, sh, R) => [sh.common(D) + shared(R) + `
 layout(location = 0) in vec4 a0; layout(location = 1) in vec3 a1; uniform int uWhich; uniform vec4 uHide; uniform float uOpen, uNear;       // place, angle, length | width, depth, kind and layer
 out vec2 vUV, vQ; out float vG, vSeed, vAsp, vField;
 void main() {
-  gl_Position = vec4(2, 2, 2, 1); ${corner} vec4 S = uSA[uWhich], T = uSB[uWhich]; vec2 p = a0.xy / 20.; float th = a0.z / 1e4, len = a0.w / 20., wid = a1.x / 20., z = a1.y / 100., kind = floor(a1.z / 16.), layer = a1.z - kind * 16.; bool sky = kind < 1.5;
+  gl_Position = vec4(2, 2, 2, 1); vec2 q = ${corner}; vec4 S = uSA[uWhich], T = uSB[uWhich]; vec2 p = a0.xy / 20.; float th = a0.z / 1e4, len = a0.w / 20., wid = a1.x / 20., z = a1.y / 100., kind = floor(a1.z / 16.), layer = a1.z - kind * 16.; bool sky = kind < 1.5;
   vec3 h = hash3(ivec3(gl_InstanceID, 3, 9 + uWhich)); float m = len * .6; if (z > uNear && uOpen > .1 + .8 * h.y && p.x > uHide.x - m && p.x < uHide.y + m && p.y > uHide.z - m && p.y < uHide.w + m) z = uNear * (.86 + .1 * (1. - exp((uNear - z) / 60.)));      // the way in stands in Monet's view: from his place, paint it over
   vec3 Ei = vec3(S.x, S.z, S.y), right = vec3(T.x, 0., -T.y), ahead = vec3(T.y, 0., T.x), X = Ei + right * (p.x - 800.) / S.w * z + vec3(0., (T.z - p.y) / S.w * z, 0.) + ahead * z;
   float off0 = distance(uP, Ei) / max(distance(X, Ei), 1.) + (h.x - .5) * .16, show = smoothstep(0., .15, uGate[uWhich] * 1.15 - h.y), fr = fray(uWhich), g = show * (sky ? 1. : kind == 12. ? 1. - smoothstep(.2, .5, distance(uP, Ei) + (h.x - .5) * .4) : 1. - (kind > 12.5 ? smoothstep(.10, .26, off0) : kind > 7.5 && kind < 9.5 ? smoothstep(.24, .52, off0) : smoothstep(.40, .74, off0))); vField = 0.;
   if (fr > 0.) { float e = clamp((min(p.x, 1600. - p.x) - (10. + (sky ? 330. : 110.) * h.z) * fr) / 14., 0., 1.) * (sky ? clamp((p.y - (20. + 130. * h.z) * fr) / 14., 0., 1.) : clamp((T.w - p.y - (6. + 46. * h.z) * fr) / 10., 0., 1.)); g *= mix(1., e, min(1., fr * 8.)); } if (g < .01 || cut(X)) return;
   vec2 dir = vec2(cos(th), -sin(th)), nrm = vec2(dir.y, -dir.x), off = dir * q.x * len * .5 + nrm * q.y * wid * .5 * mix(.3, 1., show); vUV = clamp((p + vec2(off.x, -off.y)) / vec2(1600., T.w), .005, .995);
-  if (sky && layer > .5) { float ph = fract(uTime * mix(.03, .055, h.y) * uCalm + h.x); off += dir * (dir.x < 0. ? -1. : 1.) * (ph - .5) * len * .55; g *= smoothstep(0., .12, ph) * (1. - smoothstep(.88, 1., ph)); }
+  if (sky && layer > .5) { float ph = fract(uTime * mix(.03, .055, h.y) * uCalm + h.x); off += dir * (dir.x < 0. ? -1. : 1.) * (ph - .5) * len * .55; g *= ${comesAndGoes}; }
   vec3 W = X + (right * off.x + vec3(0., off.y, 0.)) / S.w * z, v = toView(W), a = toView(X); if (a.z < .06) return; gl_Position = proj(v); vec4 ac = proj(vec3(a.xy, a.z * (1. - .0006 * layer))); gl_Position.z = ac.z / ac.w * gl_Position.w;
   vQ = q; vG = g; vSeed = h.z; vAsp = len / wid;
 }`, sh.canvasStrokes(D, def)[1].replaceAll('uPaint', 'uPic')];
 // The same three as they stand on their easels. Come close and the canvas opens: what it shows is exactly what stands behind it.
 const panels = (D, sh, R) => [sh.common(D) + shared(R) + `
 uniform int uWhich; out vec2 vPx; out vec3 vX;
-void main() { ${corner} vec4 S = uSA[uWhich], T = uSB[uWhich]; vPx = (q * .5 + .5) * vec2(1636., T.w + 36.) - 18.; vX = vec3(S.x, S.z, S.y) + (vec3(T.x, 0., -T.y) * (vPx.x - 800.) / S.w + vec3(0., (T.z - vPx.y) / S.w, 0.) + vec3(T.y, 0., T.x)) * ${EASEL}; gl_Position = cut(vX) || (uMode == 0 && vX.z < ZC + .1) ? vec4(2, 2, 2, 1) : proj(toView(vX)); }`, sh.common(D) + shared(R) + `
+void main() { vec2 q = ${corner}; vec4 S = uSA[uWhich], T = uSB[uWhich]; vPx = (q * .5 + .5) * vec2(1636., T.w + 36.) - 18.; vX = vec3(S.x, S.z, S.y) + (vec3(T.x, 0., -T.y) * (vPx.x - 800.) / S.w + vec3(0., (T.z - vPx.y) / S.w, 0.) + vec3(T.y, 0., T.x)) * ${EASEL}; gl_Position = cut(vX) || (uMode == 0 && vX.z < ZC + .1) ? vec4(2, 2, 2, 1) : proj(toView(vX)); }`, sh.common(D) + shared(R) + `
 uniform int uWhich; uniform sampler2D uPic; uniform float uOpen; in vec2 vPx; in vec3 vX; out vec4 o;
 void main() {
   vec4 T = uSB[uWhich]; vec2 e = min(vPx, vec2(1600., T.w) - vPx); float edge = min(e.x, e.y), n = vnoise(vPx * vec2(.012, .05) + 3.) * .75 + .25 * vnoise(vPx * vec2(.05, .2)); vec3 c; bool back = dot(uP - vX, vec3(T.y, 0., T.x)) > 0.;
@@ -230,7 +228,7 @@ void main() {
 const figures = (D, sh) => [sh.common(D) + `
 uniform vec4 uAt[3], uCut[3]; out vec2 vUV, vP; flat out int vK;                                                           // place, half width; for the canvases the way they face | where in the sheet
 void main() {
-  ${corner} int k = gl_InstanceID; vec4 A = uAt[k], c = uCut[k]; vec2 t = q * .5 + .5; vec3 X; vUV = vec2(mix(c.x, c.z, t.x), mix(c.w, c.y, t.y)); vP = q; vK = k;
+  vec2 q = ${corner}; int k = gl_InstanceID; vec4 A = uAt[k], c = uCut[k]; vec2 t = q * .5 + .5; vec3 X; vUV = vec2(mix(c.x, c.z, t.x), mix(c.w, c.y, t.y)); vP = q; vK = k;
   if (k == 0) { vec3 r = normalize(vec3(uR.x, 0., uR.z)); X = vec3(A.x, A.y, A.z) + r * q.x * A.w + vec3(0., t.y * 2. * A.w / .98, 0.); }
   else { float a = A.w; vec3 r = vec3(-cos(a), 0., sin(a)), up = normalize(vec3(-sin(a) * .28, 1., -cos(a) * .28)); X = vec3(A.x, .05, A.z) + r * q.x * .66 + up * t.y * .86 + up * A.y; }
   gl_Position = cut(X) ? vec4(2, 2, 2, 1) : proj(toView(X));
@@ -239,19 +237,19 @@ uniform sampler2D uSprites; uniform float uFig; in vec2 vUV, vP; flat in int vK;
 void main() {
   vec4 t = texture(uSprites, vUV); float n = vnoise(vUV * vec2(26., 60.) + 9.) * .8 + .2 * vnoise(vUV * 200.); if (uFig * 1.1 < n) discard; vec3 c = t.rgb;
   if (vK > 0) { vec2 e = 1. - abs(vP); if (min(e.x, e.y * 1.3) < .03 || !gl_FrontFacing) c = mix(vec3(.62, .52, .40), vec3(.80, .71, .56), vnoise(vP * vec2(9., 90.))); o = vec4(c, 1.); return; }
-  float w = max(fwidth(t.a) * .7, .05), a = smoothstep(.45 - w, .45 + w, t.a); if (a < .1) discard; o = vec4(c, a);
+  ${cutEdge} if (a < .1) discard; o = vec4(c, a);
 }`];
 // What hangs in the air: dust over the stubble, glints on the frost, and in the last picture a little snow.
 const air = (D, sh, R) => [sh.common(D) + shared(R) + brush + `
 uniform float uQuiet;
 void main() {
-  ${start}
+  ${unlaid}
   ivec3 me = ivec3(gl_InstanceID, 21, 4); vec3 h = hash3(me), k = hash3(me + 50), box = vec3(15., 6., 15.); float w; int i = turn(h.z, w); if (i == 2 && k.x > .3 || i == 0 && k.x > .28) return; float t = uTime * uCalm; vec3 p = h * box;
   if (i > 1) p += vec3(.35 * t + .5 * sin(t * .5 + k.y * 6.), -(.45 + .25 * k.y) * t, .2 * t + .5 * cos(t * .4 + k.z * 6.)); else if (i == 0) p += vec3(.25 * t + .4 * sin(t * .3 + k.y * 6.), .15 * sin(t * .4 + k.z * 6.) * 3., .1 * t);
   vec3 X = vec3(uP.x, 0., uP.z) + vec3(mod(p.x - uP.x, box.x) - box.x * .5, mod(p.y, box.y), mod(p.z - uP.z, box.z) - box.z * .5); float g = 1., L = i > 1 ? .042 : .03; vec3 want = i > 1 ? vec3(.95, .93, .98) : vec3(.98, .86, .60);
   if (i == 1) { X.y = .03; g = pow(max(0., sin(t * (1. + 2. * k.x) + k.y * 6.28)), 6.); want = vec3(1., .94, .88); L = .07; if (shadow(X.xz) < 0.) return; } else if (i == 0) X.y = .2 + X.y * .45;
   if (uMode == 0) { if (X.z < ZC + .1) return; g *= over(); } vec3 v = toView(X); if (v.z < .7 || w < .1) return; for (int j = 0; j < 2; j++) if (distance(X.xz, uStack[j].xy) < uStack[j].z) return; float edge = length(X.xz - uP.xz); g *= (1. - smoothstep(5.5, 7.4, edge)) * smoothstep(1., 2.8, v.z) * (1. - uQuiet); if (g < .05) return; L *= .6 + .8 * k.z; if (i != 1) L *= g;
-  int s = pick(i == 0 ? FIELD[0] : FIELD[3], want, me, 5); vec4 r = texelFetch(uTab, ivec2(s, 0), 0), c = texelFetch(uTab, ivec2(s, 1), 0); vTint = tintTo(want, c.rgb, .9); ${corner} float a = k.y * 6.28 + (i > 1 ? t * .6 * (k.x - .5) : 0.);
+  int s = pick(i == 0 ? FIELD[0] : FIELD[3], want, me, 5); vec4 r = texelFetch(uTab, ivec2(s, 0), 0), c = texelFetch(uTab, ivec2(s, 1), 0); vTint = tintTo(want, c.rgb, .9); vec2 q = ${corner}; float a = k.y * 6.28 + (i > 1 ? t * .6 * (k.x - .5) : 0.);
   gl_Position = projCard(X, (vec2(cos(a), sin(a)) * q.x * L + vec2(-sin(a), cos(a)) * q.y * L * .5) * .5, 0.); vUV = r.xy + (q * .5 + .5) * r.zw; vQ = q; vG = i == 1 ? g : 1.; vSeed = h.x;
 }`, sh.atlasFrag(D)];
 

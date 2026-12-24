@@ -1,5 +1,6 @@
 // What stands on the ground: people and trunks cut from the painting and rounded, crowns of leaves, and what had to be built (more trunks, the landing stage).
 import { dip, ball, leaf, bump, SUNDIR } from './paint.js';
+import { corner, inputs } from '../../engine/shaders.js';
 
 // The sheet of figures, measured in its own full size even where a smaller one was loaded (phones).
 const fig = `uniform sampler2D uExtra; vec4 fig(vec2 p, float lod) { vec2 s = vec2(textureSize(uExtra, 0)); float k = 4096. / s.x; return textureLod(uExtra, p / (s * k), max(lod - log2(k), 0.)); }
@@ -8,7 +9,7 @@ const DOT = (D, sh) => sh.common(D) + `in vec2 vQ; in vec4 vC; out vec4 o; void 
 
 // ---------- people ----------
 export const people = (D, def, sh) => [sh.common(D) + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1;      // place, depth | paint (x, y in the sheet), far side, metres to one pixel of the sheet
+${inputs(2)}      // place, depth | paint (x, y in the sheet), far side, metres to one pixel of the sheet
 uniform vec4 uFrom, uTo; uniform vec3 uHow;                             // turned about this point by so much | put here at this size | mirrored, turn of hue, above this row no turn
 out vec3 vP, vX; out vec2 vK; out float vNear;
 void main() {
@@ -64,14 +65,14 @@ layout(location = 0) in vec4 a1; layout(location = 1) in vec4 a2; uniform ivec3 
 void main() {
   gl_Position = vec4(2, 2, 2, 1); vQ = vec2(0); vC = vec4(0); int i = gl_InstanceID % uMany.x + uMany.y; vec3 h = hash3(ivec3(i, int(a1.w * 997.), 5)), k = hash3(ivec3(i, int(a1.w * 997.), 6)); float y = 1. - 2. * (float(i) + h.x) / float(uMany.z), a = float(i) * 2.39996 + h.y; vec3 n = vec3(sqrt(max(1. - y * y, 0.)) * vec2(cos(a), sin(a)), y).xzy;
   float out_ = 1. + .17 * bump(n, a1.w + .13); vec3 X = a1.xyz + n * a2.xyz * (out_ - .07 + .20 * h.z * h.z), V = uP - X; float d = length(V), f = abs(dot(normalize(n / a2.xyz), V / d)); if (f > .52 || cut(X) || (uMode == 0 && X.z < ZC + .1)) return; if (aloneLeaf(X, k.x, at2()) < .5) return;
-  float r = max(.0052 * d, .008) * (.7 + .6 * k.y) * smoothstep(.52, .34, f) * (uMany.z < 100 ? 1.25 : 1.), fl = uMode == 0 ? flatten(X.z) : 1., an = k.z * 6.28; vec2 ax = vec2(cos(an), sin(an)); vQ = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; float lit = (.5 + .5 * dot(n, SUN)) * mix(.62, 1.12, a2.w); vC = vec4(leaf(X, k, lit, 1.) * (1. + .05 * sin(uTime * .45 + h.x * 70.) * uCalm), h.x);
+  float r = max(.0052 * d, .008) * (.7 + .6 * k.y) * smoothstep(.52, .34, f) * (uMany.z < 100 ? 1.25 : 1.), fl = uMode == 0 ? flatten(X.z) : 1., an = k.z * 6.28; vec2 ax = vec2(cos(an), sin(an)); vQ = ${corner}; float lit = (.5 + .5 * dot(n, SUN)) * mix(.62, 1.12, a2.w); vC = vec4(leaf(X, k, lit, 1.) * (1. + .05 * sin(uTime * .45 + h.x * 70.) * uCalm), h.x);
   gl_Position = projCard(E + (X - E) * fl, (ax * vQ.x * 1.15 + vec2(-ax.y, ax.x) * vQ.y * .8) * r * fl, .0);
 }`, DOT(D, sh)];
 
 // ---------- built things ----------
 // kinds: 0 bark, 1 planks, 2 white wall, 3 tiles, 4 a rail
 export const built = (D, def, sh) => [sh.common(D) + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; out vec3 vX, vN; out vec2 vT;   // place, kind | which way it faces, a random number
+${inputs(2)} out vec3 vX, vN; out vec2 vT;   // place, kind | which way it faces, a random number
 void main() { vec3 X = a0.xyz; vX = X; vN = a1.xyz; vT = vec2(a0.w, a1.w); float fl = uMode == 0 ? flatten(max(X.z, .1)) : 1.; gl_Position = proj(toView(E + (X - E) * fl)); if (uMode == 0 && X.z < ZC + .1) gl_Position = vec4(2, 2, 2, 1); }`,
 sh.common(D) + dip + ball + fig + `
 uniform vec4 uLit, uDim, uBark[14]; in vec3 vX, vN; in vec2 vT; out vec4 o; const vec3 SUN = ${SUNDIR};
@@ -87,5 +88,5 @@ void main() {
 }`];
 
 // ---------- things in the air: smoke, butterflies ----------
-export const motes = (D, def, sh) => [sh.common(D) + `layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; out vec2 vQ; out vec4 vC; void main() { vQ = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; vec3 X = a0.xyz; vC = a1; float fl = uMode == 0 ? flatten(max(X.z, .1)) : 1.; gl_Position = projCard(E + (X - E) * fl, vQ * vec2(a0.w, a0.w * .8) * fl, .05 * fl); if (toView(X).z < .1 || cut(X) || a0.w <= 0. || (uMode == 0 && X.z < ZC)) gl_Position = vec4(2, 2, 2, 1); }`,
+export const motes = (D, def, sh) => [sh.common(D) + `${inputs(2)} out vec2 vQ; out vec4 vC; void main() { vQ = ${corner}; vec3 X = a0.xyz; vC = a1; float fl = uMode == 0 ? flatten(max(X.z, .1)) : 1.; gl_Position = projCard(E + (X - E) * fl, vQ * vec2(a0.w, a0.w * .8) * fl, .05 * fl); if (toView(X).z < .1 || cut(X) || a0.w <= 0. || (uMode == 0 && X.z < ZC)) gl_Position = vec4(2, 2, 2, 1); }`,
 DOT(D, sh)];

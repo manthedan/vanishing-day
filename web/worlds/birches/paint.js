@@ -1,6 +1,6 @@
 // How the birch wood is drawn. Bark, moss, leaves, dusk between the trunks and gold are all cut from Klimt's own paint; these programs only decide where it goes.
 import { PER, TREE, STEM } from './wood.js';
-const f = (v) => (Number.isInteger(v) ? v + '.' : String(v));
+import { corner, depthOf, edge, f, fromHall, full, inputs, libraryEdge, pushed, through } from '../../engine/shaders.js';
 export const ROWS = 48;                                                 // heights in the table of trunk shapes
 
 const lib = `
@@ -39,11 +39,9 @@ vec3 spread(sampler2D s, vec2 size, vec4 b, vec2 g, vec2 rel, float h, float m, 
   return tile(s, size, b, uv, R * gx * k, R * gy * k);
 }
 `;
-const pass = `void main() { vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); gl_Position = vec4(p, 1., 1.); }`;
-const depthOf = `float depthOf(float z) { const float n = .05, f = 900.; z /= uK; return clamp(.5 + .5 * ((f + n) / (f - n) - 2. * f * n / (f - n) / max(z, n)), 0., 1.); }`;
 
 // ---------- floor, wall of trees and leaves overhead ----------
-export const backdrop = (D, sh, far) => [sh.common(D) + pass, sh.common(D) + sh.rays + depthOf + lib + tiles + `
+export const backdrop = (D, sh, far) => [sh.common(D) + full, sh.common(D) + sh.rays + depthOf('.05') + lib + tiles + `
 uniform sampler2D uPaint, uExtra2, uExtra3, uExtra4; out vec4 o;         // floor, gold, wood
 void main() {
   vec2 uv_; vec3 d = normalize(ray()), c; float lh = length(d.xz), el = d.y / max(lh, 1e-3), az = atan(d.x, d.z);
@@ -77,7 +75,7 @@ void main() {
     lf = mix(lf, md, smoothstep(.46, .54, near_ + (vnoise(g * 5.) - .5) * .55 + (patch_ - .5) * .3));
     float edge = smoothstep(-.047, -.034, el + (grain - .5) * .012); c = mix(lf, c, edge);
   }
-  if (uMode == 0) { vec3 Q = uP + d * (ZC - uP.z) / d.z; vec2 q = vec2(Q.x / (2. * HW) + .5, (YT - Q.y) / (YT - YB)); c = mix(textureLod(uPaint, clamp(q, 0., 1.), uT * 5.).rgb, c, smoothstep(.6, 1., uT)); }
+  if (uMode == 0) { ${through} ${fromHall} }
   gl_FragDepth = uMode > 0 || uT > .99 ? depthOf(56.) : 1.; o = vec4(c, 1.);
 }`];
 
@@ -115,7 +113,7 @@ void main() {
   }
   float keep = vFade + (vnoise(vec2(vT.x * 4. + vI.z * 30., h * 6.)) - .5) * .6; keep = min(keep, 1. - smoothstep(7.4, 10.4, h + (vnoise(vec2(vT.x * 2.5, h * 4.)) - .5) * 5.));
   keep = min(keep, .3 + (h - .02) * 9. + (vnoise(vec2(vT.x * 6. + vI.z * 9., 1.)) - .5) * .9);
-  float side = (1. - e) * 9. - rag2 * .5 * smoothstep(12., 2., length(uP - vX)) - .02; float m = min((keep - .3) * 6., side + .35); a = clamp(m / max(fwidth(m), .02) + .5, 0., 1.); if (a < .1) discard;
+  float side = (1. - e) * 9. - rag2 * .5 * smoothstep(12., 2., length(uP - vX)) - .02; float m = min((keep - .3) * 6., side + .35); ${edge}
   o = vec4(c, a);
 }`];
 
@@ -148,15 +146,15 @@ void main() {
   vec3 X = vec3(xz.x, y, xz.y); if (cut(X)) return; g *= guard(X, e.z); if (g < .01) return;
   ivec2 cell = ivec2(grp.x + int(fract(k.z * 7.31 + e.z) * float(grp.y)), 0); vec4 r = texelFetch(uTab, cell, 0), c = texelFetch(uTab, cell + ivec2(0, 1), 0); float asp = r.w / r.z * c.a, Ln = len, Wd = len * asp * thin; bool orn = grp.x >= G_rect.x;
   if (orn) { float a = sqrt(max(asp, .05)), lie = mix(.95, .55, smoothstep(2., 7., d)); Ln = len / a; Wd = len * lie * a; }                                    // an ornament keeps its own shape
-  float sw = uKind == 0 ? 0. : gust(xz) * .22; tilt += sw; vec2 ax = vec2(cos(tilt), sin(tilt)), q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1., off = ax * q.x * Ln * .5 + vec2(-ax.y, ax.x) * q.y * Wd * .5;
-  float fl = uMode == 0 ? flatten(X.z) : 1.; vec3 C = E + (X - E) * fl; if (toView(C).z < .12) return; gl_Position = projCard(C, off * fl, (uKind == 0 ? .02 + .05 * e.x : .1 * e.x) * fl);
+  float sw = uKind == 0 ? 0. : gust(xz) * .22; tilt += sw; vec2 ax = vec2(cos(tilt), sin(tilt)), q = ${corner}, off = ax * q.x * Ln * .5 + vec2(-ax.y, ax.x) * q.y * Wd * .5;
+  float ${pushed}; if (toView(C).z < .12) return; gl_Position = projCard(C, off * fl, (uKind == 0 ? .02 + .05 * e.x : .1 * e.x) * fl);
   bool flip = !orn && k.z < .5; vUV = r.xy + (vec2(q.x, flip ? q.y : -q.y) * .5 + .5) * r.zw; vQ = q; vG = g; vSeed = e.y; vTint = tint; vX = X; vH = vec3(k.x, e.x, h.z * 3.1 - floor(h.z * 3.1));
 }`, touchFrag(D, sh)];
 const touchFrag = (D, sh) => sh.common(D) + lib + `
 uniform sampler2D uAtlas; in vec2 vUV, vQ; in vec3 vTint, vX, vH; in float vG, vSeed, vGold; out vec4 o;
 void main() {
   vec4 t = texture(uAtlas, vUV); vec2 px = vUV * vec2(textureSize(uAtlas, 0)); float mag = clamp(1.4 - length(dFdy(px)) - length(dFdx(px)) * .5, 0., 1.), br = vnoise(vec2(px.y * .9 + vSeed * 40., px.x * .035)) - .5, a = t.a + br * .25 * mag;
-  a = min(a, (vG * 1.2 - (vQ.x * .5 + .5) - .14 * vnoise(vec2(vQ.y * 4. + vSeed * 60., 1.))) * 8.); float w = max(fwidth(a) * .7, .04); a = smoothstep(.45 - w, .45 + w, a); if (a < .1) discard;
+  ${libraryEdge}
   vec3 c = t.rgb * vTint * (1. + br * .16 * mag); if (vGold > 0.) c = gild(c, vX, vec3(0., 1., 0.), vH, vGold * smoothstep(.02, .2, t.r - t.b)); o = vec4(c, a);
 }`;
 
@@ -169,18 +167,18 @@ void main() {
   y = max(y, .03); vec3 X = vec3(P.x, y, P.y); float d = distance(X, uP), gold = goldAt(P); vG = smoothstep(0., .5, fall) * (1. - smoothstep(9.0, 9.5, fall)) * smoothstep(B * .5, B * .42, length(P - uP.xz)); if (vG < .01 || d < .5 || cut(X) || (uMode == 0 && (X.z < ZC + .3 || uT < .9))) return;
   vGold = 0.; ivec2 grp = m.z < .42 ? G_gold : m.z < .74 ? G_orange : m.z < .9 ? G_rust : G_pale; if (k.z < gold * 1.3 + .02) { grp = G_leafgold; vGold = 1.; }
   ivec2 cell = ivec2(grp.x + int(fract(m.z * 17.3) * float(grp.y)), 0); vec4 r = texelFetch(uTab, cell, 0), c = texelFetch(uTab, cell + ivec2(0, 1), 0);
-  float turn = lie > .5 ? k.y - .5 : sin(ph * .9) * 1.1 + k.z * 6.28, open = lie > .5 ? .8 : .25 + .95 * abs(cos(uTime * (1.3 + 1.2 * k.x) + h.y * 30.)), L = .068 * (.8 + .5 * k.z) * max(1., d / 7.); vec2 ax = vec2(cos(turn), sin(turn)), q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1., off = ax * q.x * L * .5 + vec2(-ax.y, ax.x) * q.y * L * r.w / r.z * c.a * .5 * 1.5 * open;
-  float fl = uMode == 0 ? flatten(X.z) : 1.; vec3 C = E + (X - E) * fl; if (toView(C).z < .15) return; gl_Position = projCard(C, off * fl, .06 * fl); vUV = r.xy + (vec2(q.x, -q.y) * .5 + .5) * r.zw; vQ = q; vSeed = h.x; vTint = vec3(1.05); vX = X; vH = vec3(fract(h.x + uTime * .37), fract(h.y + uTime * .29), k.z);
+  float turn = lie > .5 ? k.y - .5 : sin(ph * .9) * 1.1 + k.z * 6.28, open = lie > .5 ? .8 : .25 + .95 * abs(cos(uTime * (1.3 + 1.2 * k.x) + h.y * 30.)), L = .068 * (.8 + .5 * k.z) * max(1., d / 7.); vec2 ax = vec2(cos(turn), sin(turn)), q = ${corner}, off = ax * q.x * L * .5 + vec2(-ax.y, ax.x) * q.y * L * r.w / r.z * c.a * .5 * 1.5 * open;
+  float ${pushed}; if (toView(C).z < .15) return; gl_Position = projCard(C, off * fl, .06 * fl); vUV = r.xy + (vec2(q.x, -q.y) * .5 + .5) * r.zw; vQ = q; vSeed = h.x; vTint = vec3(1.05); vX = X; vH = vec3(fract(h.x + uTime * .37), fract(h.y + uTime * .29), k.z);
 }`, touchFrag(D, sh)];
 
 // ---------- cut-outs: bluebells, ferns, blossoms, eyes, the black bird ----------
 export const cards = (D, sh) => [sh.common(D) + lib + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; layout(location = 2) in vec4 a2; layout(location = 3) in vec4 a3; uniform float uSee; out vec2 vUV, vQ; out float vG, vSeed, vGold, vOwn; out vec3 vX;
+${inputs(4)} uniform float uSee; out vec2 vUV, vQ; out float vG, vSeed, vGold, vOwn; out vec3 vX;
 void main() {
   gl_Position = vec4(2, 2, 2, 1); vUV = vQ = vec2(0); vG = vSeed = vGold = vOwn = 0.; vX = vec3(0); vec2 at = a1.z > .5 ? a0.xz : uP.xz + near2(a0.xz - uP.xz); vec3 X = vec3(at.x, a0.y, at.y); if (a1.z > 1.5) { X = onTree(a0.xyz); at = X.xz; if (fract(a1.y * 7.7) > uShow) return; } float d = distance(uP.xz, at); if (d > uSee || cut(X) || (uMode == 0 && X.z < ZC + .05)) return;
-  vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; float up = a3.w > .5 ? q.y * .5 : q.y * .5 + .5, sw = a3.y * gust(at) * .05 * up * a1.x * (a1.z > .5 && a1.z < 1.5 ? smoothstep(.02, .3, moved(X)) : 1.), c = cos(a1.w), s = sin(a1.w); vec2 off = mat2(c, s, -s, c) * vec2(q.x * a0.w, up * a1.x) + vec2(sw, 0.);
+  vec2 q = ${corner}; float up = a3.w > .5 ? q.y * .5 : q.y * .5 + .5, sw = a3.y * gust(at) * .05 * up * a1.x * (a1.z > .5 && a1.z < 1.5 ? smoothstep(.02, .3, moved(X)) : 1.), c = cos(a1.w), s = sin(a1.w); vec2 off = mat2(c, s, -s, c) * vec2(q.x * a0.w, up * a1.x) + vec2(sw, 0.);
   float push = 0.; if (a3.y > .9 && a1.z < .5) push = smoothstep(.55, .2, d); off.x += push * .3 * up * a1.x; off.y *= 1. - .35 * push;
-  float fl = uMode == 0 ? flatten(X.z) : 1.; vec3 C = E + (X - E) * fl; if (toView(C).z < .2) return; gl_Position = projCard(C, off * fl, a3.z * fl + (a1.z > .5 && a1.z < 1.5 ? .02 * fl : 0.));
+  float ${pushed}; if (toView(C).z < .2) return; gl_Position = projCard(C, off * fl, a3.z * fl + (a1.z > .5 && a1.z < 1.5 ? .02 * fl : 0.));
   vUV = mix(a2.xy, a2.zw, vec2(q.x * .5 + .5, .5 - q.y * .5)); vQ = q; vSeed = a1.y; vGold = a3.x; vX = X; vOwn = a1.z; vG = (a1.z > .5 ? 1. : guard(X, a1.y)) * (1. - smoothstep(uSee * .8, uSee, d));
 }`, sh.common(D) + lib + `
 uniform sampler2D uSky; in vec2 vUV, vQ; in float vG, vSeed, vGold, vOwn; in vec3 vX; out vec4 o;
@@ -202,7 +200,7 @@ void main() {
   float y = vU.y, e = abs(y), rag = vnoise(vec2(vU.x * 24., vS.x * 7. + sign(y) * 3.)), thin_ = clamp(fwidth(y) * 1.6, 0., .34), line = smoothstep(.76 - thin_, .84 - thin_ * .5, e + (rag - .5) * .1); vec2 uv = vec2((y * .5 + .5) * vU.z / .62 + vS.x * .37, vU.x / 2.4 + vS.x * .13), dx = vec2(dFdx(y) * .5 * vU.z / .62, dFdx(vU.x) / 2.4), dy = vec2(dFdy(y) * .5 * vU.z / .62, dFdy(vU.x) / 2.4);
   vec3 c = tile(uExtra3, GOLD, OCHRE, uv, dx, dy); c = c * mix(vec3(1.02, .93, .74), vec3(1.30, 1.16, .84), clamp(vS.y, 0., 1.)); vec3 V = normalize(uP - vX), n = normalize(V * sqrt(max(1. - y * y * .8, 0.)) + vPerp * y * .9);
   c = gild(c, vX, n, hash3(ivec3(floor(vec2(vU.x * 26., (y + 1.) * 3. + vS.x)), int(vS.x))), .95) * mix(1.06, .78, e * e); c = mix(c, vec3(.17, .12, .055), line * .88);
-  float m = min((1. - e) * 10. - rag * .8, (uShow * 1.4 - .2 - vnoise(vec2(vU.x * 3., vS.x))) * 9. + step(.99, uShow) * 9.); float a = clamp(m / max(fwidth(m), .02) + .5, 0., 1.); if (a < .1) discard; o = vec4(c, a);
+  float m = min((1. - e) * 10. - rag * .8, (uShow * 1.4 - .2 - vnoise(vec2(vU.x * 3., vS.x))) * 9. + step(.99, uShow) * 9.); float ${edge} o = vec4(c, a);
 }`];
 export const stem = (D, sh) => [sh.common(D) + lib + `
 layout(location = 0) in vec2 m; out vec2 vT; out float vA, vR; out vec3 vX, vN; const vec2 C = vec2(${f(TREE[0])}, ${f(TREE[1])});
@@ -215,21 +213,21 @@ uniform sampler2D uExtra3; in vec2 vT; in float vA, vR; in vec3 vX, vN; out vec4
 void main() {
   float th = vT.x / 3.14159265 + .5, f = abs(mod(th, 2.) - 1.), e = abs(vA), rag = vnoise(vec2(vT.y * 14., sign(vA) * 9.)); vec2 g = vec2(vT.x / 3.14159265, vT.y / 5.45), s = vec2(512., 2048.) / GOLD; vec2 uv = (vec2(512., 2112.) + vec2(clamp(f, .003, .997) * 512., clamp(1. - g.y, .002, .998) * 2048.)) / GOLD;
   vec3 c = textureGrad(uExtra3, uv, dFdx(g) * s, dFdy(g) * s).rgb; float gold = smoothstep(.16, .30, c.r - c.b) * step(c.b, .62); c = mix(c, c * vec3(1.12, 1.02, .82), gold); c = gild(c, vX, vN, hash3(ivec3(floor(vec2(vT.x * 11., vT.y * 13.)), 8)), gold * .95) * mix(1.05, .74, e * e); c = mix(c, vec3(.17, .12, .055), smoothstep(.93, .97, e + (rag - .5) * .03) * .85);
-  float m = min((1. - e) * 12. - rag * .3, (uShow * 1.4 - .2 - vnoise(vec2(vT.x * 4., vT.y * 5.))) * 9. + step(.99, uShow) * 9.); float a = clamp(m / max(fwidth(m), .02) + .5, 0., 1.); if (a < .1) discard; o = vec4(c, a);
+  float m = min((1. - e) * 12. - rag * .3, (uShow * 1.4 - .2 - vnoise(vec2(vT.x * 4., vT.y * 5.))) * 9. + step(.99, uShow) * 9.); float ${edge} o = vec4(c, a);
 }`];
 
 // ---------- twigs, and the leaves that hang on them ----------
 // Seven or eight thin boughs on every birch, up and out and then down. uKind 0: the wood itself, 1: the leaves.
 export const TWIGS = 8, TWIG = 5, HANG = 13, FOOT = 22;
 export const twigs = (D, sh, R) => [sh.common(D) + sh.palette(R) + lib + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; layout(location = 2) in vec4 a2; layout(location = 3) in vec4 a3;
+${inputs(4)}
 uniform sampler2D uTab, uSprites; uniform int uKind; uniform float uSee; out vec2 vUV, vQ; out vec3 vTint, vX, vH; out float vG, vSeed, vGold;
 void main() {
   gl_Position = vec4(2, 2, 2, 1); vUV = vQ = vec2(0); vTint = vec3(1); vG = vSeed = vGold = 0.; vX = vH = vec3(0); vec2 at = a1.w > .5 ? a0.xy : uP.xz + near2(a0.xy - uP.xz); float ds = distance(at, uP.xz), big = a3.y, gold = a3.x; if (ds > uSee || (uMode == 0 && at.y < ZC + 1.)) return;
   if (uKind == 2) {
     int seg = gl_VertexID / 6, c = gl_VertexID % 6; vec3 h = hash3(ivec3(int(a2.x * 8191.), seg, 51)), k = hash3(ivec3(int(a2.x * 8191.), seg, 52)); if ((big < .5 && seg > 5) || ds > 24. || gold > .6) return; vec2 v = normalize(uP.xz - at), rv = vec2(-v.y, v.x); float a = (h.x * 2. - 1.) * 1.7, r = (big > .5 ? texelFetch(uSprites, ivec2(1, int(a1.x + .5)), 0).g * a0.z * 1.05 : .03) + .16 * h.y * h.y; vec3 X = vec3(at.x + (v.x * cos(a) + rv.x * sin(a)) * r, .015 + .075 * k.x * (1. - h.y), at.y + (v.y * cos(a) + rv.y * sin(a)) * r);
     if (cut(X)) return; float g = guard(X, k.z) * (1. - smoothstep(18., 24., ds + k.y * 4.)); if (g < .01) return; ivec2 grp = k.y < .4 ? G_orange : k.y < .7 ? G_gold : k.y < .9 ? G_rust : G_pale; if (fract(k.x * 7.7) < gold * 1.4) { grp = G_leafgold; vGold = 1.; } ivec2 cell = ivec2(grp.x + int(fract(k.z * 7.31 + h.y) * float(grp.y)), 0); vec4 u = texelFetch(uTab, cell, 0), cc = texelFetch(uTab, cell + ivec2(0, 1), 0); float len = .056 * (.7 + .6 * k.z) * pow(max(ds, 3.) / 3., .8), Wd = len * u.w / u.z * cc.a * 1.2, tilt = (k.x - .5) * 1.2; vec2 ax = vec2(cos(tilt), sin(tilt)), q = vec2(c == 1 || c == 2 || c == 4 ? 1. : -1., c == 2 || c == 4 || c == 5 ? 1. : -1.);
-    float fl = uMode == 0 ? flatten(X.z) : 1.; vec3 C = E + (X - E) * fl; if (toView(C).z < .15) return; gl_Position = projCard(C, (ax * q.x * len + vec2(-ax.y, ax.x) * q.y * Wd) * .5 * fl, .09 * fl); vUV = u.xy + (vec2(q.x, -q.y) * .5 + .5) * u.zw; vQ = q; vG = g; vSeed = k.y; vTint = vec3(.88 + .26 * k.z); vX = X; vH = vec3(k.x, h.x, h.z); return;
+    float ${pushed}; if (toView(C).z < .15) return; gl_Position = projCard(C, (ax * q.x * len + vec2(-ax.y, ax.x) * q.y * Wd) * .5 * fl, .09 * fl); vUV = u.xy + (vec2(q.x, -q.y) * .5 + .5) * u.zw; vQ = q; vG = g; vSeed = k.y; vTint = vec3(.88 + .26 * k.z); vX = X; vH = vec3(k.x, h.x, h.z); return;
   }
   int per = uKind == 0 ? ${6 * TWIG} : ${6 * HANG}, b = gl_VertexID / per, r = gl_VertexID % per, seg = r / 6, c = r % 6; int sd = int(a2.x * 8191.); vec3 h = hash3(ivec3(sd, b, 31)), k = hash3(ivec3(sd, b * 64 + seg, 32)), e = hash3(ivec3(sd, b * 64 + seg, 33));
   if (big < .5 && b > 4) return; float hb = big > .5 ? mix(3.1, 9., (float(b) + h.x) / 8.) : mix(2.7, 6.6, (float(b) + h.x) / 5.), az = h.y * 6.2832 + float(b) * 2.4, L = (big > .5 ? 1.3 + 1.5 * h.z : .7 + .8 * h.z) * (1. - .4 * float(b) / 8.); vec2 dr = vec2(cos(az), sin(az)); float sw = gust(at + dr) * .05;
@@ -237,13 +235,13 @@ void main() {
   #define AT(t) vec3(at.x + a2.y * hb + dr.x * L * (t), hb + L * ((t) * (.75 + .3 * h.x) - (t) * (t) * .85) + sw * (t), at.y + a2.z * hb + dr.y * L * (t))
   if (uKind == 0) {
     float t0 = float(seg) / ${f(TWIG)}, t1 = float(seg + 1) / ${f(TWIG)}, t = mix(t0, t1, q.x), w = max((big > .5 ? .042 : .020) * (1. - .85 * t), ds * .0011); vec3 X = AT(t), dir = AT(t + .1) - AT(t - .1), v = toView(X); if (v.z < .2 || cut(X)) return;
-    vec3 dv = vec3(dot(dir, uR), dot(dir, uU), dot(dir, uFw)); vec2 tn = dv.xy - v.xy / v.z * dv.z; tn = dot(tn, tn) < 1e-7 ? vec2(1., 0.) : normalize(tn); float fl = uMode == 0 ? flatten(X.z) : 1.; vec3 C = E + (X - E) * fl; gl_Position = projCard(C, vec2(-tn.y, tn.x) * (q.y - .5) * w * fl, 0.);
+    vec3 dv = vec3(dot(dir, uR), dot(dir, uU), dot(dir, uFw)); vec2 tn = dv.xy - v.xy / v.z * dv.z; tn = dot(tn, tn) < 1e-7 ? vec2(1., 0.) : normalize(tn); float ${pushed}; gl_Position = projCard(C, vec2(-tn.y, tn.x) * (q.y - .5) * w * fl, 0.);
     vG = guard(X, h.z) * (1. - smoothstep(uSee * .7, uSee, ds + e.x * 4.)); vUV = vec2(t * L * 9., q.y); vQ = vec2(q.y * 2. - 1., t); vX = X; vSeed = h.x; vGold = gold; vTint = mix(vec3(.20, .19, .19), vec3(.42, .40, .38), h.z * .7); return;
   }
   float t = .16 + .9 * sqrt((float(seg) + k.x) / ${f(HANG)}); vec3 X = AT(t) + vec3((k.y - .5) * .5, -.34 * k.z * k.z + .07, (e.x - .5) * .5) * (big > .5 ? 1.15 : .75); float d = distance(X, uP); if (cut(X) || d < .7) return; if (ds > 16. && seg > ${HANG - 5}) return;
   float g = guard(X, e.z) * (1. - smoothstep(uSee * .7, uSee, ds + e.y * 4.)) * smoothstep(.7, 1.6, d); if (g < .01) return; float lit = k.x * .5 + pn(at, 61.) * .5 + (e.y - .5) * .5; ivec2 grp = lit < .20 ? G_dark : lit < .42 ? G_leaf : lit < .72 ? G_light : G_teal; float w = fract(e.x * 13.7 + k.z);
   if (w > .955) grp = G_gold; else if (w > .94) grp = G_orange; if (w < .012 + gold * 1.5 + goldAt(uP.xz) * 1.2) { grp = G_leafgold; vGold = 1.; }
   ivec2 cell = ivec2(grp.x + int(fract(k.z * 7.31 + e.z) * float(grp.y)), 0); vec4 u = texelFetch(uTab, cell, 0), cc = texelFetch(uTab, cell + ivec2(0, 1), 0); float len = .092 * (.75 + .5 * e.z) * pow(max(d, 3.) / 3., .62), Wd = len * u.w / u.z * cc.a * 1.35, tilt = -.35 + (k.y - .5) * 1.9 + gust(X.xz * 1.7) * .3; vec2 ax = vec2(cos(tilt), sin(tilt)); q = q * 2. - 1.;
-  float fl = uMode == 0 ? flatten(X.z) : 1.; vec3 C = E + (X - E) * fl; if (toView(C).z < .2) return; gl_Position = projCard(C, (ax * q.x * len + vec2(-ax.y, ax.x) * q.y * Wd) * .5 * fl, .06 * e.x * fl); vUV = u.xy + (vec2(q.x, -q.y) * .5 + .5) * u.zw; vQ = q; vG = g; vSeed = e.y; vTint = vec3(.82 + .34 * e.z) * mix(1., .82, smoothstep(5., 9., hb)); vX = X; vH = vec3(k.x, e.x, fract(k.z * 5.));
+  float ${pushed}; if (toView(C).z < .2) return; gl_Position = projCard(C, (ax * q.x * len + vec2(-ax.y, ax.x) * q.y * Wd) * .5 * fl, .06 * e.x * fl); vUV = u.xy + (vec2(q.x, -q.y) * .5 + .5) * u.zw; vQ = q; vG = g; vSeed = e.y; vTint = vec3(.82 + .34 * e.z) * mix(1., .82, smoothstep(5., 9., hb)); vX = X; vH = vec3(k.x, e.x, fract(k.z * 5.));
 }`, touchFrag(D, sh).replace('uniform sampler2D uAtlas;', 'uniform sampler2D uAtlas; uniform int uKind;').replace('void main() {', `void main() {
   if (uKind == 0) { float e = abs(vQ.x), a = min((1.2 - e - .5 * vnoise(vec2(vUV.x, vSeed * 40.))) * 4., (vG - vnoise(vec2(vUV.x * .7, vSeed * 90.)) * .9) * 9. + step(.99, vG) * 9.); a = clamp(a / max(fwidth(a), .05) + .5, 0., 1.); if (a < .1) discard; vec3 c = vTint * (.8 + .5 * vnoise(vec2(vUV.x * 3., vUV.y * 2. + vSeed * 9.))); o = vec4(mix(c, vec3(.62, .45, .14), smoothstep(.05, .3, vGold)), a); return; }`)];

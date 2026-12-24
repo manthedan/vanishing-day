@@ -1,7 +1,7 @@
 // What the eye rests on: the sky, the grass, the river, the far shore. All of it in separate dots.
 import { dip, ball, terrainParts } from './paint.js';
+import { corner, fromHall, full, through } from '../../engine/shaders.js';
 export const TERRAIN = 'return 0.;';
-const full = `void main() { vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); gl_Position = vec4(p, 1., 1.); }`;
 
 // ---------- sky ----------
 export const sky = (D, def, sh) => [sh.common(D) + full, sh.common(D) + sh.rays + terrainParts + `
@@ -17,7 +17,7 @@ void main() {
     float r = floor(el / S) + float(i), n = max(3., floor(6.2831853 * cos((r + .5) * S) / S)), a = (az / 6.2831853 + .5) * n, k0 = floor(a);
     for (int j = -1; j < 2; j++) { float k = k0 + float(j); vec3 h = hash3(ivec3(int(mod(k, n)), int(r), 77)), g = hash3(ivec3(int(mod(k, n)), int(r), 78)); vec2 e = vec2(a - k - .2 - .6 * h.x, el / S - r - .2 - .6 * h.y); e = mat2(.94, .34, -.34, .94) * e; float q = length(e * vec2(.82, 1.25)), R = .52 + .22 * g.x; if (q < R && h.z > best) { best = h.z; c = mix(c, skyDip(max((r + .5) * S, 0.), ((k + .5) / n - .5) * 6.2831853, g) * (1. + .035 * sin(uTime * (.35 + g.y) + g.z * 60.) * uCalm), smoothstep(0., .16, R - q)); } }
   }
-  if (uMode == 0) { vec3 Q = uP + d * (ZC - uP.z) / d.z; vec2 q = vec2(Q.x / (2. * HW) + .5, (YT - Q.y) / (YT - YB)); c = mix(textureLod(uPaint, clamp(q, 0., 1.), uT * 5.).rgb, c, smoothstep(.6, 1., uT)); }
+  if (uMode == 0) { ${through} ${fromHall} }
   o = vec4(c, 1.);
 }`];
 
@@ -58,7 +58,7 @@ void main() {
   float kind; vUV = dipGround(X, wet, jit, kind); float L = (.0098 * pow(dd, .97) + .0012) * (.72 + .6 * k.y), W = L * mix(.42, .62, k.z); vec2 ax;
   if (kind == 2.) { L *= 1.75; W *= .92; ax = vec2(1., (k.x - .5) * .16); } else if (kind == 1.) { float a = 1.5708 + (k.x - .5) * 1.5; ax = vec2(cos(a), sin(a)); } else if (kind == 0.) { float a = (k.x - .5) * 2.1 + (k.y < .25 ? 1.2 : 0.); ax = vec2(cos(a), sin(a)); } else { float a = k.x * 6.283; ax = vec2(cos(a), sin(a)); L *= .85; }
   if (kind != 2. && dd < 9.) { float far = smoothstep(9., 4., dd); W *= 1. - .18 * far; }
-  if (vUV.z > .5) { L *= 1. - .18 * a2; W *= 1. - .18 * a2; } vQ = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; float gs = sqrt(g) * beat, fl = uMode == 0 ? flatten(X.z) : 1.; vec2 off = (ax * vQ.x * L + vec2(-ax.y, ax.x) * vQ.y * W) * .62 * gs * fl;
+  if (vUV.z > .5) { L *= 1. - .18 * a2; W *= 1. - .18 * a2; } vQ = ${corner}; float gs = sqrt(g) * beat, fl = uMode == 0 ? flatten(X.z) : 1.; vec2 off = (ax * vQ.x * L + vec2(-ax.y, ax.x) * vQ.y * W) * .62 * gs * fl;
   vec3 C = E + (X - E) * fl; gl_Position = projCard(C, off, (.02 + .02 * e.y + (kind == 2. ? 0. : L * .3)) * fl);
   vHalf = vec2(4.2, 2.4) / (vUV.z > .5 ? IMG2 : IMG); vS = vec4(e.y, kind, smoothstep(.15, .8, X.z < ZC ? 1. : moved(X)), a2);
 }`, sh.common(D) + `uniform sampler2D uPaint, uExtra2; in vec3 vUV; in vec2 vQ, vHalf; flat in vec4 vS; out vec4 o;

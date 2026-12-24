@@ -1,3 +1,4 @@
+import { bristles, cell, corner, depthOf, dice, full, inputs, ring, skyAt, soFar, through, tintOf, toAtlas } from '../../engine/shaders.js';
 // The shaders of the winter night. The land is a map of heights (uExtra: height, and how surely the painter could see the spot); its colour is a second map (uGround);
 // uExtra2 is the picture with the trees taken away, and in its fourth channel the trees themselves.
 const MAP = `
@@ -23,16 +24,15 @@ const SKYBASE = `
 // The sky is endlessly far: once the visitor has left the painter's spot it goes along with them.
 vec3 skyBase() { return uMode == 0 ? E : mix(E, uP, smoothstep(4., 22., distance(uP, E))); }
 `;
-const VARY = 'out vec2 vUV, vQ; out vec3 vTint; out float vG, vSeed;';
 
 export const programs = (D, def, sh, R) => {
   const C = sh.common(D) + MAP, G = sh.palette(R), FAR_SKY = '780.';
 
   // ---------- between the strokes ----------
-  const bg = [C + 'void main() { vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); gl_Position = vec4(p, 1., 1.); }', C + SKYBASE + sh.rays + `
+  const bg = [C + full, C + SKYBASE + sh.rays + `
 uniform sampler2D uSky; out vec4 o;
-float depthOf(float z) { const float n = .05, f = 900.; z /= uK; return clamp(.5 + .5 * ((f + n) / (f - n) - 2. * f * n / (f - n) / max(z, n)), 0., 1.); }
-vec3 skyAt(vec3 d) { vec2 a = vec2(atan(d.x, d.z) / 6.2831853 + .5, (90. - degrees(asin(clamp(d.y, -1., 1.)))) / 96.); return textureLod(uSky, vec2(a.x, clamp(a.y, .004, .99) * .5), 0.).rgb; }
+${depthOf('.05')}
+${skyAt}
 vec3 snow(vec3 X, vec3 d, float k) {
   vec3 n = normal(X.xz, clamp(k * .02, .7, 4.)); float w = own(X, n); vec3 c = textureLod(uGround, mapUv(X.xz), 0.).rgb * (.94 + .12 * vnoise(X.xz * .23));
   if (w > 0.) { float da = distance(X, E), lod = log2(max(k * 2. / (uFoc.y * uRes.y) / (da / (F * 1.5)), 1.)); c = mix(c, textureLod(uExtra2, onCanvas(X), lod).rgb, w); }
@@ -55,7 +55,7 @@ void main() {
   if (hit) { float a = k0, b = k; for (int i = 0; i < 9; i++) { float m = (a + b) * .5; vec3 p = uP + d * m; if (p.y < land(p.xz)) b = m; else a = m; } k = b; c = snow(uP + d * k, d, k); }
   else { vec3 S = uP + d * ${FAR_SKY} - skyBase(); c = skyAt(normalize(S)); if (near < pix) c = mix(c, snow(uP + d * kn, d, kn), .85 * (1. - max(near, 0.) / pix)); }
   if (uMode == 0) {
-    vec3 Q = uP + d * (ZC - uP.z) / d.z; vec2 q = vec2(Q.x / (2. * HW) + .5, (YT - Q.y) / (YT - YB));
+    ${through}
     c = mix(textureLod(uExtra2, clamp(q, 0., 1.), uT * 4.).rgb, c, smoothstep(.6, 1., uT));
   }
   gl_FragDepth = hit && (uMode > 0 || uT > .99) ? depthOf(k * dot(d, uFw) * 1.004 + .03 * uK) : 1.; o = vec4(c, 1.);
@@ -63,15 +63,15 @@ void main() {
 
   // ---------- snow, laid on stroke by stroke round the visitor ----------
   const lay = [C + G + `
-uniform sampler2D uTab; uniform int uN, uLevel; uniform float uCell, uR0, uR1; ${VARY} out float vA;
+uniform sampler2D uTab; uniform int uN, uLevel; uniform float uCell, uR0, uR1; ${toAtlas} out float vA;
 void main() {
   gl_Position = vec4(2, 2, 2, 1); vUV = vQ = vec2(0); vTint = vec3(1); vG = vSeed = vA = 0.;
-  ivec2 id = ivec2(floor(uP.xz / uCell)) + ivec2(gl_InstanceID % uN, gl_InstanceID / uN) - uN / 2;
-  vec3 h = hash3(ivec3(id, uLevel)), k = hash3(ivec3(id, uLevel + 40)), e = hash3(ivec3(id, uLevel + 80));
+  ${cell}
+  ${dice}
   vec2 xz = (vec2(id) + h.xy) * uCell, to = xz - uP.xz; float d = length(to);
   if (d > uR1 || (uLevel > 0 && d < uR0 * .7) || (uMode == 0 && xz.y < ZC + .15) || cut(vec3(xz.x, 0., xz.y))) return;
   if (d > 1.5 && dot(to / d, uFw.xz) < -.15) return; vec2 mu = abs(mapUv(xz) - .5); if (max(mu.x, mu.y) > .495) return;
-  float g = (uLevel > 0 ? smoothstep(uR0 * .72, uR0 * .95, d + (e.x - .5) * uR0 * .12) : 1.) * (1. - smoothstep(uR1 * .75, uR1 * .98, d + (e.x - .5) * uR1 * .06)); if (g < .02) return;
+  ${ring} if (g < .02) return;
   vec3 X = vec3(xz.x, land(xz), xz.y), n = normal(xz, clamp(d * .03, .7, 6.)), b = X - uP; float dd = length(b); b /= dd; if (dot(n, b) > .03) return;
   g *= 1. - .97 * own(X, n); g *= mix(1., smoothstep(.01, .15, -dot(n, b)), smoothstep(15., 60., dd)); if (g < .03) return;       // none stands up like a hair on a far ridge
   float steep = smoothstep(.12, .34, length(n.xz) / n.y), tw = (vnoise(xz * .045) - .5) * 1.7 + (k.x - .5) * .3, sw = (k.y - .5) * .34 + (vnoise(xz * .02 + 9.) - .5) * .6;
@@ -84,7 +84,7 @@ void main() {
   else if (e.x > .87) { c *= mix(vec3(.80, .90, 1.03), vec3(.66, .84, 1.03), steep); W *= .7; a = .5; }                                                                   // and a few of deeper blue
   float ab = dot(ax, b), cb = dot(cr, b); L /= clamp(sqrt(1. - ab * ab), .4, 1.); W /= clamp(sqrt(max(1. - cb * cb, 0.)), .09, 1.);
   int st = grp.x + int(fract(k.z * 7.31 + e.z) * float(grp.y)); vec4 r = texelFetch(uTab, ivec2(st, 0), 0), m = texelFetch(uTab, ivec2(st, 1), 0);
-  float fl = uMode == 0 ? flatten(X.z) : 1.; vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; vec3 P = X + (ax * q.x * L + cr * q.y * W) * .5 * smoothstep(0., .3, g), v = toView(E + (P - E) * fl); vec3 c0 = toView(E + (X - E) * fl);
+  float fl = uMode == 0 ? flatten(X.z) : 1.; vec2 q = ${corner}; vec3 P = X + (ax * q.x * L + cr * q.y * W) * .5 * smoothstep(0., .3, g), v = toView(E + (P - E) * fl); vec3 c0 = toView(E + (X - E) * fl);
   if (c0.z < .12) return; gl_Position = proj(v); vec4 z = proj(vec3(v.xy, max(v.z * .985 - (.05 + .12 * L) * fl, .051))); gl_Position.z = z.z / z.w * gl_Position.w;
   vTint = clamp(shine(c, X, n, 1.) / max(m.rgb, .03), .2, 3.4); vA = a * smoothstep(0., .5, g); vUV = r.xy + (vec2(q.x, k.y < .5 ? q.y : -q.y) * .5 + .5) * r.zw; vQ = q; vG = g; vSeed = e.y;
 }`, sh.common(D) + `
@@ -96,9 +96,9 @@ void main() {
 
   // ---------- the painter's own strokes, each in its place ----------
   const strokes = [C + SKYBASE + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; out vec2 vUV, vQ; out float vG, vSeed, vAsp;
+${inputs(2)} out vec2 vUV, vQ; out float vG, vSeed, vAsp;
 void main() {
-  vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; float z = a1.y, len = a0.w, wid = a1.x; bool sky = a1.z < 1.5, ice = a1.z > 3.5 && a1.z < 4.5;
+  vec2 q = ${corner}; float z = a1.y, len = a0.w, wid = a1.x; bool sky = a1.z < 1.5, ice = a1.z > 3.5 && a1.z < 4.5;
   vec3 X = E + vec3((a0.x - IMG.x * .5) / F * z, (HOR - a0.y) / F * z, z), h = hash3(ivec3(gl_InstanceID, 3, 9)); float g = 1., live = smoothstep(0., .9, uT); vec2 slide = vec2(0);
   if (ice) g = 1. - smoothstep(.08, .24, moved(X) + (h.x - .5) * .06); else if (!sky) g = 1. - smoothstep(.02, .06, moved(X) + (h.x - .5) * .015);
   if (uMode > 0 && a1.z > 4.5 && a1.z < 6.5) g *= 1. - smoothstep(.1, .8 + 1.4 * h.y, uP.z - ZC + abs(uP.x));       // they make way for new strokes as soon as you are in
@@ -114,28 +114,28 @@ void main() {
 uniform sampler2D uPaint; uniform float uSoft; in vec2 vUV, vQ; in float vG, vSeed, vAsp; out vec4 o;
 void main() {
   if (vUV.x < .0005 || vUV.x > .9995 || vUV.y < .0005 || vUV.y > .9995) discard; float rim = uMode == 0 ? 1. : smoothstep(.0, .10, min(vUV.x, 1. - vUV.x) - .035 * vnoise(vUV * IMG * vec2(.02, .09)));       // once inside there is no edge of a canvas
-  float br = vnoise(vec2(vQ.y * 5. + vSeed * 90., vSeed * 31.)), br2 = vnoise(vec2(vQ.x * vAsp * 2.2 + vSeed * 50., vQ.y * 2. + vSeed * 77.)), ex = (1. - abs(vQ.x)) * vAsp - .55 * br, ey = 1. - abs(vQ.y) - .22 * br2, m = min(ex * 2., ey * 2.), a;
-  if (uSoft > .5) a = smoothstep(0., .9, m) * min(vG, 1.) * .9; else { m = min(m, (vG * 1.2 - (vQ.x * .5 + .5) - .16 * br) * vAsp * 2.); a = clamp(m / max(fwidth(m), .02) + .5, 0., 1.); } a *= rim; if (a < .02) discard;
+  ${bristles}, ex = (1. - abs(vQ.x)) * vAsp - .55 * br, ey = 1. - abs(vQ.y) - .22 * br2, m = min(ex * 2., ey * 2.), a;
+  if (uSoft > .5) a = smoothstep(0., .9, m) * min(vG, 1.) * .9; else { ${soFar} a = clamp(m / max(fwidth(m), .02) + .5, 0., 1.); } a *= rim; if (a < .02) discard;
   vec4 t = texture(uExtra2, vUV); vec3 p = texture(uPaint, vUV).rgb; o = vec4(mix(p, t.rgb, smoothstep(.0, .06, max(t.a, textureLod(uExtra2, vUV, 3.).a))), a);     // without the trees: they stand by themselves
 }`];
 
   // ---------- the rest of the night sky ----------
   const dome = [C + SKYBASE + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; layout(location = 2) in float a2; uniform sampler2D uTab; ${VARY}
+${inputs(2)} layout(location = 2) in float a2; uniform sampler2D uTab; ${toAtlas}
 void main() {
   vec3 dir = a0.xyz, east = normalize(vec3(dir.z, 0., -dir.x)), north = cross(dir, east); if (north.y < 0.) north = -north; float ph = fract(uTime * mix(.02, .04, fract(a1.w * 7.7)) * uCalm + a1.w);
-  vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1., ax = vec2(cos(a0.w), sin(a0.w)) * (cos(a0.w) < 0. ? -1. : 1.), off = ax * (q.x * a1.x * .5 + (ph - .5) * a1.x * .4) + vec2(-ax.y, ax.x) * q.y * a1.y * .5;
+  vec2 q = ${corner}, ax = vec2(cos(a0.w), sin(a0.w)) * (cos(a0.w) < 0. ? -1. : 1.), off = ax * (q.x * a1.x * .5 + (ph - .5) * a1.x * .4) + vec2(-ax.y, ax.x) * q.y * a1.y * .5;
   vG = smoothstep(0., .25, ph) * (1. - smoothstep(.75, 1., ph)); float s = uMode == 0 ? flatten(max(dir.z * ${FAR_SKY}, .1)) : 1.; vec3 Cc = skyBase() + dir * ${FAR_SKY} * s, a = toView(Cc);
   gl_Position = proj(toView(Cc + (east * off.x + north * off.y) * ${FAR_SKY} * s)); vec4 r = texelFetch(uTab, ivec2(int(a1.z), 0), 0); vUV = r.xy + (q * .5 + .5) * r.zw; vQ = q; vSeed = a1.w;
-  uint p = floatBitsToUint(a2); vTint = vec3(p & 255u, (p >> 8u) & 255u, (p >> 16u) & 255u) / 128.; if (a.z < .1 || vG < .01 || (uMode == 0 && dir.z < .1)) gl_Position = vec4(2, 2, 2, 1);
+  uint p = floatBitsToUint(a2); vTint = ${tintOf('p')}; if (a.z < .1 || vG < .01 || (uMode == 0 && dir.z < .1)) gl_Position = vec4(2, 2, 2, 1);
 }`, sh.common(D) + `
 uniform sampler2D uAtlas; in vec2 vUV, vQ; in vec3 vTint; in float vG, vSeed; out vec4 o;
 void main() { vec4 t = texture(uAtlas, vUV); float a = smoothstep(.1, .8, t.a) * smoothstep(1., .5, abs(vQ.x)) * vG * .40; if (a < .01) discard; o = vec4(t.rgb * vTint, a); }`];
 
   const stars = [C + SKYBASE + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; out vec2 vUV; out float vG;       // direction, size | which star, 0 painted 1 later, phase, brightness
+${inputs(2)} out vec2 vUV; out float vG;       // direction, size | which star, 0 painted 1 later, phase, brightness
 void main() {
-  vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; bool his = a1.y < .5; vec3 dir = a0.xyz; float z = his ? ${FAR_SKY} : ${FAR_SKY}; vec3 X = E + dir * z; float s = uMode == 0 ? flatten(max(X.z, .1)) : 1.;
+  vec2 q = ${corner}; bool his = a1.y < .5; vec3 dir = a0.xyz; float z = his ? ${FAR_SKY} : ${FAR_SKY}; vec3 X = E + dir * z; float s = uMode == 0 ? flatten(max(X.z, .1)) : 1.;
   vec3 east = his ? vec3(1, 0, 0) : normalize(vec3(dir.z, 0., -dir.x)), north = his ? vec3(0, 1, 0) : cross(dir, east), Cc = skyBase() + (X - E) * s; if (north.y < 0.) north = -north;
   float tw = sin(uTime * (.9 + a1.z) + a1.z * 40.) * sin(uTime * .37 + a1.z * 17.) * uCalm * smoothstep(.3, 1., uT), big = step(a1.x, .5) * step(a1.y, .5); vG = his ? 1. + tw * mix(.18, .10, big) : a1.w * smoothstep(a1.z * .6, a1.z * .6 + .4, uAur) * (1. + .3 * tw);
   float size = a0.w * (1. + big * .05 * tw); gl_Position = proj(toView(Cc + (east * q.x + north * q.y) * size / F * z * s)); if (!his) { vec4 r = gl_Position; }
@@ -165,11 +165,11 @@ void main() {
 
   // ---------- trees: every branch a stroke cut from the painter's own trees ----------
   const sticks = [C + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; layout(location = 2) in vec4 a2; layout(location = 3) in vec4 a3; uniform float uFull;
+${inputs(4)} uniform float uFull;
 // one end and its thickness | the other end | where in the picture this paint comes from | its half width there, rank, kind (0 his branch, 1 more branches, 2 his needles, 3 more needles), seed
 out vec2 vUV, vQ; out vec4 vK; out vec3 vAir; out float vG, vDark;            // vK: kind, seed, snow, length over width
 void main() {
-  gl_Position = vec4(2, 2, 2, 1); vUV = vQ = vec2(0); vK = vec4(0); vAir = vec3(0); vG = vDark = 0.; vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; vec3 A = a0.xyz, B = a1.xyz, X = mix(A, B, a3.z > 1.5 ? 0. : q.x * .5 + .5), W; float r = mix(a0.w, a1.w, q.x * .5 + .5);
+  gl_Position = vec4(2, 2, 2, 1); vUV = vQ = vec2(0); vK = vec4(0); vAir = vec3(0); vG = vDark = 0.; vec2 q = ${corner}; vec3 A = a0.xyz, B = a1.xyz, X = mix(A, B, a3.z > 1.5 ? 0. : q.x * .5 + .5), W; float r = mix(a0.w, a1.w, q.x * .5 + .5);
   if (cut(A) || (uMode == 0 && A.z < ZC + .05)) return; vec3 to = X - uP; float d = length(to), pix = d * 2. / (uFoc.y * uRes.y), keep = clamp(uFull / d, .12, 1.); vG = smoothstep(0., .12, keep * 1.12 - a3.y); if (vG < .02) return;
   vec3 fromE = X - E; bool his = a3.z < .5 || (a3.z > 1.5 && a3.z < 2.5), heap = a3.z > 4.5, dab = a3.z > 1.5 && a3.z < 3.5 || heap; float mv = his ? smoothstep(.10, .38, moved(X)) : 1.; if (a3.z > 1.5 && a3.z < 2.5 && a2.x > .5) vG *= 1. - smoothstep(.06, .30, moved(X)); if (a3.z > 3.5 && a3.z < 4.5) { vG *= smoothstep(.10, .30, moved(X)); if (vG < .02) return; } float half_, up = 0.;
   if (!dab) {
@@ -203,9 +203,9 @@ void main() {
 
   // ---------- tracks in the snow ----------
   const tracks = [C + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; out vec2 vQ, vP; out vec3 vC; out float vA, vKind, vSeed;       // from, to | half width, kind (0 ski, 1 foot, 2 pole), strength, seed
+${inputs(2)} out vec2 vQ, vP; out vec3 vC; out float vA, vKind, vSeed;       // from, to | half width, kind (0 ski, 1 foot, 2 pole), strength, seed
 void main() {
-  gl_Position = vec4(2, 2, 2, 1); vQ = vP = vec2(0); vC = vec3(0); vA = 0.; vKind = a1.y; vSeed = a1.w; vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1., A = a0.xy, B = a0.zw, t = normalize(B - A + 1e-5), s = vec2(-t.y, t.x), m = mix(A, B, .5); vec3 M = vec3(m.x, land(m), m.y);
+  gl_Position = vec4(2, 2, 2, 1); vQ = vP = vec2(0); vC = vec3(0); vA = 0.; vKind = a1.y; vSeed = a1.w; vec2 q = ${corner}, A = a0.xy, B = a0.zw, t = normalize(B - A + 1e-5), s = vec2(-t.y, t.x), m = mix(A, B, .5); vec3 M = vec3(m.x, land(m), m.y);
   if (cut(M) || a1.z < .01 || (uMode == 0 && m.y < ZC + .1)) return; vec3 to = M - uP; float d = length(to), pix = d * 2. / (uFoc.y * uRes.y), gr = clamp(abs(to.y) / d, .05, 1.), need = .6 * pix / mix(1., gr, abs(dot(s, normalize(to.xz)))), hw = max(a1.x, need); vec2 oc = onCanvas(M); float side = 1.;
   if (M.z > ZC && oc.x > 0. && oc.x < 1. && oc.y < 1.) side = max(smoothstep(.12, .45, moved(M)), uMode > 0 ? 1. - smoothstep(10., 90., min(oc.x, 1. - oc.x) * IMG.x) : 0.); vA = a1.z * min(1., a1.x / hw * 1.2) * smoothstep(210., 120., d) * side * (a1.y > 1.5 ? smoothstep(42., 18., d) : 1.); if (vA < .01) return;
   vec2 p = mix(A, B, q.x * .5 + .5) + t * q.x * (a1.y < .5 ? hw * .12 : 0.) + s * q.y * hw; vec3 v = toView(vec3(p.x, land(p) + .012, p.y)); if (v.z < .07) return; gl_Position = proj(v); vec4 z = proj(vec3(v.xy, max(v.z * .982 - .06, .055))); gl_Position.z = z.z / z.w * gl_Position.w;
@@ -224,7 +224,7 @@ void main() {
   const drift = [C + `
 out vec2 vQ; out vec3 vC; out float vA, vSeed;
 void main() {
-  gl_Position = vec4(2, 2, 2, 1); vQ = vec2(0); vC = vec3(0); vA = vSeed = 0.; vec3 h = hash3(ivec3(gl_InstanceID, 1, 5)), k = hash3(ivec3(gl_InstanceID, 2, 5)); float box = gl_InstanceID % 3 == 0 ? 90. : 26.; vec2 wind = normalize(vec2(.93, -.36)), q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.;
+  gl_Position = vec4(2, 2, 2, 1); vQ = vec2(0); vC = vec3(0); vA = vSeed = 0.; vec3 h = hash3(ivec3(gl_InstanceID, 1, 5)), k = hash3(ivec3(gl_InstanceID, 2, 5)); float box = gl_InstanceID % 3 == 0 ? 90. : 26.; vec2 wind = normalize(vec2(.93, -.36)), q = ${corner};
   vec2 p = h.xy * box + wind * uTime * uCalm * (.8 + 1.1 * h.z); p = uP.xz + mod(p - uP.xz, box) - box * .5; float d = distance(p, uP.xz), blow = smoothstep(.42, .75, vnoise(p * .06 - wind * uTime * .16 * uCalm)); if (blow < .02 || (uMode == 0 && p.y < ZC + .2) || cut(vec3(p.x, 0., p.y))) return;
   p += vec2(-wind.y, wind.x) * .25 * sin(uTime * .6 + h.z * 40.); vec3 X = vec3(p.x, land(p) + .03 + .42 * k.x * k.x, p.y), to = X - uP; vec2 oc = onCanvas(X); float seen = X.z > ZC && oc.x > 0. && oc.x < 1. && oc.y < 1. ? smoothstep(.12, .4, moved(X)) : 1.;
   float L = (.5 + 1.1 * k.y) * (box > 50. ? 2.6 : 1.), W = (.03 + .09 * k.z * k.z) * (box > 50. ? 3. : 1.); vA = .17 * blow * seen * smoothstep(box * .5, box * .36, d) * smoothstep(.8, 2.4, d); if (vA < .01) return;

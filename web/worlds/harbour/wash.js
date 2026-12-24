@@ -1,7 +1,7 @@
 // The thin wash under the strokes: big soft patches of colour for walls, roofs, hulls and masts, as she laid them in before the quick touches.
 // The same patches, drawn upside down into a small picture, are what the water is painted from.
 import { SEA, AIR } from './plan.js';
-const f = (v) => (Number.isInteger(v) ? v + '.' : String(v));
+import { depthOf, f, full, guard, inputs } from '../../engine/shaders.js';
 
 export class Wash {
   constructor(rnd) { this.out = []; this.rnd = rnd; }
@@ -20,26 +20,17 @@ export const MOVE = `uniform vec4 uMv[${MOVERS * 3}];
 vec3 place(int m, vec3 p) { if (m == 0) return p; vec4 q = vec4(p, 1.); return vec3(dot(uMv[m * 3], q), dot(uMv[m * 3 + 1], q), dot(uMv[m * 3 + 2], q)); }
 vec3 swing(int m, vec3 d) { if (m == 0) return d; return vec3(dot(uMv[m * 3].xyz, d), dot(uMv[m * 3 + 1].xyz, d), dot(uMv[m * 3 + 2].xyz, d)); }
 `;
-export const GUARD = `
-float guard(vec3 X, float reach, float seed, float lo, float hi) {
-  vec3 v = X - E; vec2 q = onCanvas(X); float mv = moved(X);
-  if (v.z > ZC && q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) {
-    float side = over() * (1. - clamp((min(q.x, 1. - q.x) * IMG.x - 30. - 130. * seed) / 14., 0., 1.));
-    return max(smoothstep(lo, hi, mv + (seed - .5) * .15), side);
-  }
-  if (uMode == 0 && v.z > ZC) { float o = max(max(-q.x, q.x - 1.) * IMG.x, max(-q.y, q.y - 1.) * IMG.y); return mix(smoothstep(.45, 1., o * v.z / (F * reach * .5)), 1., smoothstep(.1, 1.3, uP.z / K)); }
-  return 1.;
-}
-`;
+// The engine's own rule, but each thing says for itself how far round you must have walked: from lo on it shows, at hi all of it.
+export const GUARD = guard().replace('float seed)', 'float seed, float lo, float hi)').replace('.15, .5, mv', 'lo, hi, mv');
 // How far round something you have walked: the angle, seen from it, between the painter and you.
 export const TURNED = `float turned(vec3 X) { return (acos(clamp(dot(normalize(E - X), normalize(uP - X)), -1., 1.)) + .25 * smoothstep(.75, .35, distance(uP, X))) * smoothstep(.55, 1., uT); }
 `;
-export const DEPTH = `float depthOf(float z) { const float n = .05, f = 900.; z /= uK; return clamp(.5 + .5 * ((f + n) / (f - n) - 2. * f * n / (f - n) / max(z, n)), 0., 1.); }
+export const DEPTH = `${depthOf('.05')}
 // The flat ground counts as a little farther than it is, so that strokes standing on it are never cut off at the foot. h: height of the eye above it.
 float sunk(float k, float h) { float a = max(h, .05) / k; return max(h, .05) / max(a - .022, a * .22); }
 `;
 const vs = (D, mirror) => `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; layout(location = 2) in vec4 a2; layout(location = 3) in vec4 a3; layout(location = 4) in vec4 a4;
+${inputs(5)}
 ${MOVE}
 out vec3 vX; out vec2 vM; flat out vec2 vS; flat out vec3 vC; flat out vec2 vR;
 void main() {
@@ -80,6 +71,6 @@ void main() {
 export const washMirror = (D, sh) => [sh.common(D) + vs(D, true), sh.common(D) + `
 in vec3 vX; in vec2 vM; flat in vec2 vS; flat in vec3 vC; flat in vec2 vR; out vec4 o;
 void main() { if (vX.y < ${f(SEA + .01)}) discard; float s = max(.4, 60. * fwidth(vM.x) + 60. * fwidth(vM.y)); o = vec4(vC * (.86 + .2 * vnoise(vM / vec2(s, s * .6) + vR.y * 57.)), 1.); }`];
-export const skyMirror = (D, sh) => [sh.common(D) + `void main() { vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); gl_Position = vec4(p, 1., 1.); }`, sh.common(D) + sh.rays + AIR + `
+export const skyMirror = (D, sh) => [sh.common(D) + full, sh.common(D) + sh.rays + AIR + `
 out vec4 o;
 void main() { vec3 d = normalize(ray()); d.y = abs(d.y); o = vec4(airAt(d), 1.); }`];

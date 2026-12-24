@@ -4,6 +4,7 @@ import { clamp, mix, ease, random, textureInSteps, strokes } from '../../engine/
 import { plant } from './planting.js';
 import { makeCat } from './cat.js';
 import { pictures } from '../../museum.js';
+import { corner, inputs } from '../../engine/shaders.js';
 
 const SPOT = { x: .1, z: 4.75, yaw: .262, eye: 2 };                       // where the first version lines up with the garden
 // The garden's plan (ground.webp, three squares on top of each other). 1: how far inside the bed, how far inside the sand walk, shade. 2: which way the brush went. 3: colour
@@ -100,10 +101,10 @@ export default {
         swap(swap(fs, 'uniform sampler2D uPaint;', 'uniform sampler2D uPaint; uniform float uCool;' + COOL), 'o = vec4(c, a);', 'o = vec4(mix(c, coolOf(c), turned(fract(vSeed * 7.31))), a);')],
       // the first version of the picture, stroke by stroke, in its own perspective. It lies over everything, whatever is nearer, but keeps its own depth.
       study: [sh.common(D, def.terrain) + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; uniform float uStudy; out vec2 vUV, vQ; out float vG, vSeed, vAsp, vField;
+${inputs(2)} uniform float uStudy; out vec2 vUV, vQ; out float vG, vSeed, vAsp, vField;
 const vec3 E2 = ${vec(SPOT.x, SPOT.eye, SPOT.z)}, R2 = ${vec(c, 0, -s)}, F2 = ${vec(s, 0, c)}; uniform vec4 uLens;                  // focal length, horizon row, height, width
 void main() {
-  vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; float z = a1.y; vec3 h = hash3(ivec3(gl_InstanceID, 5, 2));
+  vec2 q = ${corner}; float z = a1.y; vec3 h = hash3(ivec3(gl_InstanceID, 5, 2));
   vec3 X = E2 + ((a0.x - uLens.w * .5) / uLens.x * R2 + vec3(0., (uLens.y - a0.y) / uLens.x, 0.) + F2) * z;
   vec2 mid = (a0.xy - vec2(.5, .47) * uLens.wz) / uLens.w * 2.; float order = clamp(.72 * length(mid) + .42 * (h.x - .5) + .06, 0., 1.);
   float g = smoothstep(0., .1, uStudy * 1.1 - order), e = min(min(a0.x, uLens.w - a0.x), min(uLens.z - a0.y, a0.y)); e /= uLens.w; g *= clamp((e - .008 - (a0.y < uLens.z * .16 ? .04 : .15) * smoothstep(.3, .75, vnoise(a0.xy / uLens.w * (a0.y < uLens.z * .16 ? vec2(30., 9.) : vec2(9.)) + 3.)) - .05 * h.z) / .008, 0., 1.);

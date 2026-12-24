@@ -1,5 +1,6 @@
 // Whistler's own ways of painting, as shader programs: things you can see through (people, smoke), and dabs of thick gold (sparks, lamps, their reflections).
 import { deckTest, KIOSK } from './plan.js';
+import { inputs, pushed } from '../../engine/shaders.js';
 const M0 = 'vec2(-64., -44.)';
 // Shared by everything: how the fires and the rockets light the place, and the blue that comes when your eyes get used to the dark.
 export const night = `
@@ -19,7 +20,7 @@ const out = `gl_Position = vec4(2, 2, 2, 1); vUV = vec2(0); vTint = vec4(0); vRi
 const mix4 = `precision highp float; uniform sampler2D uExtra; in vec2 vUV; in vec4 vTint, vRim; out vec4 o;`;
 // ---------- people and smoke: glazes, laid from the back to the front ----------
 export const veils = (D, sh, terrain) => [sh.common(D, terrain) + night + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; layout(location = 2) in vec4 a2; layout(location = 3) in vec4 a3;
+${inputs(4)}
 // centre, seed | picture rect | width, height, opacity, kind (0 person, 1 smoke, 2 barge) | roll, light, shows in (0 both, 1 black, 2 blue), 1 = the painter's own
 out vec2 vUV; out vec4 vTint, vRim; out vec3 vS;
 void main() {
@@ -29,7 +30,7 @@ void main() {
   if (a3.w < .5) { vec2 q = onCanvas(X); bool seen = X.z > ZC && q.x > -.05 && q.x < 1.05 && q.y > -.05 && q.y < 1.05; if (seen) al *= smoothstep(.16, .42, mv + (seed - .5) * .1); if (uMode == 0) al *= smoothstep(.6, 1., uT) * (seen ? 1. : smoothstep(.1, 1.3, uP.z / K)); }
   al *= a2.w == 0. && a3.w < .5 ? smoothstep(.6, 3.2, v.z) : smoothstep(.5, 1.6, v.z - (a2.w == 1. ? a2.x * .22 : 0.)); if (al < .01) return;                       // it thins out as you walk through it
   vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1), off = (q - .5) * a2.xy; float c = cos(a3.x), s = sin(a3.x); off = mat2(c, s, -s, c) * off;
-  float fl = uMode == 0 ? flatten(X.z) : 1.; vec3 C = E + (X - E) * fl; gl_Position = projCard(C, off * fl, .25 * fl);
+  float ${pushed}; gl_Position = projCard(C, off * fl, .25 * fl);
   vUV = mix(a1.xy, a1.zw, vec2(q.x, 1. - q.y)); vS = a2.w == 1. ? vec3(q - .5, seed) : vec3((q - .5) * a2.xy, seed); if (a2.w == 1. && a3.y > .2 && a3.y < .3) al *= smoothstep(3., 15., v.z);
   float w = warmth(X, seed) * a3.y, b = turned(seed); vec3 lit = vec3(1.) + w * vec3(.62, .44, .12);
   if (a2.w == 1.) vTint = vec4(mix(lit * mix(.66, 1., smoothstep(0., .6, w)), vec3(.95, 1.35, 1.55), b), al); else if (a2.w == 0.) vTint = vec4(mix((vec3(1.) + w * vec3(.28, .18, .04)) * (a3.w > .5 ? 1. : mix(.50, 1., smoothstep(.05, .7, w))), vec3(.55, 1.05, 1.35), b), al); else vTint = vec4(vec3(1.), al);
@@ -50,7 +51,7 @@ void main() {
 
 // ---------- gold: every spark and lamp, once in the air and once in the river ----------
 export const dabs = (D, sh, terrain) => [sh.common(D, terrain) + map + deck + night + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; layout(location = 2) in vec4 a2; layout(location = 3) in vec4 a3;
+${inputs(4)}
 // place, seed | picture rect | width, height, kind, roll | kind 2: rocket, place in its chain x, y, z; kind 4: where it hangs in the chain (0 top .. 1)
 // kinds: 0 lamp, 1 one of the painted sparks, 2 rocket, 3 falling close round you, 4 the last rocket behind the bridge, 5 lamp only seen in the blue
 uniform float uFall, uLast, uEmber, uMirror; uniform vec4 uBurst[6], uShot[6];   // burst point, seconds since it left the ground | from x, z, size, how wild

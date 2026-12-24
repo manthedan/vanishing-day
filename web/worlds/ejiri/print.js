@@ -1,4 +1,5 @@
 // How this world is printed. There are no brush dabs here: flat colours with grain in them, soft wiped edges, and lines of ink that keep their width on the paper however near you come.
+import { corner, depthOf, full, inputs } from '../../engine/shaders.js';
 const n3 = (c) => `vec3(${c.map((v) => v.toFixed(4)).join(', ')})`;
 export const STONE = [14.5, 56.5], CLEAR = 3.2;
 
@@ -25,12 +26,11 @@ float wave(vec2 p) { float a = .5 + .5 * sin(dot(p, vec2(.42, .17)) - uWind.y * 
 float bendAt(vec2 p) { return uWind.x * (.22 + .78 * wave(p)) + uWind.x * .10 * sin(dot(p, vec2(2.3, 1.7)) + uWind.y * 1.9); }
 vec3 treeSway(vec3 X) { float h = max(X.y - .5, 0.) / 6.; return vec3(1., -.12, .25) * (h * h * (.16 * bendAt(vec2(-1.6, 7.6)) + uWind.x * (.05 * sin(uWind.y * .8 + X.x) + .018 * sin(uWind.y * 3.1 + X.x * 3. + X.y * 2.)))); }
 `;
-const wall = `void main() { vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); gl_Position = vec4(p, 1., 1.); }`;
 const solidAlpha = `float edge(float a) { float w = max(fwidth(a) * .7, .05); return smoothstep(.45 - w, .45 + w, a); }`;
 
 // ---------- paper, sky and ground ----------
-export const background = (D, def, sh) => { const S = def.S, head = sh.common(D, def.terrain) + own(S); return [head + wall, head + sh.rays + `
-float depthOf(float z) { const float n = ${sh.NEAR}, f = ${sh.FAR}.; z /= uK; return clamp(.5 + .5 * ((f + n) / (f - n) - 2. * f * n / (f - n) / max(z, n)), 0., 1.); }
+export const background = (D, def, sh) => { const S = def.S, head = sh.common(D, def.terrain) + own(S); return [head + full, head + sh.rays + `
+${depthOf()}
 uniform sampler2D uAtlas, uGround, uExtra; out vec4 o;               // the healed print, the ground plan, paper grain
 const vec3 SKY[32] = vec3[32](${S.sky.map(n3).join(',')});
 const vec2 STONE = vec2(${STONE.map((v) => v.toFixed(2))});
@@ -128,7 +128,7 @@ void main() {
   const cardHead = `
 vec3 towards(vec3 X, vec3 P, float mv) { vec3 v = normalize(X - P); return normalize(mix(vec3(0., 0., 1.), v, smoothstep(.01, .35, mv))); }`;
   return {
-    traced: [head + `layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; uniform int uSeg; uniform sampler2D uGround; float hashOf;` + blade + `
+    traced: [head + `${inputs(2)} uniform int uSeg; uniform sampler2D uGround; float hashOf;` + blade + `
 void main() {                                                         // the reeds he drew, each standing where its foot met the ground
   hashOf = hash3(ivec3(gl_InstanceID, 1, 2)).x; vec3 P = deepEye(); float mv = shift(P, a0.xyz), wz = smoothstep(60., 110., a0.z), h2 = hash3(ivec3(gl_InstanceID, 5, 2)).y;
   float lo = mix(.003, .03, wz), hi = mix(.016, .10, wz), g = smoothstep(0., .25, (mv - lo) / (hi - lo) - .75 * h2) * (1. - smoothstep(.45, .50, mv + .2 * h2)); vec3 m = textureLod(uGround, fold(a0.xz), 0.).rgb;
@@ -148,10 +148,10 @@ void main() {                                                         // and mor
 }`, bladeInk],
     // ---------- cut-outs: people, bushes, tufts of leaves, and what is in the air before the wind wakes ----------
     cards: [head + cardHead + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; layout(location = 2) in vec4 a2; layout(location = 3) in vec4 a3;   // place, kind | half width, half height, phase, turned | picture rect | seen between these shifts: in from, in to, out from, out to
+${inputs(4)}   // place, kind | half width, half height, phase, turned | picture rect | seen between these shifts: in from, in to, out from, out to
 out vec2 vUV; out float vG; flat out vec4 vR; flat out vec2 vW; out vec2 vQ;
 void main() {
-  vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; vec3 X = a0.xyz, P = deepEye(); float kind = a0.w, mv = shift(P, X), flip = 1.; vec3 v = towards(X, P, mv);
+  vec2 q = ${corner}; vec3 X = a0.xyz, P = deepEye(); float kind = a0.w, mv = shift(P, X), flip = 1.; vec3 v = towards(X, P, mv);
   float g = smoothstep(a3.x, a3.y + 1e-4, mv) * (1. - smoothstep(a3.z, a3.w, mv)); if (kind > 1.5 && kind < 2.5) g = a3.x > 0. ? g * stepIn(P) : mix(1., g, stepIn(P)); vec3 r, u = vec3(0., 1., 0.);
   if (kind < 1.5 || kind > 3.5) v = normalize(vec3(v.x, 0., v.z)); r = normalize(vec3(v.z, 0., -v.x)); if (kind > 1.5 && kind < 3.5) u = cross(v, r);
   vec2 off = q * a1.xy; vec3 more = vec3(0);
@@ -168,14 +168,14 @@ void main() {
   vec4 c = texture(uSprites, clamp(t, vR.xy, vR.zw)); float a = edge(c.a) * vG; if (a < .08) discard; o = vec4(c.rgb, a);
 }`],
     limbs: [head + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; layout(location = 2) in vec4 a2; out vec2 vUV; out float vG;     // place, half width | direction, side | picture, shown from this shift
+${inputs(3)} out vec2 vUV; out float vG;     // place, half width | direction, side | picture, shown from this shift
 void main() {
   vec3 P = deepEye(), X = a0.xyz, N = normalize(cross(a1.xyz, X - P)); float mv = shift(P, X); vG = a2.z > 0. ? smoothstep(a2.z, a2.z + .15, mv) * stepIn(P) : 1.;
   gl_Position = vG < .02 || gone(X) ? vec4(2., 2., 2., 1.) : stand(X + N * a0.w * a1.w + treeSway(X)); vUV = a2.xy;
 }`, head + solidAlpha + `uniform sampler2D uSprites; in vec2 vUV; in float vG; out vec4 o; void main() { vec4 c = texture(uSprites, vUV); float a = edge(c.a) * vG; if (a < .08) discard; o = vec4(c.rgb, a); }`],
     // ---------- the little shrine and the milestone: flat faces with inked edges ----------
     built: [head + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; layout(location = 2) in vec4 a2; layout(location = 3) in vec4 a3; out vec4 vF; out vec3 vC; out float vG, vN; flat out float vL;
+${inputs(4)} out vec4 vF; out vec3 vC; out float vG, vN; flat out float vL;
 void main() { vec3 P = deepEye(); float mv = shift(P, a3.xyz); vG = smoothstep(a3.w, a3.w + .025, mv); vF = a1; vC = a2.rgb; vN = a2.w; vec3 X = a0.xyz; vL = distance(X, P); gl_Position = vG < .02 || gone(X) ? vec4(2., 2., 2., 1.) : stand(X); }`, head + `
 uniform sampler2D uExtra, uSprites; in vec4 vF; in vec3 vC; in float vG, vN; flat in float vL; out vec4 o;
 void main() {
@@ -188,7 +188,7 @@ void main() {
 }`],
     // ---------- sheets of paper in the air ----------
     sheets: [head + `
-layout(location = 0) in vec4 a0; layout(location = 1) in vec4 a1; layout(location = 2) in vec4 a2; out vec2 vQ; out vec3 vN, vX; flat out vec4 vI;       // place, size | turn | bend, twist, picture (or -1), here
+${inputs(3)} out vec2 vQ; out vec3 vN, vX; flat out vec4 vI;       // place, size | turn | bend, twist, picture (or -1), here
 vec3 turn(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 vec3 leaf(vec2 p) { float a = p.x * .8 + p.y * .6, b = p.x * -.55 + p.y * .85; return vec3(p.x, p.y, a2.x * (a * a - .35) + a2.y * a * b + a2.x * .35 * sin(b * 4. + a2.y * 5.)); }
 void main() {
@@ -206,7 +206,7 @@ void main() {
     leaves: [head + `
 uniform vec4 uLeaf[18]; out vec2 vUV; out float vG;
 void main() {
-  vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; vec3 h = hash3(ivec3(gl_InstanceID, 11, 3)), k = hash3(ivec3(gl_InstanceID, 12, 3)), P = deepEye(), B = vec3(26., 6.5, 26.);
+  vec2 q = ${corner}; vec3 h = hash3(ivec3(gl_InstanceID, 11, 3)), k = hash3(ivec3(gl_InstanceID, 12, 3)), P = deepEye(), B = vec3(26., 6.5, 26.);
   vec3 X = h * B + vec3(1., 0., .2) * uWind.y * (.8 + .5 * k.x) * 1.5 + vec3(0., .7 * sin(uWind.y * .5 + k.y * 6.3), .8 * sin(uWind.y * .3 + k.z * 6.3)); vec3 c = vec3(P.x, 3.6, P.z + 3.); X = mod(X - c + B * .5, B) + c - B * .5;
   vec3 ed = min(X - c + B * .5, c + B * .5 - X); float d = distance(X, P); vG = smoothstep(0., 1.5, min(ed.x, ed.z)) * smoothstep(0., .5, ed.y) * smoothstep(1., 3.5, uWind.w); float near = smoothstep(1.2, 2.6, d); if (k.y > .35 + .65 * exp(-dot(X.xz - vec2(0., 8.), X.xz - vec2(0., 8.)) / 700.)) vG = 0.;
   float a = uWind.y * (1.2 + k.z * 2.) + k.x * 6.3, b = uWind.y * .9 + h.y * 6.3; vec3 v = normalize(X - P), r = normalize(vec3(v.z, 0., -v.x)), u = cross(v, r); vec2 o = q * near * vec2(.040, .028) * (.7 + .7 * k.x); o.x *= .35 + .65 * abs(cos(b)); o = mat2(cos(a), sin(a), -sin(a), cos(a)) * o;
