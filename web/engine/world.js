@@ -124,8 +124,8 @@ export class World {
     while (!gone() && Object.values(jobs).some((j) => j.busy())) await new Promise((r) => setTimeout(r, 12)); if (gone()) return;
     const P = {}; for (const k in jobs) { P[k] = jobs[k].done(); await caughtUp(); if (gone()) return; }
     const B = { canvas: buffer(this.canvasData, [4, 4], true) }; if (this.solidData?.length) B.solids = buffer(this.solidData, [4, 4, 4, 4], true); if (this.skyData) B.sky = buffer(this.skyData, [4, 4, 1], true); if (this.spriteData) B.sprites = buffer(this.spriteData, [4, 4, 4], true, gl.DYNAMIC_DRAW);
-    // hang: another of the world's own pictures, by its name in files, into the slot of that name; most: its longest side; first: this is what shows of the world from across the hall, instead of the painting; the rest as for texture(). Gives back the texture, or nothing when the world was given up meanwhile.
-    this.P = P; this.B = B; await def.build?.(this, { gl, UNIT, texture, buffer, unpack: (blob, most) => ahead.take(blob, most), gone, addTexture: (u, t) => this.tex.push([u, t]), hang: async (slot, k, { most, ...o } = {}) => put(UNIT[slot], await ahead.take(files[k], most), o) });
+    // hang: another of the world's own pictures, by its name in files, into the slot of that name or number; most: its longest side; first: this is what shows of the world from across the hall, instead of the painting; the rest as for texture(). Gives back the texture, or nothing when the world was given up meanwhile.
+    this.P = P; this.B = B; await def.build?.(this, { gl, UNIT, texture, buffer, unpack: (blob, most) => ahead.take(blob, most), gone, addTexture: (u, t) => this.tex.push([u, t]), hang: async (slot, k, { most, ...o } = {}) => put(UNIT[slot] ?? slot, await ahead.take(files[k], most), o) });
   }
   // Nobody wants it there any more. True when all of it is, and can go now.
   #drop() { const { is, done, quit } = this.card; if (is === 'hanging') { this.card = { is: 'dropped', done }; quit(); } if (is === 'ready') this.card = OFF; return is === 'ready'; }

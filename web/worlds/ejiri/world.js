@@ -148,7 +148,7 @@ export default {
     const n = this.lay_(w, V.pos, s.posed && V.mode === 1), M = Math.round(quality.cells * .56), N = 2 * M + 2;
     w.use(P.limbs, V); triangles(B.ribbons); w.use(P.cards, V); cards(B.cards); w.use(P.built, V); triangles(B.built); w.use(P.traced, V, { uSeg: 6 }); cards(B.reeds, B.reeds.n, 14);
     w.use(P.sown, V, { uN: N }); [7, 6, 5, 4, 3, 3].forEach((seg, l) => { const R = 5 * 2 ** l; P.sown.tell({ uSeg: seg, uCell: R / M, uSpan: R, uLevel: l }); cards(null, N * N, 2 * seg + 2); });
-    if (!n) return; refill(B.sheets, s.sheets, n * 12); w.use(P.sheets, V); gl.bindVertexArray(B.sheets.a); gl.drawArraysInstanced(gl.TRIANGLES, 0, 192, n);
+    if (!n) return; refill(B.sheets, s.sheets, n * 12); w.use(P.sheets, V); triangles(B.sheets, 192, n);
     w.use(P.leaves, V, { uLeaf: s.shapeUV }); cards(null, 260); w.use(P.hat, V, { uHat: s.hatAt, uHatQ: s.hatQ }); triangles(null, 120);
   },
 

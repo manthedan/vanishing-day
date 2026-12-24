@@ -82,8 +82,8 @@ let empty = null; canvas.addEventListener('webglcontextlost', () => { empty = nu
 const array = (b) => gl.bindVertexArray(b ? b.a : empty ??= gl.createVertexArray());
 // Draw strokes: one for each row of b, or only for the first n, each a strip of so many corners. Without b (null) the shader makes them up from their numbers alone.
 export const cards = (b, n = b.n, corners = 4) => { array(b); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, corners, n); };
-// Draw the triangles of b, or n corners that the shader makes up: without anything, the one triangle that covers the screen.
-export const triangles = (b = null, n = b ? b.n : 3) => { if (!n) return; array(b); gl.drawArrays(gl.TRIANGLES, 0, n); };
+// Draw the triangles of b, or n corners that the shader makes up: without anything, the one triangle that covers the screen. copies: the same so many times, each with its own row of numbers.
+export const triangles = (b = null, n = b ? b.n : 3, copies = 0) => { if (!n) return; array(b); if (copies) gl.drawArraysInstanced(gl.TRIANGLES, 0, n, copies); else gl.drawArrays(gl.TRIANGLES, 0, n); };
 // Paint that lets through what is behind it, and leaves no depth. Afterwards the strokes are solid again.
 export const glaze = (own = gl.SRC_ALPHA, behind = gl.ONE_MINUS_SRC_ALPHA) => { gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(own, behind); gl.depthMask(false); };
 export const solid = () => { gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); };
