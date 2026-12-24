@@ -30,8 +30,8 @@ async function come(w) {
 while (hung.length && !await come(hung[0])) hung.shift(); if (!hung.length) fail('The paintings didn’t load. Reload the page to try again.');
 root.hang(hung); S.world = root;
 // The others come after it, nearest first. While the files of the first world are on their way the line is for them, and only the pictures just beside you come too; then one at a time, and four once that world is ready.
-function fetchRest() {
-  const is = (...how) => [...W.values()].some((w) => how.some((h) => w[h])), here = is('here', 'failed'), most = is('ready', 'failed') ? 4 : 1; while (coming.size && lines < most) { const w = [...coming].reduce((a, b) => (distance(b) < distance(a) ? b : a)); if (!here && distance(w) > 8) return; lines++; come(w).then(() => { lines--; fetchRest(); }); }
+function fetchRest(anyway = false) {
+  const is = (...how) => [...W.values()].some((w) => how.some((h) => w[h])), here = anyway || is('here', 'failed'), most = is('ready', 'failed') ? 4 : 1; while (coming.size && lines < most) { const w = [...coming].reduce((a, b) => (distance(b) < distance(a) ? b : a)); if (!here && distance(w) > 8) return; lines++; come(w).then(() => { lines--; fetchRest(); }); }
 }
 
 // Worlds load as you come near them, and the ones you left longest ago give their memory back.
@@ -118,7 +118,7 @@ const named = W.get(location.hash.slice(1)); if (named) before(named);
 await open();
 
 // For checking the picture from fixed spots, and for recording. Everything that is asked for here first waits until all pictures hang and all worlds know themselves.
-const all = async () => { while (coming.size || lines) { fetchRest(); await new Promise((r) => setTimeout(r, 20)); } await Promise.allSettled([...W.values()].map((w) => w.learn())); };
+const all = async () => { while (coming.size || lines) { fetchRest(true); await new Promise((r) => setTimeout(r, 20)); } await Promise.allSettled([...W.values()].map((w) => w.learn())); };
 window.portal = {
   S, scene, quality, worlds: W, place, walk, tourOf, step: (dt) => move(dt, { x: 0, z: 0, turn: 0 }), render: () => render(S),
   // Wait until a world (and everything around it) can be drawn.
