@@ -21,6 +21,8 @@ export async function open(session) {
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data); if (d.id) { const [ok, no] = asked.get(d.id); asked.delete(d.id); return d.error ? no(new Error(d.error.message)) : ok(d.result); }
     if (d.method === 'Target.attachedToTarget' && d.sessionId === sessionId) { const s = d.params.sessionId; workers.add(s); slow(s).then((x) => { browser.workersSlowed = x; }).finally(() => cmd('Runtime.runIfWaitingForDebugger', {}, s).catch(() => {})); } if (d.method === 'Target.detachedFromTarget') workers.delete(d.params.sessionId);
+    // A new page starts at full speed again, whatever was said before it: say it as soon as there is one.
+    if (d.method === 'Runtime.executionContextCreated' && d.sessionId === sessionId && set.slower) cmd('Emulation.setCPUThrottlingRate', { rate: set.slower }).catch(() => {});
     for (const f of heard) f(d);
   };
   const { targetInfos } = await send('Target.getTargets'), { targetId } = targetInfos.find((t) => t.type === 'page'); ({ sessionId } = await send('Target.attachToTarget', { targetId, flatten: true }));
