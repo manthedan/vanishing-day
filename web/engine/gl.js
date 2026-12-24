@@ -92,7 +92,8 @@ async function fit(i, most) {
 }
 // The browser unpacks beside the page, but whoever asked must then take over the whole picture, and in the page that stops the frame for up to 60 ms. So a helper asks, and hands it on as it is.
 // It may not be allowed, or die, or not know how; and one that keeps silent for PATIENCE is not waited for. The page then does it itself, that picture and all after it. So it does with the very first one, as the helper takes a moment to come.
-const PATIENCE = 10000, HELP = `const HOW = ${JSON.stringify(HOW)}, fit = ${fit}; onmessage = async ({ data: [n, blob, most] }) => { let i; try { i = await fit(await createImageBitmap(blob, HOW), most); } catch {} postMessage([n, i], i ? [i] : []); };`;
+// In Safari's engine a picture that is moved to the page can arrive before it is finished, and is then painted with holes or with parts of another picture: there the helper hands over a copy.
+const COPY = /^Apple/.test(navigator.vendor), PATIENCE = 10000, HELP = `const HOW = ${JSON.stringify(HOW)}, fit = ${fit}; onmessage = async ({ data: [n, blob, most] }) => { let i; try { i = await fit(await createImageBitmap(blob, HOW), most); } catch {} postMessage([n, i], i && ${!COPY} ? [i] : []); if (${COPY}) i?.close(); };`;
 let helper, count = 0; const asked = new Map(), answer = (n, i) => { const a = asked.get(n); if (!a) return i?.close(); asked.delete(n); clearTimeout(a.late); a.ok(i); };
 const dismiss = () => { helper?.terminate(); helper = null; for (const n of [...asked.keys()]) answer(n); };
 function help(blob, most) {
