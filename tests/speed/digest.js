@@ -14,7 +14,7 @@
       else if (Array.isArray(v)) { out.push(`${v.length}[`); for (const x of v) lay(x, seen, out, code); out.push(']'); } else { out.push(`${sort(v)}{`); for (const k of Object.keys(v).sort()) { out.push(`${k}:`); lay(v[k], seen, out, code); } out.push('}'); } }
     return { out, code };
   }
-  const SKIP = new Set(['name', 'def', 'more', 'learned', 'D', 'base', 'kids', 'parent', 'pose', 'loading', 'card', 'time', 'B', 'P', 'tex', 'files', 'state', 'laid', 'brush']);
+  const SKIP = new Set(['name', 'def', 'more', 'learned', 'D', 'base', 'kids', 'parent', 'pose', 'loading', 'card', 'time', 'B', 'P', 'tex', 'files', 'state', 'laid', 'brush', 'brought', 'on', 'read', 'all', 'here']);
   async function left(w) { const o = {}, put = async (k, v) => { const { out, code } = lay(v); if (out.length) o[k] = await sum(out); if (code.length) o[`(code) ${k}`] = await sum(code); }; for (const k of Object.keys(w)) if (!SKIP.has(k)) await put(k, w[k]); for (const k of Object.keys(w.state)) await put(`state.${k}`, w.state[k]); return o; }
 
   async function card(g, before) {

@@ -74,13 +74,27 @@ export function strokes(raw) {
   const n = raw.byteLength / 16, h = new Uint16Array(raw), b = new Uint8Array(raw), z = new Uint32Array(raw), c = new Float32Array(n * 8);
   for (let i = 0; i < n; i++) { const o = i * 8; c[o] = h[o] / 10; c[o + 1] = h[o + 1] / 10; c[o + 2] = h[o + 2] / 1000; c[o + 3] = h[o + 3] / 10; c[o + 4] = h[o + 4] / 10; c[o + 5] = z[i * 4 + 3] / 100; c[o + 6] = b[i * 16 + 10]; c[o + 7] = b[i * 16 + 11]; } return c;
 }
+// Lets so many jobs work at a time, in the order they came.
+export const gate = (n) => { const wait = []; return async (job) => { if (n) n--; else await new Promise((r) => wait.push(r)); try { return await job(); } finally { if (wait.length) wait.shift()(); else n++; } }; };
 // Pictures stay packed (as blobs) and are unpacked, off the main thread, only when the graphics card needs them.
-// most: the longest side wanted; bigger pictures are halved until they fit. Never larger than the card takes: it would refuse the picture without a word, and leave its place black.
-export async function unpack(blob, most = 0) {
-  most = Math.min(most || Infinity, gl.getParameter(gl.MAX_TEXTURE_SIZE) || Infinity);
-  const how = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
-  try { const i = await createImageBitmap(blob, how); let k = 1; while (Math.max(i.width, i.height) * k > most) k /= 2; if (k === 1) return i; const s = await createImageBitmap(i, { ...how, resizeWidth: Math.round(i.width * k), resizeHeight: Math.round(i.height * k), resizeQuality: 'high' }); i.close(); return s; }
+const HOW = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+async function unpacked(blob) {
+  try { return await createImageBitmap(blob, HOW); }
   catch { const u = URL.createObjectURL(blob); try { return await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('picture')); i.src = u; }); } finally { URL.revokeObjectURL(u); } }
+}
+// most: the longest side wanted; bigger pictures are halved until they fit. Never larger than the card takes: it would refuse the picture without a word, and leave its place black.
+async function fit(i, most = 0) {
+  most = Math.min(most || Infinity, gl.getParameter(gl.MAX_TEXTURE_SIZE) || Infinity); let k = 1; while (Math.max(i.width, i.height) * k > most) k /= 2; if (k === 1) return i;
+  try { const s = await createImageBitmap(i, { ...HOW, resizeWidth: Math.round(i.width * k), resizeHeight: Math.round(i.height * k), resizeQuality: 'high' }); i.close?.(); return s; } catch { return i; }
+}
+export const unpack = async (blob, most) => fit(await unpacked(blob), most);
+// Pictures that will be asked for soon, unpacked meanwhile: never more than so many that nobody has taken yet. One that is wanted before its turn is unpacked at once.
+export class Ahead {
+  constructor(most) { this.most = most; this.wait = []; this.have = new Map(); }
+  add(...blobs) { this.wait.push(...blobs); this.#more(); }
+  #more() { while (this.have.size < this.most && this.wait.length) { const b = this.wait.shift(), i = unpacked(b); i.catch(() => {}); this.have.set(b, i); } }
+  async take(blob, most) { const i = this.have.get(blob) ?? unpacked(blob); this.have.delete(blob); this.wait = this.wait.filter((b) => b !== blob); this.#more(); return fit(await i, most); }
+  end() { this.wait = []; for (const i of this.have.values()) i.then((i) => i.close?.(), () => {}); this.have.clear(); }
 }
 // Sky strokes all lie at the same depth, so the one painted later covers the one before. This puts rows of numbers (n to a row) in the order of key(row number, where it starts).
 export function inOrder(rows, key, n = 9) {

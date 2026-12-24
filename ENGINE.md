@@ -61,7 +61,7 @@ The slow steps are cached in `build/cache`, so a rerun with unchanged labels tak
 
 ## museum.js
 
-What the hall must know of a picture before its world has come. The hall opens with this and `flat.jpg` alone; the world's own module and its other files follow when you come near. Until then a world knows only its `frame` and `about` (`w.def`); `await w.learn()` brings the rest, and `w.load()` does so by itself. The first name in `hall` is the picture visitors start in front of: the lines at the top of `index.html` ask for its files before there is any code, so change them with it.
+What the hall must know of a picture before its world has come. The hall opens with this and `flat.jpg` alone; the world's own module and its other files follow when you come near. Until then a world knows only its `frame` and `about` (`w.def`); `await w.learn()` brings the rest, and `w.build()` does so by itself, fetches the files, runs `setup()` and `solids()` and puts everything on the card, all at the same time. The first name in `hall` is the picture visitors start in front of: the lines at the top of `index.html` ask for its files before there is any code, so change them with it.
 
 ```js
 export const pictures = {
@@ -128,9 +128,8 @@ How much of a world is on the graphics card (`w.card` in world.js; `w.ready`, `w
 stateDiagram-v2
     [*] --> off
     off --> hanging: build()
-    off --> failed: its files can't be had
     hanging --> ready: all of it is there
-    hanging --> failed: it can't be built
+    hanging --> failed: its files can't be had, or it can't be built
     hanging --> off: the card went
     hanging --> dropped: free(), stop()
     dropped --> off: it has stopped, and given everything back

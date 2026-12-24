@@ -1,5 +1,5 @@
 // A painted world: loads its files, keeps its buffers, and draws itself for any camera.
-import { gl, canvas, UNIT, compile, texture, textureInSteps, buffer, file, numbers, strokes, unpack, json, pixelsInSteps, inOrder, dims, clamp, mix, random, breathe } from './gl.js';
+import { gl, canvas, UNIT, compile, texture, textureInSteps, buffer, file, numbers, strokes, unpack, Ahead, gate, json, pixelsInSteps, inOrder, dims, clamp, mix, random, breathe } from './gl.js';
 import * as sh from './shaders.js';
 import { Brush, packTint } from './brush.js';
 let empty = null; canvas.addEventListener('webglcontextlost', () => { empty = null; });
@@ -17,6 +17,8 @@ export function layStrokes(u, b) { if (!u.uPart) return quads(b); gl.uniform1i(u
 // card: how much of a world is on the graphics card. Only one of these at a time, and what goes with it only then:
 // off (nothing), hanging (on its way; done: when that ends), dropped (given up on its way: stops at its next pause and gives back what it made; done), ready (all of it), failed (nothing; why).
 const OFF = { is: 'off' }, READY = { is: 'ready' };
+// The two biggest pictures of a world. Only the card needs them, so nothing else waits until they have come.
+const BIG = new Set(['paint', 'atlas']);
 
 export class World {
   // def: the default export of worlds/<name>/world.js, see ENGINE.md; or only what museum.js says of it, and then more() fetches the rest.
@@ -26,17 +28,24 @@ export class World {
   height(x, z) { return this.def.height?.(x, z) ?? 0; }
   // How high the visitor's eye is above the ground at (x, z): the painter's height at the frame, coming down to 1.6 further in.
   eye(x, z) { const { D, def } = this; if (def.eye) return def.eye(x, z); if (D.K === 1) return 1.6; const t = clamp((z - D.ZC) / (D.ZC * 2.5), 0, 1), u = z < D.ZC ? 0 : t * t * (3 - 2 * t); return mix(D.EYE, 1.6, u); }
-  load(tick = () => {}) {
+  // Ask for its files, three at a time: first what the strokes are laid from, last the big pictures. on: a promise for each. all: for all of them. here: they have come.
+  bring(tick = () => {}) {
+    return this.brought ??= (async () => {
+      await this.learn(); const F = { paint: 'painting.jpg', atlas: 'strokes.webp', sky: 'sky.webp', ground: 'ground.webp', canvas: 'canvas.bin', scene: 'scene.json', ...this.def.files }, late = ([k, f]) => (k === 'scene' ? 0 : /\.(bin|json)$/.test(f) ? 1 : BIG.has(k) ? 3 : 2);
+      const list = Object.entries(F).filter(([, f]) => f).sort((a, b) => late(a) - late(b)), line = gate(3); let done = 0; this.files = {}; this.on = {}; this.read = new Set();
+      for (const [k, f] of list) this.on[k] = line(async () => { this.files[k] = await (f.endsWith('.json') ? json : f.endsWith('.bin') ? numbers : file)(this.base + f); tick(++done / list.length); });
+      this.all = Promise.all(Object.values(this.on)).then(() => { this.here = true; }); this.all.catch(() => {});
+    })();
+  }
+  load(tick) {
     return this.loading ??= (async () => {
-      await this.learn(); const F = { paint: 'painting.jpg', atlas: 'strokes.webp', sky: 'sky.webp', ground: 'ground.webp', canvas: 'canvas.bin', scene: 'scene.json', ...this.def.files }, list = Object.entries(F).filter(([, f]) => f); let done = 0;
-      this.files = Object.fromEntries(await Promise.all(list.map(async ([k, f]) => { const v = await (f.endsWith('.json') ? json : f.endsWith('.bin') ? numbers : file)(this.base + f); tick(++done / list.length); return [k, v]; })));
-      await this.prepare(); await this.def.setup?.(this);
+      await this.bring(tick); await Promise.all([this.on.scene, this.on.canvas]); await this.prepare(); await Promise.all(Object.keys(this.on).filter((k) => !BIG.has(k)).map((k) => this.on[k])); await this.def.setup?.(this);
       if (this.def.solids || this.scene.behind) { const b = this.brush = new Brush(this.scene.atlas, { hidden: (p, L) => this.hidden(p, L) }); await this.layBehind(b); const job = this.def.solids?.(b, this); if (job?.next) while (!job.next().done) await breathe(); this.solidData = b.data; this.brush = null; }
-      this.laid = true; return this;
-    })().catch((e) => { this.card = { is: 'failed', why: e }; console.error('world', this.name, e); throw e; });
+      await this.all; this.laid = true; return this;
+    })().catch((e) => { console.error('world', this.name, e); throw e; });
   }
   // The pixels of one of this world's pictures, for reading in setup().
-  async pixels(name) { const i = await unpack(this.files[name]), p = await pixelsInSteps(i); i.close?.(); return p; }
+  async pixels(name) { this.read.add(name); await this.on[name]; const i = await unpack(this.files[name]), p = await pixelsInSteps(i); i.close?.(); return p; }
   async prepare() {
     const { D } = this, S = this.scene = this.files.scene, raw = this.files.canvas; this.canvasData = strokes(raw); await breathe();
     // nearest paint the painter saw in each direction, for deciding what was hidden from E
@@ -47,7 +56,7 @@ export class World {
     }
     this.files.canvas = null; await breathe();
     if (S.atlas) { const [AW, AH] = S.atlas.size, t = this.tab = new Float32Array(512 * 2 * 4); if (S.atlas.strokes.length > 512) throw new Error('at most 512 strokes in a library'); S.atlas.strokes.forEach(([x, y, w, h, r, g2, b], i) => { t.set([(x + .5) / AW, (y + .5) / AH, (w - 1) / AW, (h - 1) / AH], i * 4); t.set([r / 255, g2 / 255, b / 255, AH / AW], (512 + i) * 4); }); }
-    if (this.files.sky && this.def.sky !== false) this.skyData = await this.makeSky(this.def.sky ?? {});
+    await this.on.sky; if (this.files.sky && this.def.sky !== false) this.skyData = await this.makeSky(this.def.sky ?? {});
   }
   // paint.py's behind(): what is hidden behind the things in front, so that no hole opens when the visitor walks round them.
   async layBehind(b) {
@@ -80,34 +89,49 @@ export class World {
   get ready() { return this.card.is === 'ready'; }
   get building() { return !!this.card.done; }
   get failed() { return this.card.why; }
-  // Put everything on the graphics card, a piece at a time. True once the world is ready, false when it was given up on the way; then, or when it can't be built, nothing of it stays on the card.
+  // Load it and put everything on the graphics card, a piece at a time. True once the world is ready, false when it was given up on the way; then, or when it can't be built, nothing of it stays on the card.
   // One build at a time: when one was dropped and the world is wanted again, the next one waits for it to end, so that two never work on the same world.
   build() {
     const { is, done } = this.card; if (is === 'ready') return Promise.resolve(true); if (is === 'hanging') return done;
-    const me = this.card = { is: 'hanging' }; return me.done = Promise.resolve(done).then(() => this.#build(me));
+    const me = this.card = { is: 'hanging' }; me.over = new Promise((r) => { me.quit = r; }); return me.done = Promise.resolve(done).then(() => this.#build(me));
   }
   async #build(me) {
-    const gone = () => this.card !== me || gl.isContextLost(), jobs = {}; let end = OFF;
-    try { if (!gone()) await this.#hang(jobs, gone); if (!gone()) end = READY; } catch (why) { if (!gone()) end = { is: 'failed', why }; }
+    const gone = () => this.card !== me || gl.isContextLost(), jobs = {}, ahead = new Ahead(hand ? 0 : 3); let end = OFF, tasks = [];
+    try { if (!gone()) await this.#hang({ jobs, ahead, gone, over: me.over, tasks }); if (!gone()) end = READY; } catch (why) { if (!gone()) end = { is: 'failed', why }; }
+    ahead.end(); me.quit(); await Promise.allSettled(tasks);
     if (this.card.done === me.done) this.card = end;                       // not if the next build is waiting already
     if (end !== READY) { for (const k in jobs) jobs[k].drop(); this.#clear(); } if (end.why) throw end.why; return end === READY;
   }
-  async #hang(jobs, gone) {
-    const { D, def, files, scene } = this, R = scene.atlas?.ranges;
-    const T = async (u, k, o) => { if (!files[k] || gone()) return; const i = await unpack(files[k], hand && (k === 'paint' || k === 'atlas') ? 2048 : 0); if (gone()) return; await breathe(1); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); const t = await textureInSteps(i, o); i.close?.(); if (gone()) return gl.deleteTexture(t); this.tex.push([u, t]); };
-    const text = { bg: def.background?.(D, def, sh) ?? sh.background(D, def), canvas: sh.canvasStrokes(D, def) };
-    if (def.lay) text.ground = sh.groundStrokes(D, def, R); if (this.solidData?.length) text.solids = sh.solidStrokes(D, def);
-    if (this.skyData) text.sky = sh.skyStrokes(D, def); if (this.spriteData) text.sprites = sh.sprites(D, def);
-    Object.assign(text, def.programs?.(D, def, sh, R));                      // a world may bring its own instead of one of these: compile only what will be used
-    for (const k in text) jobs[k] = compile(text[k], k);
-    await T(UNIT.uPaint, 'paint'); await T(UNIT.uAtlas, 'atlas'); await T(UNIT.uSprites, 'sprites'); await T(UNIT.uSky, 'sky', { mips: false, wrapX: gl.REPEAT }); await T(UNIT.uGround, 'ground', { mips: false }); if (gone()) return; if (this.tab) this.tex.push([UNIT.uTab, texture(this.tab, { data: [512, 2] })]);
+  // While the strokes are being laid (load() has the main thread for that), the pictures are unpacked and put on the card and the shaders are compiled: none of these needs the others.
+  async #hang({ jobs, ahead, gone, over, tasks }) {
+    const wait = (p) => Promise.race([p, over]), laid = this.load(); laid.catch(() => {}); await wait(this.bring()); if (gone()) return; const { D, def, files, on } = this;
+    const PICTURES = [[UNIT.uPaint, 'paint'], [UNIT.uAtlas, 'atlas'], [UNIT.uSprites, 'sprites'], [UNIT.uSky, 'sky', { mips: false, wrapX: gl.REPEAT }], [UNIT.uGround, 'ground', { mips: false }]].filter(([, k]) => on[k]), room = gate(hand ? 1 : 3), pen = gate(1);      // on a phone never more than one unpacked at a time, as they are big
+    const T = async (u, k, o) => {
+      await wait(on[k]); if (gone()) return; await room(async () => {
+        if (gone()) return; const i = await unpack(files[k], hand && BIG.has(k) ? 2048 : 0); await pen(async () => {
+          if (gone()) return i.close?.(); await breathe(1); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+          const t = await textureInSteps(i, o); i.close?.(); if (gone()) return gl.deleteTexture(t); this.tex.push([u, t]);
+        });
+      });
+    };
+    tasks.push(...PICTURES.map((p) => T(...p))); for (const t of tasks) t.catch(() => {});
+    const texts = (solids, sky, sprites) => {
+      const R = files.scene.atlas?.ranges, text = { bg: def.background?.(D, def, sh) ?? sh.background(D, def), canvas: sh.canvasStrokes(D, def) };
+      if (def.lay) text.ground = sh.groundStrokes(D, def, R); if (solids) text.solids = sh.solidStrokes(D, def); if (sky) text.sky = sh.skyStrokes(D, def); if (sprites) text.sprites = sh.sprites(D, def);
+      return Object.assign(text, def.programs?.(D, def, sh, R));                      // a world may bring its own instead of one of these: compile only what will be used
+    };
+    // What the shaders will most likely say; once the strokes are laid it is certain, and what turned out differently is compiled again.
+    await wait(on.scene); if (gone()) return; let text = {}; try { text = texts(def.solids || files.scene.behind, on.sky && def.sky !== false, on.sprites); } catch { /* it needs what setup() finds out */ } for (const k in text) { jobs[k] = compile(text[k], k); await breathe(3); if (gone()) return; }
+    await wait(laid); if (gone()) return; const own = Object.keys(def.files ?? {}).filter((k) => on[k] && !this.read.has(k) && !PICTURES.some((p) => p[1] === k) && /\.(jpg|webp)$/.test(def.files[k])); ahead.add(...own.map((k) => files[k]));
+    const sure = texts(this.solidData?.length, this.skyData, this.spriteData); for (const k in jobs) if (!sure[k] || sure[k].join() !== text[k].join()) { jobs[k].drop(); delete jobs[k]; } for (const k in sure) jobs[k] ??= compile(sure[k], k);
+    await Promise.all(tasks); if (gone()) return; this.tex = PICTURES.flatMap(([u]) => this.tex.filter((t) => t[0] === u)); if (this.tab) this.tex.push([UNIT.uTab, texture(this.tab, { data: [512, 2] })]);
     while (!gone() && Object.values(jobs).some((j) => j.busy())) await new Promise((r) => setTimeout(r, 12)); if (gone()) return;
     const P = {}; for (const k in jobs) P[k] = jobs[k].done(); await breathe(1); if (gone()) return;
     const B = { canvas: buffer(this.canvasData, [4, 4], true) }; if (this.solidData?.length) B.solids = buffer(this.solidData, [4, 4, 4, 4], true); if (this.skyData) B.sky = buffer(this.skyData, [4, 4, 1], true); if (this.spriteData) B.sprites = buffer(this.spriteData, [4, 4, 4], true, gl.DYNAMIC_DRAW);
-    this.P = P; this.B = B; await def.build?.(this, { gl, UNIT, texture, buffer, unpack, gone, addTexture: (u, t) => this.tex.push([u, t]) });
+    this.P = P; this.B = B; await def.build?.(this, { gl, UNIT, texture, buffer, unpack: (blob, most) => ahead.take(blob, most), gone, addTexture: (u, t) => this.tex.push([u, t]) });
   }
   // Nobody wants it there any more. True when all of it is, and can go now.
-  #drop() { const { is, done } = this.card; if (is === 'hanging') this.card = { is: 'dropped', done }; if (is === 'ready') this.card = OFF; return is === 'ready'; }
+  #drop() { const { is, done, quit } = this.card; if (is === 'hanging') { this.card = { is: 'dropped', done }; quit(); } if (is === 'ready') this.card = OFF; return is === 'ready'; }
   // The card has gone, and whatever was on it. Resolves once nothing works on this world any more.
   stop() { const { done } = this.card; if (this.#drop()) this.#forget(); return done; }
   // Give the card's memory back. load() has kept the files, so build() can hang it again quickly. While a build is at work, what it has made stays with it until it stops.
