@@ -4,7 +4,7 @@ import { p, S, move, rand, round } from '/_bugs/kit.js';
 const DT = 1 / 60, TELL = {
   glow: (w) => w.state.flash,                                             // how bright the lightning is, 0..1
   tiger: (w) => { const c = w.state.cat; return { up: c.up, leaps: c.mode === 'leap', home: c.at < 0 }; },
-  cat: (w) => { const c = w.state.cat.inner; return { at: c.at, sits: c.sit > .9 }; },
+  cat: (w) => { const c = w.state.cat.inner; return { at: c.at, does: c.does.is, sits: c.sit > .9, home: c.guided }; },
   landed: (w, x, z) => { const n = w.def.lay_(w, [x, w.height(x, z) + 1.6, z], false), out = w.state.sheets; let k = 0; for (let i = 0; i < n; i++) if (out[i * 12 + 10] >= 0) k++; return k; },      // how many of the views have come down, or are coming
 };
 // Somebody at (x, z), looking along yaw a.
@@ -18,6 +18,16 @@ const STORIES = {
   garden: {
     // It trots off from whoever comes closer than 1.45 m, also when it has been chased all the way home.
     'the cat sits with nobody at its side'(w, { seed }) { const r = rand(seed); let near = 0; start(w); return chase(w, 400, (i) => { const { at } = TELL.cat(w); return i % 1200 < 900 ? at : [(r() * 2 - 1) * 5, 5 + r() * 20]; }, (t) => { const { at, sits } = TELL.cat(w), d = Math.hypot(at[0] - S.x, at[1] - S.z); near = sits && d < 1.4 ? near + DT : 0; return near > 1 && `for a second the cat has been sitting ${d.toFixed(2)} m from you, ${t.toFixed(0)} s into the garden`; }); },
+    // Whatever it was doing: from 1.45 m it flees, beyond 3.4 m it no longer does, and in between it goes on as it was, so that it doesn't waver when you do.
+    'the cat flees when you are near, until you are far'(w) {
+      for (const end of [false, true]) for (const was of ['going', 'sitting', 'fleeing']) for (const d of [.5, 1.4, 1.449, 1.451, 1.5, 2.6, 3.3, 3.399, 3.401, 3.5, 8]) {
+        const by = (m) => { const [x, z] = TELL.cat(w).at; return me(w, x + m, z); }; start(w); if (end) stay(w, 1, me(w, 0, 30)); for (let i = 0; i < 2 / DT; i++) w.step(DT, by(1));      // away from its door
+        for (let i = 0; TELL.cat(w).does !== was; i++) { if (i > 60 / DT) return `after a minute it is still not ${was}`; w.step(DT, by(was === 'fleeing' ? 1 : 5)); }
+        w.step(DT, by(d)); const { does } = TELL.cat(w), flees = d < 1.45 || (d < 3.4 && was === 'fleeing'); if ((does === 'fleeing') !== flees) return `${was}, ${end ? 'after you have seen the far end, ' : ''}and then you are ${d} m away: it is ${does}`;
+      }
+    },
+    // Wherever you stand still. It goes from place to place; once you have seen the far end it goes home, and stays there.
+    'the cat never gets stuck'(w) { for (const x of [-5, 0, 5]) for (const z of [6, 14, 22, 30]) { start(w); const who = me(w, x, z), step = 2 * DT; let was = '', since = 0; for (let t = 0; t < 90; t += step) { w.step(step, who); const { does, home } = TELL.cat(w); if (does !== was) { was = does; since = t; } if (t - since > 30 && !(home && does === 'sitting')) return `you stand still at ${x}, ${z}, and for half a minute it has been ${does}${home ? ' on its way home' : ''}`; } if (TELL.cat(w).home && (was !== 'sitting' || Math.hypot(TELL.cat(w).at[0] + .95, TELL.cat(w).at[1] - 4.98) > .6)) return `you stand still at ${x}, ${z}, have seen the far end, and after a minute and a half it isn't at its door`; } },
   },
   jungle: {
     // Out over the frame during a flash, and in again a little later: the light always comes up softly, in half a second.
