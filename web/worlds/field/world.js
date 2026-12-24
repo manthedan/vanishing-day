@@ -3,7 +3,7 @@ import { clamp, mix, ease, random } from '../../engine/gl.js';
 import { pictures } from '../../museum.js';
 const X0 = -64, Z0 = -44, EXT = 128;                                   // the ground map covers this square, in metres
 const map = `
-vec2 mapAt(vec2 xz) { return (xz - vec2(${X0}., ${Z0}.)) / ${EXT}.; }   // ground.png, top half: signed distance to a path, path direction. Bottom half: grass on the path, bushes, grass
+vec2 mapAt(vec2 xz) { return (xz - vec2(${X0}., ${Z0}.)) / ${EXT}.; }   // ground.webp, top half: signed distance to a path, path direction. Bottom half: grass on the path, bushes, grass
 `;
 const height = (x, z) => { const r = Math.hypot(x, z); return 3 * ease(26, 96, r) + .55 * clamp((r - 14) / 30, 0, 1) * Math.sin(x * .09 + 1.3) * Math.sin(z * .07 + .4); };
 

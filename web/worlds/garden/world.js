@@ -6,7 +6,7 @@ import { makeCat } from './cat.js';
 import { pictures } from '../../museum.js';
 
 const SPOT = { x: .1, z: 4.75, yaw: .262, eye: 2 };                       // where the first version lines up with the garden
-// The garden's plan (ground.png, three squares on top of each other). 1: how far inside the bed, how far inside the sand walk, shade. 2: which way the brush went. 3: colour
+// The garden's plan (ground.webp, three squares on top of each other). 1: how far inside the bed, how far inside the sand walk, shade. 2: which way the brush went. 3: colour
 const MAP = `
 uniform float uCool;
 vec2 mapAt(vec2 xz) { return (xz - vec2(-30., -20.)) / 72.; }

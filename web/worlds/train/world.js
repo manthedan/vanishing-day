@@ -16,7 +16,7 @@ const sound = { wind: .55, rain: .8, water: .5, leaves: 0 };
 export default {
   ...pictures.train,
   skyish: 0, reach: 260, rings: 9, cover: 1, full: 20, lift: 0,
-  files: { ground: null, sprites: 'sprites.webp', veils: 'veils.webp', engine: 'engine.webp', engineRows: 'engine.json', dusk: 'dusk.png', tem: 'temeraire.jpg', temRows: 'temeraire.png' },
+  files: { ground: null, sprites: 'sprites.webp', veils: 'veils.webp', engine: 'engine.webp', engineRows: 'engine.json', dusk: 'dusk.webp', tem: 'temeraire.jpg', temRows: 'temeraire.webp' },
   terrain: at.terrain, height: (x, z) => at.level(x, z, low), eye: (x, z) => at.eyeUp(x, z) + shake, sound, light: [1, .97, .88],
   sway: 'float swayOf(float kind, vec3 X) { return 0.; }', fade: 'vec2 fadeOf(float kind) { return kind == 7. ? vec2(.5, .9) : kind > 9.5 && kind < 13.5 ? vec2(.16, .42) : vec2(.24, .54); }',
   tone: at.land + `vec3 tone(vec3 X) {

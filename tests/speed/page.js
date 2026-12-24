@@ -13,7 +13,7 @@
   const wait = (ms = 0) => new Promise((r) => setTimeout(r, ms)), frames = () => new Promise(requestAnimationFrame);
   // One world from nothing to being hung, while the hall is drawn as always. Its files come over the wire (or out of the browser's own store).
   speed.world = async (name) => {
-    const p = portal, w = p.worlds.get(name), v = new w.constructor(w.name, w.def); v.parent = w.parent; v.pose = w.pose; v.kids = w.kids; let on = true; const gaps = []; await wait(100); let t1 = now();
+    const p = portal, w = p.worlds.get(name), v = new w.constructor(w.name, w.def); v.parent = w.parent; v.pose = w.pose; v.kids = w.kids; v.thumb = w.thumb; let on = true; const gaps = []; await wait(100); let t1 = now();
     (function draw() { const t = now(); gaps.push(t - t1); t1 = t; if (on) { requestAnimationFrame(draw); p.render(); } })(); gaps.length = 0;
     const t0 = now(); let laid = 0; const load = v.load().then(() => { laid = now() - t0; }); if (v.hang) await v.hang(); else { await load; await v.build(); } await load; const ready = now() - t0; await frames(); on = false; if (!v.ready) throw new Error(`${name} never got ready`); v.free(); return { load: laid, build: ready - laid, ready, ...speed.smooth(gaps) };
   };

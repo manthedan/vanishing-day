@@ -14,7 +14,7 @@ import { pack } from './toys.mjs';
 
 const HERE = import.meta.dirname, ROOT = path.join(HERE, '../..'), WORLD = 'engine/world.js', SCENE = 'engine/scene.js', VISITOR = 'engine/visitor.js', GL = 'engine/gl.js', MAIN = 'main.js';
 // Numbers in the first bytes of a picture.
-const png = (at, more) => (b) => { b.writeUInt32BE(b.readUInt32BE(at) + more, at); return b; }, json = (f) => (b) => { const s = JSON.parse(b); f(s); return Buffer.from(JSON.stringify(s)); };
+const taller = (more) => (b) => { b.writeUInt32LE(b.readUInt32LE(21) + (more << 14), 21); return b; }, json = (f) => (b) => { const s = JSON.parse(b); f(s); return Buffer.from(JSON.stringify(s)); };
 // [family, the law, what is taken out: [file, text, what stands there instead] or [file, bytes => bytes], ..., where the page has to look (world, case)]
 export const WITNESSES = [
   ['life', 'no error on the page', [MAIN, 'if (ready) { move(dt, want());', 'if (S.world.hung !== false) { move(dt, want());']],
@@ -55,12 +55,13 @@ export const WITNESSES = [
   ['files', 'index.html asks beforehand for the code it takes to open', ['index.html', '<link rel="modulepreload" href="engine/frame.js">', '']],
   ['files', 'index.html asks beforehand for the first picture', ['index.html', "fetch('worlds/field/flat.jpg')", "fetch('worlds/sun/flat.jpg')"]],
   ['files', 'every file a world names is there', ['worlds/jatte/world.js', "figures: 'figures.webp'", "figures: 'figure.webp'"]],
+  ['files', 'what a build wrote is packed', ['worlds/jatte/bathers.bin', () => Buffer.alloc(14)]],
   ['files', 'the picture has the shape of its frame', ['worlds/sun/flat.jpg', (b, file) => file('worlds/shower/flat.jpg')]],
   ['files', 'the frame in museum.js is the one the picture was measured in', ['museum.js', 'HOR: 358', 'HOR: 361']],
   ['files', 'the library of strokes has the size it says', ['worlds/sun/scene.json', json((s) => { s.atlas.size[0]++; })]],
   ['files', 'every stroke of the canvas lies in the picture, in front of the painter', ['worlds/shower/canvas.bin.json', () => Buffer.from(pack([[800, 800, 0, 90, 20, 0, 1, 1]]))]],
   ['files', 'every stroke of the canvas lies in the picture', ['worlds/shower/canvas.bin.json', () => Buffer.from(pack([[800, 800, 0, 90, 20, 900, 1, 1], [800, 800, 0, 90, 20, 900, 1, 0]]))]],
-  ['files', 'the sky is twice half as high as it is wide', ['worlds/train/sky.png', png(20, 1)]],
+  ['files', 'the sky is twice half as high as it is wide', ['worlds/train/sky.webp', taller(1)]],
   ['files', 'no more than four pictures stand in a world', ['museum.js', "  field: [{ world: 'garden'", "  field: [...['sun', 'murnau', 'winter'].map((world, i) => ({ world, at: [40 + 9 * i, 40], yaw: 0 })), { world: 'garden'"]],
   ['files', 'packed numbers are whole', ['worlds/jatte/bathers.bin.json', (b) => Buffer.from(JSON.stringify(JSON.parse(b).slice(0, -4)))]],
   ['files', 'packed numbers are whole', ['worlds/shower/canvas.bin.json', () => Buffer.from(pack([[800, 800, 0, 90, 20, 900, 1, 1]], 8))]],
@@ -136,7 +137,7 @@ const page = (family, over, world, one) => new Promise((ok) => execFile('node', 
 const list = WITNESSES.filter(([f, law]) => (!asked.length || asked.includes(f)) && law.includes(o.law)), still = []; for (const [family, law, ...rest] of list) {
   const edits = rest.filter(Array.isArray), [world, one] = rest.filter((q) => !Array.isArray(q)), over = await mkdtemp(path.join(os.tmpdir(), 'museum-witness-')), web = (f) => path.join(ROOT, 'web', f), done = new Map(), t = performance.now();
   try {
-    for (const [f, from, to] of edits) { const b = done.get(f) ?? await readFile(web(f)); if (typeof from === 'function') { done.set(f, await from(b, (g) => readFile(web(g)))); continue; } const s = b.toString(), n = s.split(from).length - 1; if (n !== 1) throw new Error(`${f} has ${n} times: ${from}`); done.set(f, Buffer.from(s.replace(from, () => to))); }
+    for (const [f, from, to] of edits) { const b = done.get(f) ?? await readFile(web(f)).catch((e) => { if (typeof from === 'function') return null; throw e; }); if (typeof from === 'function') { done.set(f, await from(b, (g) => readFile(web(g)))); continue; } const s = b.toString(), n = s.split(from).length - 1; if (n !== 1) throw new Error(`${f} has ${n} times: ${from}`); done.set(f, Buffer.from(s.replace(from, () => to))); }
     for (const [f, b] of done) { await mkdir(path.dirname(path.join(over, f)), { recursive: true }); await writeFile(path.join(over, f), b); }
     let hit, also = []; if (BENCH.includes(family)) { const { failures } = await run(path.join(HERE, 'bench', family + '.mjs'), { over, small: false }); hit = failures.find((q) => q.law.startsWith(law)); if (hit) hit = `${hit.count} cases, ${hit.what}`; also = failures.map((q) => q.law); }
     else { const out = await page(family, over, world, one); also = out.split('\n').filter((l) => /^ {7}(?!again: |picture: )/.test(l)).map((l) => l.trim()); hit = also.find((l) => l.includes(law)); if (!also.length) also = [out.trim().split('\n').at(-1)]; }

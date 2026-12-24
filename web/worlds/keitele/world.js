@@ -6,7 +6,7 @@ import { emptyArray, layStrokes } from '../../engine/world.js';
 import { pictures } from '../../museum.js';
 const { abs, sin, cos, hypot, exp, PI, min, max, floor, atan2, sqrt } = Math, TAU = 2 * PI, f = (v) => (Number.isInteger(v) ? v + '.' : String(v));
 const STRETCH = 2.5, WIDE = .86;                                       // reflections are 2.5 times as long as the things (measured on the island); the mirror sees a little wider than the eye
-const NEAR = [-48, 0, 96, 4], FAR = [-280, -10, 560, 16];              // ground.png: two maps of the ribbons. x0, z0, size, metres spanned by the distance
+const NEAR = [-48, 0, 96, 4], FAR = [-280, -10, 560, 16];              // ground.webp: two maps of the ribbons. x0, z0, size, metres spanned by the distance
 const SKERRIES = [[-30, 30, 3, 1.9], [30, 44, 2.6, 2.2], [62, 120, 7, 4], [-84, 150, 9, 5], [120, 250, 10, 6], [-40, 330, 8, 5]];
 
 // ---------- the lie of the land: how far inland a point is (minus: out on the water), the same in GLSL and here ----------

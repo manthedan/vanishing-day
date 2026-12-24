@@ -1,5 +1,5 @@
 // What Python wrote and what the page reads: sizes, shapes, packed numbers and colours, for every world, from the real files.
-import { closeSync, existsSync, openSync, readFileSync, readSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync } from 'node:fs';
 import path from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { Page, ROOT } from '../museum.mjs';
@@ -32,17 +32,18 @@ const LAWS = {
 export default {
   says: 'what the build wrote is what the page reads: every file there, every size and frame as it says, packed numbers and colours the same after unpacking, whichever way the browser does it',
   async *cases(r, all) {
-    yield { first: true }; const p = await page(null); for (const n of p.worlds.keys()) { for (const law of Object.keys(LAWS)) yield { world: n, law }; for (const f of ['canvas.bin', ...Object.values(p.worlds.get(n).def.files ?? {})]) if (f?.endsWith('.bin')) for (const old of [false, true]) yield { bin: `worlds/${n}/${f}`, old }; }
+    yield { first: true }; yield { left: true }; const p = await page(null); for (const n of p.worlds.keys()) { for (const law of Object.keys(LAWS)) yield { world: n, law }; for (const f of ['canvas.bin', ...Object.values(p.worlds.get(n).def.files ?? {})]) if (f?.endsWith('.bin')) for (const old of [false, true]) yield { bin: `worlds/${n}/${f}`, old }; }
     for (let i = 0; i < (all ? 400 : 20); i++) yield { tint: r() * 1e9 | 0 }; for (let i = 0; i < (all ? 400 : 20); i++) yield { order: r() * 1e9 | 0, n: r() * 60 | 0 };
   },
-  async check({ first, world, law, bin, old, tint, order, n, over }) {
+  async check({ first, left, world, law, bin, old, tint, order, n, over }) {
     const p = await page(over ?? null), bad = (law, what) => ({ law, what: `${law}: ${what}` });
     if (first) {                                                        // what index.html asks for before any code runs: all code that opening the hall and the first world takes, and the first picture
       const text = readFileSync(find(over, 'index.html'), 'utf8'), asked = [...text.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]), one = [...p.worlds.keys()][0], need = new Set(), look = (f) => { if (need.has(f)) return; need.add(f); for (const [, g] of readFileSync(find(over, f), 'utf8').matchAll(/^(?:import|export) .*?from '(\.[^']+)';/gm)) look(path.join(path.dirname(f), g)); };
       for (const f of ['main.js', `worlds/${one}/world.js`]) look(f); const odd = [...[...need].filter((f) => !asked.includes(f)), ...asked.filter((f) => !need.has(f))]; const early = [...text.matchAll(/'([^']+)': fetch\('([^']+)'\)/g)].flatMap((m) => [m[1], m[2]]);
       return odd.length ? bad('index.html asks beforehand for the code it takes to open, and no other', odd.join(', ')) : early.length !== 2 || early.some((f) => f !== `worlds/${one}/flat.jpg`) ? bad('index.html asks beforehand for the first picture', `${early}, not that of ${one}`) : null;
     }
-    if (world) { const w = p.worlds.get(world), F = Object.fromEntries(Object.entries({ paint: 'painting.jpg', atlas: 'strokes.webp', sky: 'sky.png', ground: 'ground.png', canvas: 'canvas.bin', scene: 'scene.json', ...w.def.files }).filter(([, f]) => f)), at = (f) => find(over, `worlds/${world}/${f}`), S = JSON.parse(readFileSync(at('scene.json'))), what = LAWS[law]({ w, F, S, at, p }); return what ? bad(law, `${world}: ${what}`) : null; }
+    if (left) { const raw = [over, path.join(ROOT, 'web')].flatMap((d) => (d && existsSync(path.join(d, 'worlds')) ? readdirSync(path.join(d, 'worlds'), { recursive: true }) : [])).filter((f) => /\.(bin|png)$/.test(f)); return raw.length ? bad('what a build wrote is packed', `${raw.join(', ')}: run tools/pack_bins.py, the page reads the packed one`) : null; }
+    if (world) { const w = p.worlds.get(world), F = Object.fromEntries(Object.entries({ paint: 'painting.jpg', atlas: 'strokes.webp', sky: 'sky.webp', ground: 'ground.webp', canvas: 'canvas.bin', scene: 'scene.json', ...w.def.files }).filter(([, f]) => f)), at = (f) => find(over, `worlds/${world}/${f}`), S = JSON.parse(readFileSync(at('scene.json'))), what = LAWS[law]({ w, F, S, at, p }); return what ? bad(law, `${world}: ${what}`) : null; }
     if (bin) {                                                          // old: as a browser does it that can't unpack base64 by itself
       const k = path.basename(bin, '.bin'), has = Uint8Array.fromBase64; if (!ROW[k]) return bad('the test knows how long a row is', bin); let is, got; try { is = unpacked(find(over, bin + '.json')); if (is.row !== ROW[k]) throw new Error(`rows of ${is.row} bytes, not ${ROW[k]}`); } catch (e) { return bad('packed numbers are whole', `${bin}: ${e.message}`); }
       try { if (old) delete Uint8Array.fromBase64; got = await ask(p, p.gljs.numbers(bin)); } catch (e) { return bad('packed numbers come out as they went in', `${bin}: ${e.message}`); } finally { Uint8Array.fromBase64 = has; }

@@ -29,7 +29,7 @@ Monet died in 1926, so the paintings are in the public domain. Every scan was ma
 ## How it is made
 `prep.py` (crops, outlines, what is what), `label.py` (labels), `layout.py` (puts the four painters round one pair of stacks), `figures.py` (Blanche and the leaning canvases), `build.py` (everything served except `world.js`; `build.py maps` skips canvases and strokes).
 - `*.bin`: the strokes of the three easel pictures, seven 16-bit numbers each. Kind 12 is a stroke on or right behind a stack's outline, 13 the rest of its rim. Both go early, or they hang in the air when you step aside.
-- `bare.webp`: the fields without stacks; in its alpha, how deep inside a painted stack each spot is. `maps.webp`: colours round the stacks, trees and hills. `skydir.png`: how the sky strokes lie.
+- `bare.webp`: the fields without stacks; in its alpha, how deep inside a painted stack each spot is. `maps.webp`: colours round the stacks, trees and hills. `skydir.webp`: how the sky strokes lie.
 - `world.js` has its own programs. `first()` changes the engine's canvas program by replacing text and warns in the console ("stacks: the engine changed") if that text is gone. **Look there first if the entrance goes wrong after an engine change.**
 
 ## Numbers

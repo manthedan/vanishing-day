@@ -15,7 +15,7 @@ const TRAIL = smoothLine(TRACK, .5);
 
 export default {
   ...pictures.winter,
-  files: { ground: 'ground.webp', land: 'land.webp', height: 'height.png', stars: 'stars.png' },
+  files: { ground: 'ground.webp', land: 'land.webp', height: 'height.webp', stars: 'stars.webp' },
   sky: false, height, light: [.42, .62, 1], sound: { wind: .34 },
   // The painter stood on a bank and saw over the trees' feet; you come down from it as you walk in.
   eye(x, z) { const e = Math.max(1.6, 2 * ZC / 4 - height(x, z)); return z < 0 ? mix(1.6, e, ease(-5, 0, z)) : z < ZC ? e : mix(e, 1.6, ease(ZC, ZC + 13, z)); },

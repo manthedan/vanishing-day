@@ -19,7 +19,7 @@ float clear2(vec3 X, float seed) {                                              
 }
 `;
 const map = `
-vec2 mapAt(vec2 xz) { vec2 m = (xz - vec2(${X0}., ${Z0}.)) / ${EXT}.; return .999 * (1. - abs(mod(m, 2.) - 1.)) + .0005; }   // ground.png: colours above, the road below (signed distance, direction); mirrored past its edge
+vec2 mapAt(vec2 xz) { vec2 m = (xz - vec2(${X0}., ${Z0}.)) / ${EXT}.; return .999 * (1. - abs(mod(m, 2.) - 1.)) + .0005; }   // ground.webp: colours above, the road below (signed distance, direction); mirrored past its edge
 vec3 landColour(vec2 xz) { vec2 m = mapAt(xz); return textureLod(uGround, vec2(m.x, clamp(m.y * .5, .001, .499)), 0.).rgb; }
 `;
 

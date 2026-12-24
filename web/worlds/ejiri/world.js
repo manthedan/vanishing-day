@@ -39,7 +39,7 @@ export default {
   ...pictures.ejiri,
   DYKE: DYKE.toFixed(2), BANK: BANK.toFixed(2),
   terrain: 'return 0.;', light: [1, .975, .92], sound: { wind: 1, leaves: .4 }, sky: false,
-  files: { atlas: 'plate.jpg', sprites: 'cards.webp', sky: null, ground: null, map: 'map.png', grain: 'grain.jpg', views: 'views.jpg', reeds: 'reeds.bin' },
+  files: { atlas: 'plate.jpg', sprites: 'cards.webp', sky: null, ground: null, map: 'map.webp', grain: 'grain.jpg', views: 'views.jpg', reeds: 'reeds.bin' },
   height, background, programs, show: () => 0,
   eye(x, z) { return mix(3.45 - height(x, z), 1.6, ease(0, 4.5, Math.hypot(Math.max(0, Math.abs(x) - 4.6), z - 6.9))); },        // his height at the frame, your own a few steps from it, on every side
   walk(x, z, S) {

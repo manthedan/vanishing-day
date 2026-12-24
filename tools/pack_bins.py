@@ -1,6 +1,6 @@
-"""Numbers for the page, packed: x.bin -> x.bin.json.
+"""Numbers for the page, packed: x.bin -> x.bin.json. And pictures that must stay exactly as they are: x.png -> x.webp, without loss, half as big.
 
-  python3 tools/pack_bins.py                       pack every web/worlds/*/*.bin and remove the raw file. Run it after any build script that writes a .bin
+  python3 tools/pack_bins.py                       pack every web/worlds/*/*.bin and *.png and remove the raw file. Run it after any build script that writes one
   python3 tools/pack_bins.py show WORLD/x.bin      print the first rows of a packed one again: bytes, or strokes for a canvas
 
 A hosted page doesn't give raw .bin files to visitors on a public link, so they travel as text. How: the bytes are put down column by column (first the first byte of every
@@ -28,9 +28,15 @@ def write_strokes(path, rows):
     write(path, s.tobytes(), 16)
 def read_strokes(path): s = np.frombuffer(unpack(open(path + ".json").read()), STROKE); return np.stack([s[k].astype(np.int64) for k in ORDER], 1)
 
+def picture(path):
+    from PIL import Image
+    a = Image.open(path); a = a.convert("RGBA" if "A" in a.getbands() else "RGB"); f = path[:-4] + ".webp"; a.save(f, lossless=True, quality=100, method=6, exact=True); b = Image.open(f)
+    assert (b.mode, b.size, b.tobytes()) == (a.mode, a.size, a.tobytes()); print(os.path.relpath(f, WEB), os.path.getsize(path), "->", os.path.getsize(f))
+
 if __name__ == "__main__":
     if sys.argv[1:2] == ["show"]:
         f = os.path.join(WEB, sys.argv[2]); raw = unpack(open(f + ".json").read()); row = ROW[os.path.basename(f)[:-4]]; print(len(raw) // row, "rows of", row)
         print(read_strokes(f)[:20] if os.path.basename(f) in ("canvas.bin", "study.bin", "bridge.bin") else np.frombuffer(raw, np.uint8).reshape(-1, row)[:20])
     else:
         for f in sorted(glob.glob(os.path.join(WEB, "*", "*.bin"))): write(f, open(f, "rb").read()); os.remove(f)
+        for f in sorted(glob.glob(os.path.join(WEB, "*", "*.png"))): picture(f); os.remove(f)

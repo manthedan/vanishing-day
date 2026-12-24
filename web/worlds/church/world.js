@@ -1,5 +1,5 @@
 // Vincent van Gogh, The Church at Auvers. The whole church stands here, built on the painting's own leaning lines, with the village below it and the wheat above.
-import { clamp, mix, ease, random, breathe, textureInSteps } from '../../engine/gl.js';
+import { clamp, mix, ease, random, breathe, textureInSteps, pixelsInSteps } from '../../engine/gl.js';
 import { vec, packTint } from '../../engine/brush.js';
 import { pictures } from '../../museum.js';
 const X0 = -72, Z0 = -58, EXT = 172;                                   // the ground plan covers this square, in metres
@@ -13,7 +13,7 @@ const terrain = `
   float x = p.x, z = p.y, a = .27 * (z - 7.4 - 2.5 * smoothstep(3., 6.5, -x)), h = max(.4 - abs(a), 0.) / .4; a = max(a, 0.) + h * h * .1; h = max(.5 - abs(a - 3.4), 0.) / .5; a = min(a, 3.4) - h * h * .125;
   return a + 1.7 * smoothstep(8., 13., -x) * smoothstep(20., 33., z) + 1.5 * smoothstep(5.5, 11., x) * smoothstep(15., 28., z) + .9 * smoothstep(17., 26., x) * smoothstep(36., 54., z) + 1.2 * smoothstep(34., 56., z) + 2.6 * smoothstep(56., 88., z)
     - 8. * smoothstep(6., 66., -z) + .25 * sin(x * .16 + 1.) * sin(z * .13) * smoothstep(24., 40., length(p));`;
-// ground.png, three squares: 0 distance to the path and its direction; 1 dark mound, flowers, wheat; 2 distance to walls, hidden from the painter, churchyard
+// ground.webp, three squares: 0 distance to the path and its direction; 1 dark mound, flowers, wheat; 2 distance to walls, hidden from the painter, churchyard
 const plan = `
 vec3 planAt(vec2 xz, float n) { vec2 m = (xz - vec2(${X0}., ${Z0}.)) / ${EXT}.; return textureLod(uGround, vec2(m.x, (clamp(m.y, .001, .999) + n) / 3.), 0.).rgb; }
 bool onPlan(vec2 xz) { vec2 m = (xz - vec2(${X0}., ${Z0}.)) / ${EXT}.; return all(greaterThan(m, vec2(.004))) && all(lessThan(m, vec2(.996))); }
@@ -36,7 +36,7 @@ const pile = (n) => { let a = new Float32Array(n), at = 0; return { push(...v) {
 
 export default {
   ...pictures.church,
-  files: { sprites: 'sprites.webp', walls: 'walls.bin', bricks: 'bricks.bin', church: 'church.png', flat: 'flat.jpg' },
+  files: { sprites: 'sprites.webp', walls: 'walls.bin', bricks: 'bricks.bin', church: 'church.webp' },
   height, terrain, skyish: 0, strip: '.02, .35', sound: { wind: .7, leaves: .35 }, light: [1, .99, .95],
   tone: plan + `vec3 tone(vec3 X) {
     vec2 m = X.xz; if (river(m) < 0.) return vec3(.22, .36, .62);
@@ -88,7 +88,7 @@ export default {
 
   // ---------- the church and the village ----------
   async setup(w) {
-    const { D, scene, canvasData: C } = w, raw = new Int16Array(w.files.walls), rnd = random(5), G = 40, cols = 1600 / G, rows = Math.ceil(D.H / G), near = Array.from({ length: cols * rows }, () => []), mesh = pile(9 * 95000), st = pile(20 * 52000), strewn = new Map(), pic = await w.pixels('flat'), hue = (i) => { const o = ((clamp(C[i + 1] / D.H, 0, .999) * pic.h | 0) * pic.w + (clamp(C[i] / 1600, 0, .999) * pic.w | 0)) * 4; return [pic.d[o], pic.d[o + 1], pic.d[o + 2]]; }; let at = 0;
+    const { D, scene, canvasData: C } = w, raw = new Int16Array(w.files.walls), rnd = random(5), G = 40, cols = 1600 / G, rows = Math.ceil(D.H / G), near = Array.from({ length: cols * rows }, () => []), mesh = pile(9 * 95000), st = pile(20 * 52000), strewn = new Map(), pic = await pixelsInSteps(w.thumb), hue = (i) => { const o = ((clamp(C[i + 1] / D.H, 0, .999) * pic.h | 0) * pic.w + (clamp(C[i] / 1600, 0, .999) * pic.w | 0)) * 4; return [pic.d[o], pic.d[o + 1], pic.d[o + 2]]; }; let at = 0;
     for (let i = 0; i < C.length; i += 8) { if (!(i & 32767)) await breathe(4); if (C[i + 7] < 1.5) near[(clamp(C[i + 1], 0, D.H - 1) / G | 0) * cols + (clamp(C[i], 0, 1599) / G | 0)].push(i); }
     let tick = 0; const rest = async () => { if (!(++tick & 15)) await breathe(4); };
     const found = async (q) => { await breathe(1); const key = q.join(); let l = strewn.get(key); if (!l) { l = []; for (let i = 0; i < C.length; i += 8) { if (C[i + 7] > 1.5 || C[i + 6] < 3) continue; let inside = false; for (let a = 0, b = 6; a < 8; b = a, a += 2) if ((q[a + 1] > C[i + 1]) !== (q[b + 1] > C[i + 1]) && C[i] < (q[b] - q[a]) * (C[i + 1] - q[a + 1]) / (q[b + 1] - q[a + 1]) + q[a]) inside = !inside; if (inside) l.push(i); }

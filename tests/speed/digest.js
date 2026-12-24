@@ -25,14 +25,14 @@
         for (let i = 0; i < n; i++) { const W = Math.max(1, w >> i), H = Math.max(1, h >> i), real = f === g.RGBA16F || f === g.RGBA32F; g.bindFramebuffer(g.READ_FRAMEBUFFER, fb); g.framebufferTexture2D(g.READ_FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, o, i); g.bindBuffer(g.PIXEL_PACK_BUFFER, null); g.pixelStorei(g.PACK_ALIGNMENT, 1); const d = real ? new Float32Array(W * H * 4) : new Uint8Array(W * H * 4); if (g.checkFramebufferStatus(g.READ_FRAMEBUFFER) !== g.FRAMEBUFFER_COMPLETE) { all.push('unreadable'); break; } g.readPixels(0, 0, W, H, g.RGBA, real ? g.FLOAT : g.UNSIGNED_BYTE, d); all.push(await sum([d])); }
         l.push(`picture ${w} x ${h}, ${n} sizes, 0x${f.toString(16)}, ${par}: ${await sum(all)}`);
       } else if (kind === 'Buffer') { g.bindBuffer(g.COPY_READ_BUFFER, o); const n = g.getBufferParameter(g.COPY_READ_BUFFER, g.BUFFER_SIZE) ?? 0, d = new Uint8Array(n); if (n) g.getBufferSubData(g.COPY_READ_BUFFER, 0, d); l.push(`numbers ${n}: ${await sum([d])}`); g.bindBuffer(g.COPY_READ_BUFFER, null); }
-      else if (kind === 'Program') { const src = (g.getAttachedShaders(o) ?? []).map((s) => g.getShaderSource(s)), u = []; for (let i = 0, n = g.getProgramParameter(o, g.ACTIVE_UNIFORMS); i < n; i++) { const a = g.getActiveUniform(o, i), v = g.getUniform(o, g.getUniformLocation(o, a.name)); u.push(`${a.name}=${v?.length ? [...v] : v}`); } l.push(`program: ${await sum(src)} ${await sum(u.sort())}`); }
+      else if (kind === 'Program') { const src = (g.getAttachedShaders(o) ?? []).map((s) => g.getShaderSource(s).replace(/\/\/.*|\/\*[^]*?\*\//g, '')), u = []; for (let i = 0, n = g.getProgramParameter(o, g.ACTIVE_UNIFORMS); i < n; i++) { const a = g.getActiveUniform(o, i), v = g.getUniform(o, g.getUniformLocation(o, a.name)); u.push(`${a.name}=${v?.length ? [...v] : v}`); } l.push(`program: ${await sum(src)} ${await sum(u.sort())}`); }
       else if (kind === 'VertexArray') { g.bindVertexArray(o); const a = []; for (let i = 0; i < 16; i++) if (g.getVertexAttrib(i, g.VERTEX_ATTRIB_ARRAY_ENABLED)) a.push([i, ...[g.VERTEX_ATTRIB_ARRAY_SIZE, g.VERTEX_ATTRIB_ARRAY_STRIDE, g.VERTEX_ATTRIB_ARRAY_TYPE, g.VERTEX_ATTRIB_ARRAY_NORMALIZED, g.VERTEX_ATTRIB_ARRAY_DIVISOR].map((k) => g.getVertexAttrib(i, k)), g.getVertexAttribOffset(i, g.VERTEX_ATTRIB_ARRAY_POINTER)]); g.bindVertexArray(null); l.push(`layout: ${JSON.stringify(a)}`); }
       else l.push(kind);
     }
     g.bindFramebuffer(g.FRAMEBUFFER, null); g.deleteFramebuffer(fb); const e = g.getError(); if (e) l.push(`error ${e}`); return l.sort();
   }
   window.digest = async (name) => {
-    const w = portal.worlds.get(name), v = new w.constructor(w.name, w.def); v.parent = w.parent; v.pose = w.pose; v.kids = w.kids; await v.load(); const load = await left(v); const before = new Set(probe.live.keys());
+    const w = portal.worlds.get(name), v = new w.constructor(w.name, w.def); v.parent = w.parent; v.pose = w.pose; v.kids = w.kids; v.thumb = w.thumb; await v.load(); const load = await left(v); const before = new Set(probe.live.keys());
     await v.build(); if (!v.ready) throw new Error(`${name} never got ready`); const r = { load, card: await card(probe.gl, before) }; v.free(); return r;
   };
 })();

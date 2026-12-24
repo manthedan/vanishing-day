@@ -11,7 +11,7 @@ const smooth = (from, to, dt, rate) => from + (to - from) * (1 - Math.exp(-rate 
 
 export default {
   ...pictures.shower,
-  files: { sky: null, ground: null, sprites: 'sprites.webp', clean: 'clean.jpg', label: 'label.png', ink: 'ink.webp', grain: 'grain.webp', vg: 'vg.jpg', border: 'border.webp' },
+  files: { sky: null, ground: null, sprites: 'sprites.webp', clean: 'clean.jpg', label: 'label.webp', ink: 'ink.webp', grain: 'grain.webp', vg: 'vg.jpg', border: 'border.webp' },
   sky: false, height: P.height, walk: (x, z, S) => P.walk(x, z, S), sound: { wind: .25, rain: 1, water: .35 }, light: [.84, .90, .96],
   terrain: 'return -9.5;', solids: VG.solids, lay: K.inkV + VG.lay, solidTint: K.inkV + VG.solidTint, skyTint: K.inkV + VG.skyTint, rings: 7,
 

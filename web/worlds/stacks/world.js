@@ -273,7 +273,7 @@ function now(w, V) {
 
 export default {
   ...pictures.stacks,
-  files: { sky: 'sky.jpg', sprites: 'figures.webp', ground: 'skydir.png', bare: 'bare.webp', maps: 'maps.webp', p1: 'frost.jpg', p2: 'gold.jpg', p3: 'violet.jpg', c1: 'frost.bin', c2: 'gold.bin', c3: 'violet.bin' },
+  files: { sky: 'sky.jpg', sprites: 'figures.webp', ground: 'skydir.webp', bare: 'bare.webp', maps: 'maps.webp', p1: 'frost.jpg', p2: 'gold.jpg', p3: 'violet.jpg', c1: 'frost.bin', c2: 'gold.bin', c3: 'violet.bin' },
   fade: 'vec2 fadeOf(float kind) { return kind == 13. ? vec2(.10, .26) : kind == 8. || kind == 9. ? vec2(.24, .52) : vec2(.40, .74); }', sky: false, skyish: 0, sway: 'float swayOf(float kind, vec3 X) { return kind == 7. ? .25 : 0.; }', sound: { wind: .5, leaves: .15 }, light: [1, .97, .92], full: 18,
   eye(x, z) { let d = 9; const st = this.state_; if (st) for (const [a, b] of st) d = Math.min(d, Math.hypot(x - a, z - b)); return mix(1.72, 2.2, ease(3.4, 6.4, d)) + .08 * ease(6, 1.5, Math.hypot(x - 9.76, z - 20.06)); },
   background: (D, def, sh) => ground0(D, sh, def.ranges),

@@ -35,7 +35,7 @@ function crowns(s, V) {
 
 export default {
   ...pictures.jatte,
-  files: { paint: 'painting.webp', atlas: null, sky: null, ground: null, flat: 'flat.jpg', figures: 'figures.webp', relief: 'relief.bin', bathers: 'bathers.webp', strokes2: 'bathers.bin', map: 'map.png' }, sky: false,
+  files: { paint: 'painting.webp', atlas: null, sky: null, ground: null, figures: 'figures.webp', relief: 'relief.bin', bathers: 'bathers.webp', strokes2: 'bathers.bin', map: 'map.webp' }, sky: false,
   height, eye, walk: keep, sound: { wind: .5, water: .5, leaves: .3 }, light: [1.02, 1, .93],
   background: sky,
   programs: (D, def, sh) => ({ canvas: strokes(D, sh), second: strokes(D2, sh, true), base: base(D, def, sh), dots: ground(D, def, sh), ring: ring(D, def, sh), people: people(D, def, sh), leaves: leaves(D, def, sh), fringe: fringe(D, def, sh), built: built(D, def, sh), motes: motes(D, def, sh) }),
@@ -64,7 +64,7 @@ export default {
     const t4 = by.tree4.uv, t2 = by.tree2.uv; s.lit = [t4[0] + 341, t4[1] + 620, 34, 220]; s.dim = [t2[0] + 34, t2[1] + 40, 26, 230]; s.motes = new Float32Array(200 * 8);
   },
   async build(w, { gl, UNIT, texture, buffer, unpack, addTexture }) {
-    const s = w.state, load = async (k, u, first) => { const i = await unpack(w.files[k], hand ? 2560 : 0); if (gl.isContextLost()) return; await breathe(1); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); const t = await (await import('../../engine/gl.js')).textureInSteps(i, k === 'map' ? { mips: false } : {}); i.close?.(); first ? w.tex.unshift([u, t]) : w.tex.push([u, t]); return t; };
+    const s = w.state, load = async (k, u, first) => { const i = k === 'flat' ? w.thumb : await unpack(w.files[k], hand ? 2560 : 0); if (gl.isContextLost()) return; await breathe(1); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); const t = await (await import('../../engine/gl.js')).textureInSteps(i, k === 'map' ? { mips: false } : {}); if (i !== w.thumb) i.close?.(); first ? w.tex.unshift([u, t]) : w.tex.push([u, t]); return t; };
     await load('flat', UNIT.uExtra3, true); await load('figures', UNIT.uExtra); s.tex2 = await load('bathers', UNIT.uExtra2); await load('map', UNIT.uExtra4); s.tex1 = w.tex.find(([u]) => u === UNIT.uPaint)[1];
     w.B.second = buffer(s.second, [4, 4], true); await breathe(1);
     const PART = 2 ** 17, fill = async (kind, b, data) => { gl.bindBuffer(kind, b); gl.bufferData(kind, data.byteLength, gl.STATIC_DRAW); for (let i = 0; i < data.length; i += PART) { gl.bindVertexArray(null); gl.bindBuffer(kind, b); gl.bufferSubData(kind, i * data.BYTES_PER_ELEMENT, data, i, Math.min(PART, data.length - i)); await breathe(2); if (gl.isContextLost()) return; } };   // half a megabyte at a time

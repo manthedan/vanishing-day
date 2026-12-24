@@ -28,7 +28,7 @@ export class World {
   eye(x, z) { const { D, def } = this; if (def.eye) return def.eye(x, z); if (D.K === 1) return 1.6; const t = clamp((z - D.ZC) / (D.ZC * 2.5), 0, 1), u = z < D.ZC ? 0 : t * t * (3 - 2 * t); return mix(D.EYE, 1.6, u); }
   load(tick = () => {}) {
     return this.loading ??= (async () => {
-      await this.learn(); const F = { paint: 'painting.jpg', atlas: 'strokes.webp', sky: 'sky.png', ground: 'ground.png', canvas: 'canvas.bin', scene: 'scene.json', ...this.def.files }, list = Object.entries(F).filter(([, f]) => f); let done = 0;
+      await this.learn(); const F = { paint: 'painting.jpg', atlas: 'strokes.webp', sky: 'sky.webp', ground: 'ground.webp', canvas: 'canvas.bin', scene: 'scene.json', ...this.def.files }, list = Object.entries(F).filter(([, f]) => f); let done = 0;
       this.files = Object.fromEntries(await Promise.all(list.map(async ([k, f]) => { const v = await (f.endsWith('.json') ? json : f.endsWith('.bin') ? numbers : file)(this.base + f); tick(++done / list.length); return [k, v]; })));
       await this.prepare(); await this.def.setup?.(this);
       if (this.def.solids || this.scene.behind) { const b = this.brush = new Brush(this.scene.atlas, { hidden: (p, L) => this.hidden(p, L) }); await this.layBehind(b); const job = this.def.solids?.(b, this); if (job?.next) while (!job.next().done) await breathe(); this.solidData = b.data; this.brush = null; }
@@ -62,7 +62,7 @@ export class World {
     for (const [a, b] of [[0, 0], [-r, 0], [r, 0], [0, -r], [0, r]]) { const i = (x + a) / D.W * g.GW | 0, j = (y + b) / D.H * g.GH | 0; if (i < 0 || j < 0 || i >= g.GW || j >= g.GH) return false; if (g.z[j * g.GW + i] > z - .25) return false; }
     return true;
   }
-  // Cover the sky with the painter's strokes: each is chosen for its colour and turned to follow the bands of cloud. Colours and directions come from sky.png.
+  // Cover the sky with the painter's strokes: each is chosen for its colour and turned to follow the bands of cloud. Colours and directions come from sky.webp.
   async makeSky({ groups = Object.keys(this.scene.atlas.ranges).filter((n) => n.startsWith('sky')), layers = [[8000, 1.5], [24000, 1]], size = 1, keep = [170, 130], pull = .62, low = -.06, jitter = .35 }) {
     const { D } = this, { w, h, d: px } = await this.pixels('sky'), half = h / 2, rnd = random(7), at = this.scene.atlas, list = groups.flatMap((n) => Array.from({ length: at.ranges[n][1] }, (_, i) => at.ranges[n][0] + i)), out = [];
     for (const [n, sz] of layers) for (let i = 0; i < n; i++) {

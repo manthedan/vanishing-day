@@ -21,7 +21,7 @@ vec3 spread(vec2 p, float lod) { vec2 q = vec2(p.x * .8 + p.y * .6, p.y * .8 - p
 
 export default {
   ...pictures.murnau,
-  files: { sky2: 'sky2.png', rowing: 'rowing.jpg', forms: 'forms.bin', small: 'small.jpg' },
+  files: { sky2: 'sky2.webp', rowing: 'rowing.jpg', forms: 'forms.bin', small: 'small.jpg' },
   height, terrain, reach: 290, lift: 0, skyish: 0, sound: { wind: 1 }, light: [1, .97, .9], cover: 1.05, rings: 8, strip: '.02, .35',
   background, sky: false,
   tone: laws + spread + `

@@ -54,9 +54,10 @@ The slow steps are cached in `build/cache`, so a rerun with unchanged labels tak
 - `p.canvas(z, kind)` writes the strokes, and `build/depth.png` to check (near = blue, far = red).
 - `p.behind(mask, depth, kinds, groups)` lays library strokes where something in front hid what is behind, so no hole opens as you walk round it.
 - `c = p.candidates()` measures strokes that can be cut out: `c["kind"], c["L"], c["a"], c["b"], c["ang"], c["len"], c["wid"], c["x"], c["y"]`. `p.library({"name": (mask, how_many), …}, cell=(512, 80), cols=8)`: at most 512 in all; `cell` is each stroke's box in the atlas (dots: `(96, 96)`, with `candidates(aspect=(.8, 2), min_len=8…)`; broad patches `(384, 128)`). Look at `build/library.png`: throw out muddy or double strokes with tighter masks. Give every surface its own light, middle and dark groups.
-- `p.sky(tone, wobble, scale, warp, colour=f(az, el), angle=f(az, el))` writes the sky all round. Look at `web/worlds/<name>/sky.png`. For a sky with a clear structure (rays, bands, gradation) give your own `colour` and `angle`.
+- `p.sky(tone, wobble, scale, warp, colour=f(az, el), angle=f(az, el))` writes the sky all round. Look at `web/worlds/<name>/sky.png` (until it is packed). For a sky with a clear structure (rays, bands, gradation) give your own `colour` and `angle`.
 - `g = Map(x0, z0, size)`: a ground plan. `g.shape(polys)`, `g.line(points, half)` (signed distance and direction of a path), `g.distance(mask)`, `g.seen(p)`, `g.write(p, [r, g, b], [r, g, b])`.
 - `compare(p, "look/x.png")` from a shot of `"0,0,0,0"`.
+- After every build: `python3 tools/pack_bins.py`. It packs each `x.bin` as `x.bin.json` and each `x.png`, without loss, as `x.webp`; these are what the page reads.
 
 ## museum.js
 
@@ -77,7 +78,7 @@ import { clamp, mix, ease, random } from '../../engine/gl.js';
 import { pictures } from '../../museum.js';
 export default {
   ...pictures.name,                      // frame and about
-  files: { ground: null, sprites: 'sprites.webp' },   // defaults: painting.jpg strokes.webp sky.png ground.png canvas.bin scene.json. null = not used
+  files: { ground: null, sprites: 'sprites.webp' },   // defaults: painting.jpg strokes.webp sky.webp ground.webp canvas.bin scene.json. null = not used
   terrain: `return 0.;`,                 // GLSL body of float terrain(vec2 p), p = (x, z)
   height: (x, z) => 0,                   // the same in JS
   eye: (x, z) => 1.6,                    // optional, see Coordinates
