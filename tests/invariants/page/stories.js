@@ -6,6 +6,7 @@ const DT = 1 / 60, TELL = {
   bolt: (w) => { const g = probe.gl, d = new Float32Array(48 * 8); g.bindBuffer(g.ARRAY_BUFFER, w.B.bolt.b); g.getBufferSubData(g.ARRAY_BUFFER, 0, d); return d.join(); },       // the zigzag, as it lies on the card
   tiger: (w) => { const c = w.state.cat; return { up: c.up, leaps: c.mode === 'leap', home: c.at < 0 }; },
   cat: (w) => { const c = w.state.cat.inner; return { at: c.at, does: c.does.is, sits: c.sit > .9, home: c.guided }; },
+  painter: (w) => ({ there: w.state.mv[3 * 12 + 7] === 0, arm: [...w.state.mv.subarray(4 * 12, 5 * 12)], strokes: w.state.strokes }),      // Berthe at her easel, and how many strokes she has added to what stood on it
   landed: (w, x, z) => { const n = w.def.lay_(w, [x, w.height(x, z) + 1.6, z], false), out = w.state.sheets; let k = 0; for (let i = 0; i < n; i++) if (out[i * 12 + 10] >= 0) k++; return k; },      // how many of the views have come down, or are coming
 };
 // Somebody at (x, z), looking along yaw a.
@@ -40,6 +41,10 @@ const STORIES = {
     },
     // However you come upon him: 2.5 m where he was painted, 3.7 m everywhere else.
     'no tiger lets you come close'(w, { seed }) { const r = rand(seed); let to = null, n = 0; start(w); return chase(w, 400, () => { if (!to || Math.hypot(to[0] - S.x, to[1] - S.z) < 1 || ++n > 900) { n = 0; const q = w.def.catAt(w); to = r() < .5 ? [(r() * 2 - 1) * 14, 3 + r() * 55] : [q.x, q.z]; } return [...to, r() < .8]; }, (t) => { const c = TELL.tiger(w), q = w.def.catAt(w), d = Math.hypot(q.x - S.x, q.z - S.z); return c.up > .4 && !c.leaps && d < (c.home ? 2.5 : 3.7) && `the tiger stands there and does nothing, with you ${d.toFixed(2)} m from him, ${t.toFixed(0)} s into the forest`; }); },
+  },
+  harbour: {
+    // Her arm goes to the first stroke from where it was when the page opened, whoever was here before.
+    'the painter is put back whole'(w) { const visit = () => { start(w); const arms = []; for (let i = 0; i < 90; i++) { w.step(DT, me(w, 0, 14, Math.PI)); arms.push(TELL.painter(w).arm); } return arms; }, first = visit(); for (const secs of [1, 5, 20]) { for (let i = 0; i < secs; i++) { stay(w, 1.2, me(w, 0, 14)); stay(w, .5, me(w, 0, 14, Math.PI)); } const again = visit(), i = again.findIndex((arm, i) => arm.some((v, k) => Math.abs(v - first[i][k]) > 1e-6)); if (i >= 0) return `after ${secs} strokes and a new beginning her arm is ${round(Math.max(...again[i].map((v, k) => Math.abs(v - first[i][k]))))} from where it was the first time`; } },
   },
   ejiri: {
     // His other views come down round the milestone whenever you come by, however short a while you were out.

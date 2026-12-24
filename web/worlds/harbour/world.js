@@ -175,7 +175,7 @@ void main() {
     { const u = w.use(P.movers, V); gl.uniform1f(u.uFull, 26); inst(B.movers); }
     if (V.mode === 1 && s.come && Math.hypot(V.pos[0], V.pos[2]) < 60) { const u = w.use(P.easel, V), g = s.grow ?? 1, n = s.strokes ?? 0; gl.uniform2f(u.uCount, s.easel0 + n - (g < 1 ? 1 : 0), g < 1 ? ease(0, 1, g) : 0); inst(B.easel, Math.min(B.easel.n, s.easel0 + n + 1)); }
   },
-  reset(w) { const s = w.state; s.come = s.look = false; s.strokes = 0; s.grow = 1; s.off = 9; s.was = 0; },
+  reset(w) { const s = w.state; s.come = s.look = false; s.strokes = 0; s.grow = 1; s.off = 9; s.was = 0; s.hand = null; },
   step(w, dt, me, calm) { stepMoving(w, dt, me, calm); },
 
   // in past Edma, round the frame, along the parapet, onto the bridge; there a look back; over to the town and its quay
