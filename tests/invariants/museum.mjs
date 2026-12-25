@@ -148,7 +148,7 @@ export class Page {
   async pass(ms) { const end = this.now + ms; while (this.now < end && await this.step()); }
   // Wait until the museum has come to rest: nothing made or given back, nothing under way, for as long as it takes to look round five times. False when it never does.
   async rest(most = 60000) {
-    const end = this.now + most; let from = this.now, was = ''; while (this.now < end) { if (!(await this.step())) return true; const is = `${this.card.made} ${this.card.gone} ${this.card.lost}`; if (is !== was || this.tasks.length) { was = is; from = this.now; } if (this.now - from > 1600) return true; } return false;
+    const end = this.now + most; let from = this.now, was = ''; while (this.now < end) { if (!(await this.step())) return true; const is = `${this.card.made} ${this.card.gone} ${this.card.lost}`; if (is !== was || this.tasks.some((t) => t.what !== 'the music ends')) { was = is; from = this.now; } if (this.now - from > 1600) return true; } return false;
   }
   lose() { this.card.lose(); }
   // Only a page that asked for it gets the card back, and only once it has heard that it was gone.
