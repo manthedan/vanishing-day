@@ -66,8 +66,6 @@ dialog h2 { margin: 0; font-weight: 600; font-size: 26px; }
 @media (pointer: coarse) { #thumb { display: flex; } .touring #thumb { display: none; } .hint.out, .away .hint.in { display: none; } .hint.touch { display: block; } .away .hint.touch { display: none; } }     /* inside a painting its place is taken by the way back */
 @media (pointer: coarse) and (max-width: 560px) { .foot { column-gap: 8px; } .foot button { padding: 9px 11px; } .hint { padding: 9px 11px; font-size: 14px; } }
 @media (pointer: coarse) and (max-width: 350px) { #thumb { bottom: 176px; } }     /* room for a third row */
-/* Netlify puts its badge into the lower right corner. Where there is one, everything stands above it. */
-body:has(#nl-badge-frame) .foot { bottom: 72px; } body:has(#nl-badge-frame) #thumb { bottom: 180px; } @media (pointer: coarse) and (max-width: 350px) { body:has(#nl-badge-frame) #thumb { bottom: 232px; } }
 #loading { position: fixed; inset: auto 0 84px; margin: auto; width: 240px; text-align: center; color: #3a352c; }
 #loading i { display: block; height: 3px; margin-top: 10px; background: rgba(58, 53, 44, .2); }
 #bar { display: block; height: 100%; background: #3a352c; transform: scaleX(0); transform-origin: 0 50%; transition: transform .3s; }

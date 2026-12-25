@@ -34,12 +34,13 @@ function fetchRest(anyway = false) {
 }
 
 // Worlds load as you come near them, and the ones you left longest ago give their memory back.
-let busy = null; const KEEP = hand ? 3 : 5;
+let busy = null; const KEEP = hand ? 3 : 5; let stirred = false; const stance = () => [S.world.name, S.x, S.z, S.yaw, S.pitch].join();
 function distance(w) { if (w === S.world) return -2; if (w === S.world.parent) return -1; if (w.parent === S.world) { const [x, , z] = inward(w.pose, [S.x, 0, S.z]); return Math.hypot(x, z - 3.2); } const [a, b] = toHall(w, 0, w.D.ZC), [c, d] = toHall(S.world, S.x, S.z); return 20 + Math.hypot(a - c, b - d); }
 function stock() {
   const goals = S.tour?.goals ?? [], order = [...W.values()].filter((w) => !w.failed).map((w) => [distance(w) - (goals.includes(w) ? 30 : 0), w]).sort((a, b) => a[0] - b[0]);
   // Never hang what would be given back at once: standing still in the middle of the hall, more pictures are near than may stay.
-  const next = order.slice(0, KEEP).find(([d, w], i) => !w.ready && !w.building && w.thumb && (d < 14 || i < 2))?.[1];
+  // And who has only opened the page gets the one picture they look at (12 MB in all, not 43): the others come once they turn, walk or are walked.
+  stirred ||= !!S.tour || stance() !== start; const next = order.slice(0, KEEP).find(([d, w], i) => (stirred || w === hung[0]) && !w.ready && !w.building && w.thumb && (d < 14 || i < 2))?.[1];
   if (next && !busy) { next.load(next === S.world ? hanging : undefined).catch(() => {}); busy = next.build().catch(() => {}).finally(() => { busy = null; tock = 0; }); }
   // While one is being hung the line may be idle: the files of the next can come already. But the first world has everything to itself.
   else if (next && !coming.size && !lines && order.some(([, w]) => w.ready) && order.every(([, w]) => !w.brought || w.here)) next.bring().catch(() => {});
@@ -116,7 +117,7 @@ async function open() {
   $('loading').hidden = $('note').hidden = true; document.body.classList.add('ready'); if (running) return;
   running = true; show(0); caption(); fetchRest(); stock(); requestAnimationFrame((t) => { then = t; frame(t); });
 }
-const [p0, x0, z0] = front(hung[0], 4.1); place(p0, x0 + .7, z0, -.075, -.02); on.cross(root);
+const [p0, x0, z0] = front(hung[0], 4.1); place(p0, x0 + .7, z0, -.075, -.02); on.cross(root); const start = stance();
 const named = W.get(location.hash.slice(1)); if (named) before(named);
 await open();
 

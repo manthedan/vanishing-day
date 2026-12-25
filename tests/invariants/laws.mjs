@@ -2,6 +2,8 @@
 import { heldBy, strays } from './museum.mjs';
 
 const here = (p) => p.worlds && !p.card.lost;
+// Who has only opened the page still stands where it put them, to a hair. The pictures beside them, which they don't see, may wait until they move.
+const still = (p) => { const { S } = p, first = p.root.kids[0]; if (S.world !== p.root || S.tour || !first) return null; const [, x, z] = p.visitor.front(first, 4.1); return S.x === x + .7 && S.z === z && S.yaw === -.075 && S.pitch === -.02 ? first : null; };
 // After every single step.
 export const always = {
   'no error on the page': (p) => p.errors[0],
@@ -13,7 +15,7 @@ export const always = {
 export const atRest = {
   'the world you stand in is ready': (p) => { const w = p.S.world; if (!w.ready) return `you stand in ${w.name}, which isn't ready`; },
   // openness is what the drawing itself goes by: above .021 a picture shows its depth, if it can.
-  'every picture that stands open before you is ready': (p) => { const { S } = p, { inward } = p.gljs; for (const c of S.world.kids) { if (c.failed || !c.hung) continue; const at = inward(c.pose, [S.x, 0, S.z]); if (at[2] < 3.2 && Math.abs(Math.hypot(at[0], at[2] - 3.2)) < 6 && p.engine.openness(at, c.D.hung) > .021 && !c.ready) return `${c.name} should be open, seen from (${S.x.toFixed(1)}, ${S.z.toFixed(1)})`; } },
+  'every picture that stands open before you is ready': (p) => { const { S } = p, { inward } = p.gljs, first = still(p); for (const c of S.world.kids) { if (c.failed || !c.hung || first && c !== first) continue; const at = inward(c.pose, [S.x, 0, S.z]); if (at[2] < 3.2 && Math.abs(Math.hypot(at[0], at[2] - 3.2)) < 6 && p.engine.openness(at, c.D.hung) > .021 && !c.ready) return `${c.name} should be open, seen from (${S.x.toFixed(1)}, ${S.z.toFixed(1)})`; } },
   'the world outside the one you stand in is ready': (p) => { const w = p.S.world.parent; if (w && !w.ready && !w.failed) return `${w.name}, round ${p.S.world.name}, isn't ready`; },
   'every picture hangs': (p) => { for (const w of p.worlds.values()) if (!w.hung) return `${w.name} doesn't hang`; },
   'no world is given up that could be had': (p) => { if (!p.broken) for (const w of p.worlds.values()) if (w.failed) return `${w.name} was given up: ${w.failed.message ?? ''}`; },
