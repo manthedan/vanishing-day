@@ -1,0 +1,5 @@
+# The museum is what lies in web/, as it is: nothing is built.
+# It hangs on Cloudflare Pages: npx wrangler pages deploy
+name = "vanishingday"
+pages_build_output_dir = "web"
+compatibility_date = "2026-12-24"

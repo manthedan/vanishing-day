@@ -1,8 +1,8 @@
 # Vanishing Day
 
-[![A wheatfield under a dark blue sky, all in thick brushstrokes. Through a picture frame that stands in the wheat you see a museum hall. The r of Varnishing Day has left the title and stands in the field.](web/brand/card.jpg)](https://vanishingday.netlify.app)
+[![A wheatfield under a dark blue sky, all in thick brushstrokes. Through a picture frame that stands in the wheat you see a museum hall. The r of Varnishing Day has left the title and stands in the field.](web/brand/card.jpg)](https://vanishingday.pages.dev)
 
-**[vanishingday.netlify.app](https://vanishingday.netlify.app)**: a museum in the browser where every painting is a way in. Walk up to a picture and it opens into depth. Step over the frame and you stand inside, and can go anywhere, look back at the hall you came from, and see what the painter never showed.
+**[vanishingday.pages.dev](https://vanishingday.pages.dev)**: a museum in the browser where every painting is a way in. Walk up to a picture and it opens into depth. Step over the frame and you stand inside, and can go anywhere, look back at the hall you came from, and see what the painter never showed.
 
 Varnishing Day was the last day before an exhibition opened. The painters came in to varnish their pictures on the wall, and some of them went on painting. Here the r has already gone in.
 
@@ -12,23 +12,23 @@ Varnishing Day was the last day before an exhibition opened. The painters came i
 
 | | | |
 |---|---|---|
-| Vincent van Gogh | [Wheatfield with Crows](https://vanishingday.netlify.app/#field) | Follow the green path. Two more of his pictures stand out in the wheat: |
-| | [Daubigny's Garden](https://vanishingday.netlify.app/#garden) | Follow the cat home. |
-| | [The Church at Auvers](https://vanishingday.netlify.app/#church) | Both paths go round. |
-| Claude Monet | [Wheatstacks](https://vanishingday.netlify.app/#stacks) | The light changes as you walk. |
-| Berthe Morisot | [The Harbor at Lorient](https://vanishingday.netlify.app/#harbour) | Cross the plank bridge, then look back. |
-| Georges Seurat | [A Sunday on La Grande Jatte](https://vanishingday.netlify.app/#jatte) | Nobody will move. |
-| Paul Cézanne | [Mont Sainte-Victoire](https://vanishingday.netlify.app/#victoire) | Go down through the trees to the valley. |
-| J. M. W. Turner | [Rain, Steam and Speed](https://vanishingday.netlify.app/#train) | Mind the train. |
-| James McNeill Whistler | [The Falling Rocket](https://vanishingday.netlify.app/#rocket) | Walk past the crowd, to the end of the landing stage. |
-| Utagawa Hiroshige | [Sudden Shower over Shin-Ōhashi Bridge](https://vanishingday.netlify.app/#shower) | Someone on the other side has been copying. |
-| Katsushika Hokusai | [Ejiri in Suruga Province](https://vanishingday.netlify.app/#ejiri) | Hold on to your hat. |
-| Gustav Klimt | [Birch Forest](https://vanishingday.netlify.app/#birches) | Look for the first gold leaf. |
-| Akseli Gallen-Kallela | [Lake Keitele](https://vanishingday.netlify.app/#keitele) | The water will hold you. |
-| Henri Rousseau | [Tiger in a Tropical Storm](https://vanishingday.netlify.app/#jungle) | Push the leaves aside. |
-| Harald Sohlberg | [Winter Night in the Mountains](https://vanishingday.netlify.app/#winter) | Your steps stay in the snow. |
-| Wassily Kandinsky | [Murnau, Village Street](https://vanishingday.netlify.app/#murnau) | Up the hill, to the very end. |
-| Edvard Munch | [The Sun](https://vanishingday.netlify.app/#sun) | Go down to the water, and wait there. |
+| Vincent van Gogh | [Wheatfield with Crows](https://vanishingday.pages.dev/#field) | Follow the green path. Two more of his pictures stand out in the wheat: |
+| | [Daubigny's Garden](https://vanishingday.pages.dev/#garden) | Follow the cat home. |
+| | [The Church at Auvers](https://vanishingday.pages.dev/#church) | Both paths go round. |
+| Claude Monet | [Wheatstacks](https://vanishingday.pages.dev/#stacks) | The light changes as you walk. |
+| Berthe Morisot | [The Harbor at Lorient](https://vanishingday.pages.dev/#harbour) | Cross the plank bridge, then look back. |
+| Georges Seurat | [A Sunday on La Grande Jatte](https://vanishingday.pages.dev/#jatte) | Nobody will move. |
+| Paul Cézanne | [Mont Sainte-Victoire](https://vanishingday.pages.dev/#victoire) | Go down through the trees to the valley. |
+| J. M. W. Turner | [Rain, Steam and Speed](https://vanishingday.pages.dev/#train) | Mind the train. |
+| James McNeill Whistler | [The Falling Rocket](https://vanishingday.pages.dev/#rocket) | Walk past the crowd, to the end of the landing stage. |
+| Utagawa Hiroshige | [Sudden Shower over Shin-Ōhashi Bridge](https://vanishingday.pages.dev/#shower) | Someone on the other side has been copying. |
+| Katsushika Hokusai | [Ejiri in Suruga Province](https://vanishingday.pages.dev/#ejiri) | Hold on to your hat. |
+| Gustav Klimt | [Birch Forest](https://vanishingday.pages.dev/#birches) | Look for the first gold leaf. |
+| Akseli Gallen-Kallela | [Lake Keitele](https://vanishingday.pages.dev/#keitele) | The water will hold you. |
+| Henri Rousseau | [Tiger in a Tropical Storm](https://vanishingday.pages.dev/#jungle) | Push the leaves aside. |
+| Harald Sohlberg | [Winter Night in the Mountains](https://vanishingday.pages.dev/#winter) | Your steps stay in the snow. |
+| Wassily Kandinsky | [Murnau, Village Street](https://vanishingday.pages.dev/#murnau) | Up the hill, to the very end. |
+| Edvard Munch | [The Sun](https://vanishingday.pages.dev/#sun) | Go down to the water, and wait there. |
 
 ![Sixteen of the worlds, seen from inside](docs/worlds.jpg)
 

@@ -1,3 +1,0 @@
-# The museum is what lies in web/, as it is: nothing is built.
-[build]
-  publish = "web"
