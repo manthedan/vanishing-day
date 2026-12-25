@@ -3,7 +3,7 @@ import { clamp } from '../../engine/gl.js';
 import { Still } from '../logic.js';
 import { SAID } from '../words.js';
 
-const FAR = 38, BY = 5.6;                                               // where he comes out of the lake again, and how near his boat comes: its bow is a good three metres long
+const FAR = 38, BY = 6.6;                                               // where he comes out of the lake again, and how near his boat comes: its bow is a good three metres long
 export function keitele(g, w) {
   const s = w.state, still = new Still(), plain = s.at, wet = (x, z) => w.height(x, z) < .02; let is = 'away', at = null;
   s.at = (q) => (at ? [at.x, at.z, at.dx, at.dz] : plain(q));

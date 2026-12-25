@@ -1,5 +1,4 @@
 // Three pictures that only tell something: Hokusai's wind has the loose leaves of the daybook, Daubigny's garden shows how to look, and on the far bank of Hiroshige's river the order of the signs is being copied.
-import { gl } from '../../engine/gl.js';
 import { STONE } from '../../worlds/ejiri/print.js';
 import { C, turned } from '../../worlds/shower/plan.js';
 import { LEAVES, ORDER, SAID } from '../words.js';
@@ -27,6 +26,5 @@ export function shower(g, w) {
   return {
     stand, mid, step(dt, me) { long = me && T.standing(me, stand, 1.8, 3.2) > .95 && g.looks(mid) > .93 ? long + dt : 0; if (long > 1) g.see('border', SAID.seen.border); },
     draw(V) { if (!V.mode) return; for (const { t, pose } of all) T.paper(t, [-.118, 0, 0], [0, .118, 0], { pose }); },
-    free() { for (const { t } of all) gl.deleteTexture(t); },
   };
 }

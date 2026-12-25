@@ -12,7 +12,7 @@ export function field(g, w) {
     spots: [{ at: [x, y + .7, z], r: .8, reach: 7, when: () => t < 0 && stands(), hit: go }, { at: [x, y + .7, z], r: 1, reach: 6, when: () => g.save.letter === 'mine', hit: () => g.end('free') }],
     leave() { if (t >= 0) gone(); },
     step(dt, me) {
-      if (t >= 0) { t += dt; if (t > 4.4) gone(); return; } if (!me || g.S.tour) return; near = Math.hypot(me.x - x, me.z - z);
+      if (t >= 0) { t += dt; if (t > 4.4) { gone(); if (me) g.say(SAID.gone, 7000); } return; } if (!me || g.S.tour) return; near = Math.hypot(me.x - x, me.z - z);
       if (near < 2.3 && stands()) go(); if (near < 4 && g.save.letter === 'mine' && !told) { told = true; g.say(SAID.wheat); }
     },
     draw() {

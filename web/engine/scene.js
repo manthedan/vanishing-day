@@ -6,7 +6,7 @@ import { buildFrame, frameShader } from './frame.js';
 import { vec } from './brush.js';
 
 const NOCLIP = [0, 0, 0, 1], { dot } = vec;
-export const scene = { root: null, worlds: new Map(), frame: 0, scale: 1, after: null, shut: false };      // after(w, V, level): draws into a world, or the hall, as soon as it stands there
+export const scene = { root: null, worlds: new Map(), frame: 0, scale: 1, after: null, over: null, shut: false };      // after(w, V, level): draws into a world, or the hall, as soon as it stands there; over(w, V, level): over the pictures, while they are shut
 const BARE = [.80, .765, .69, 2];                                     // a primed canvas: what hangs in a frame whose picture hasn't come yet
 let P = null, target = null;
 
@@ -52,6 +52,7 @@ function paint(w, V, ref, level, skip) {
     const H = seenIn(c.pose, V); if (!inSight(H, c.D.hung)) continue; const front = H.pos[2] < 3.2; frameOf(c, H, w, outdoors, front ? null : c.frame.back); if (!front) continue;
     const t = scene.shut ? 0 : openness(H.pos, c.D.hung); if (level === 0 && c.ready && t > .021) doors.push({ c, H, t, d: Math.hypot(H.pos[0], H.pos[2] - 3.2) }); else quad(c, H, 1);
   }
+  if (scene.shut) scene.over?.(w, V, level);
   if (level > 0) return;
   // The way back out. When the card has come back, the world outside hangs after this one; until then there is nothing to be seen through it.
   if (w.parent) { const H = hungOut(w, V), out = H.pos[2] > 3.2 && w.parent.ready; if (inSight(H, w.D.hung)) { frameOf(w, H, w, true); if (out) doors.push({ H, d: Math.hypot(H.pos[0], H.pos[2] - 3.2) }); } }

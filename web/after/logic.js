@@ -4,7 +4,7 @@ const TAU = 2 * Math.PI, turned = (a) => Math.atan2(Math.sin(a), Math.cos(a)), c
 // Monet's stacks, opened like a safe. code: [[way, season], ...]; way 1 with the year, -1 against it. A number counts where the visitor turns back; the last one where they stand still. Standing about anywhere else does no harm.
 export class Dial {
   constructor(code) { this.code = code; this.n = 0; this.last = null; this.way = 0; this.gone = 0; this.back = 0; this.still = 0; this.at = null; }
-  // a: the visitor's angle round the stacks, growing with the year. season: what it is where they stand. Gives back 'click', 'slip', 'open' or nothing.
+  // a: the visitor's angle round the stacks, growing with the year. season: what it is where they stand. Gives back 'click', 'slip', 'no' (a wrong one, with nothing to lose), 'open' or nothing.
   step(a, season, dt, near = true) {
     if (this.last === null || !near) { this.last = near ? a : null; this.way = this.gone = this.back = this.still = 0; return null; }
     const d = turned(a - this.last); this.last = a; let stop = null; this.still = Math.abs(d) > .02 * dt ? 0 : this.still + dt;
@@ -16,7 +16,7 @@ export class Dial {
   is(way, season, n = this.n) { const [w, s] = this.code[n]; return w === way && s === season; }
   enter(way, season) {
     if (this.n >= this.code.length) return null; if (this.is(way, season)) { this.n++; return this.n === this.code.length ? 'open' : 'click'; }
-    const had = this.n; this.n = this.is(way, season, 0) ? 1 : 0; return had ? (this.n ? 'click' : 'slip') : this.n ? 'click' : null;
+    const had = this.n; this.n = this.is(way, season, 0) ? 1 : 0; return this.n ? 'click' : had ? 'slip' : 'no';
   }
 }
 

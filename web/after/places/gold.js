@@ -1,6 +1,6 @@
 // Klimt's wood has no far side. On, as long as there is nothing but birches; back, when something stands there that he never let in.
 import { random } from '../../engine/gl.js';
-import { wrap } from '../../worlds/birches/wood.js';
+import { wrap, TREE } from '../../worlds/birches/wood.js';
 import { Wood } from '../logic.js';
 import { SAID } from '../words.js';
 
@@ -16,7 +16,7 @@ const wood = [96, 70, 48], STRAY = {
   hat: [[[0, .04, 0], [.06, .30, 0], .42, .05, [226, 206, 150]], [[-.1, .02, .1], [.3, .05, .3], .05, .04, [80, 110, 160]]],
 };
 export function birches(g, w) {
-  const T = g.things, { list } = w.state.trees, kits = {}, rnd = random(Date.now() & 0xffff); let rule, last = null, gold = [], me_ = null;
+  const T = g.things, { list } = w.state.trees, kits = {}, rnd = random(Date.now() & 0xffff); let rule, last = null, gold = [], me_ = null, told = false;
   const fresh = () => { rule = new Wood(rnd, Object.keys(STRAY)); last = null; };
   // As many golden trunks as it was right so far, always close by: they are the count.
   const gild = () => {
@@ -26,7 +26,7 @@ export function birches(g, w) {
   fresh(); return {
     get rule() { return rule; }, enter() { fresh(); gild(); }, leave() { me_ = null; },
     step(dt, me) {
-      if (!me) return; me_ = me; if (g.has('gold') || g.S.tour) { last = null; return; } const d = last ? [wrap(me.x - last[0]), wrap(me.z - last[1])] : [0, 0]; last = [me.x, me.z]; if (Math.hypot(...d) > 4) return; const what = rule.step(...d);
+      if (!me) return; me_ = me; if (g.has('gold') || g.S.tour) { last = null; return; } const d = last ? [wrap(me.x - last[0]), wrap(me.z - last[1])] : [0, 0]; last = [me.x, me.z]; if (Math.hypot(...d) > 4) return; if (!told && Math.hypot(wrap(me.x - TREE[0]), wrap(me.z - TREE[1])) < 9) { told = true; g.say(SAID.glade, 8000); } const what = rule.step(...d);
       if (what === 'gold' || what === 'open') { gild(); g.say(SAID.wood[rule.n - 1], 4500); g.chime(rule.n, 330); } if (what === 'out') { gild(); g.say(SAID.woodOut, 4500); g.thud(); } if (what === 'wrong') g.sound.note(66, .9, .10);
       if (what === 'open') g.offer('gold', w, g.ahead()); if (gold.length && !what && gold.every(({ t }) => Math.hypot(wrap(t.x - me.x), wrap(t.z - me.z)) > 24)) gild();
     },

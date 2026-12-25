@@ -21,10 +21,10 @@ export const LABELS = {
   field: { when: 'After hours', lines: ['I put the letter down where all the paths stop.', 'It did not stay a letter.', '', 'Two more pictures stand in here. In the one on', 'the left a cat knows where to stand. In the one on', 'the right there is a door he never painted.'] },
   stacks: { when: 'After hours', lines: ['I shut the light in here the way one shuts a safe:', 'round one way, then round the other, and stop.', '', 'The number is no secret. Whistler lets it off', 'over the river, again and again.'] },
   harbour: { when: 'After hours', lines: ['There is a buoy in this harbour that is not hers.', 'It is still wet. It will not be watched.', '', 'Nothing in here will. You know that already.'] },
-  jatte: { when: 'After hours', lines: ['Nobody in here will tell you anything.', '', 'Cross over, to where the boy is calling, and look', 'back at what the grass has to say.'] },
+  jatte: { when: 'After hours', lines: ['Nobody in here will tell you anything.', '', 'Cross over by the planks. Step off at the end,', 'turn round, and let the trees do the talking.'] },
   victoire: { when: 'After hours', lines: ['He never trusted one eye, or one place to stand.', '', 'Stand where he stood. Then stand where he stood', 'the other time. Where both agree, look down.'] },
   train: { when: 'After hours', lines: ['It has not stopped since 1844. It carries', 'everything, and it carried off a box of mine.', '', 'Nobody has ever shown it a red light.'] },
-  rocket: { when: 'After hours', lines: ['Three rockets, then the dark, then the same three.', 'White is frost, gold is gold, violet is evening.', '', 'All London could have read it. Mind which way', 'each of them falls.'] },
+  rocket: { when: 'After hours', lines: ['Three rockets, then the dark, then the same three.', 'Rose for the frost at sunrise, gold for the low', 'sun, violet for the haze.', '', 'All London could have read it. Mind which way', 'each of them falls.'] },
   shower: { when: 'After hours', lines: ['On the far side someone is copying the border too.', 'He could not read it, so he got every stroke right.', '', 'It is an order of work. It reads as such things', 'read here: from the right, and downwards.'] },
   ejiri: { when: 'After hours', lines: ['My daybook lay on the bench when he opened the', 'window on that road. Four leaves are out there.', '', 'Take them out of the air if you can. They tire', 'near the milestone.'] },
   birches: { when: 'After hours', lines: ['This wood has no far side. It has a middle,', 'and the middle does not care for strangers.', '', 'I wrote a leaf about it. The wind has it.'] },
@@ -47,7 +47,7 @@ export const PAGES = [
   { has: 4, title: 'Somebody has been at my wall', text: ['In red. I know everybody’s hand in this house, and it is everybody’s.', 'They want another hour. They have had a hundred years of it, and I dare say in there it is still a quarter to seven.'] },
   { has: 6, title: 'I did not say that before', text: ['Once the word is whole the day is over, and it is over wherever the word is.', 'Put the letter up on my wall, and the day ends out here. I would varnish the lot that same evening, and lock up. A varnished picture is finished. Nobody goes into it any more, and what is in it stays in it.', 'I should have a very good night’s sleep. I have thought about it more often than I like.'] },
   { has: 9, title: 'Nine', text: ['That is all of them. Mind the order. If you have it wrong it will simply slide off. Good canvas does that.', 'It will look like nothing at first, grey on grey. Then you will want the red.'] },
-  { when: 'inside', title: 'They took the house along', text: ['The whole house, wall and bench and all. That is what they made of nothing: today.', 'I suppose, then, that there is a wall in there with a gap in it.'] },
+  { when: 'inside', title: 'They took the house along', text: ['The whole house, wall and bench and all. That is what they made of nothing: today.', 'I suppose, then, that there is a wall in there with a gap in it.', 'And my letter will have gone in ahead of you. Do not stare at it. It never could bear that.'] },
 ];
 // The four leaves in Hokusai's wind.
 export const LEAVES = [
@@ -58,9 +58,9 @@ export const LEAVES = [
 ];
 // Said plainly, for whoever asks the Varnisher outright.
 export const PLAIN = {
-  light: 'In the Nocturne, go down to the river: three rockets go up, each with a colour, each falling to one side. That is the way to walk round Monet’s stacks: falling left, go round to the left; falling right, to the right; until the light has the rocket’s colour (white frost, gold, violet). Stop there, or turn back there, and go on to the next.',
+  light: 'In the Nocturne, go down to the river: three rockets go up, each with a colour, each falling to one side. That is the way to walk round Monet’s stacks: falling left, go round to the left; falling right, to the right; until the light has the rocket’s colour: rose, then gold, then violet. It counts where you turn back, so turn back there and go round the other way to the next. At the last one just stand still.',
   door: 'In the Church at Auvers, walk three times all the way round the church against the clock: with the church always on your left hand. Then go to the front, on the far side from where you came in.',
-  weight: 'In Mont Sainte-Victoire a line shows in the air just inside the frame. Another one shows by the big pine, on the bank to the left. Blue marks lie on the ground under both lines. Follow one until it meets the other.',
+  weight: 'In Mont Sainte-Victoire pieces of blue hang in the air in two places: just inside the frame, and by the big pine on the bank to the left. In each, step about until the pieces stand up in one straight line, and wait until you are told. After that there are blue marks on the ground under both lines. Follow one until it meets the other.',
   sound: 'Fetch the red from the harbour at Lorient: look away from the buoy, again and again, and it comes to the parapet. Put it on the lantern on the jetty in Rain, Steam and Speed. The train stops at the bridge; there is a box on its last wagon. Carry the box up the hill behind the village street in Murnau. And take the red back from the lantern, you will want it.',
   gold: 'In the Birch Forest, walk straight on in any direction. If something appears that isn’t a birch, turn back and walk to where you started from. If nothing does, keep going. Five right in a row.',
   quiet: 'At Lake Keitele, walk out on the water and then don’t move your feet for a while. You may look round.',
@@ -72,15 +72,16 @@ export const PLAIN = {
   letter: 'In there, stand still and turn your back on the bird. It comes when nobody looks. Then there are three places for a letter: the gap in their wall, the gap in ours, and the wheat it came out of.',
 };
 export const SAID = {
-  bird: 'That was a letter.',
+  bird: 'That was a letter.', gone: 'It has gone out over the frame, back the way you came.',
+  nearly: { line: 'Pieces of something blue. From here they do not agree.', sign: 'It is almost writing. Not quite from here.' },
   night: 'It is after hours. Somebody has left a book on the bench.',
-  seen: { rockets: 'Three, and then the dark. You copy them into the daybook.', sign: 'From over here the grass can write. You copy it into the daybook.', border: 'You copy the signs on the border into the daybook.', first: 'You copy it into the daybook: look from where they looked.', stars: 'Seven. You copy them into the daybook.', lineA: 'From here, it is one straight line. It leaves blue on the ground where it has been.', lineB: 'And from here, another.' },
+  seen: { rockets: 'Three, and then the dark. You copy them into the daybook.', sign: 'From over here the trees can write. You copy it into the daybook.', border: 'You copy the signs on the border into the daybook.', first: 'You copy it into the daybook: look from where they looked.', stars: 'Seven. You copy them into the daybook.', lineA: 'From here, it is one straight line. It leaves blue on the ground where it has been.', lineB: 'And from here, another.' },
   leaf: ['A leaf of the daybook.', 'Another leaf.', 'A third leaf.', 'The last of the leaves.'],
   buoy: ['It is nearer than it was.', 'You did not see it move.', 'It lies at the parapet, still wet.'], red: 'The red. Somewhat bigger than a shilling. It comes off on your fingers.',
   lamp: 'The lantern is red now.', lampOff: 'You take the red back. The lantern is a lantern again.', dark: 'A lantern. It has only ever been white.', stops: 'For the first time since 1844 it is slowing down.', box: 'A box: MURNAU. THIS SIDE UP. DO NOT OPEN BELOW THE CHURCH.', shut: 'It is nailed shut. It is very much a box.', loose: 'The box is letting go of its corners.', noRoom: 'The train has the line.',
-  click: ['Something in the stacks gives a little.', 'And again.', 'The light comes loose.'], slip: 'It has shut again.',
+  click: ['Something in the stacks gives a little.', 'And again.', 'The light comes loose.'], slip: 'It has shut again.', no: 'You turn back. Nothing gives.',
   round: ['Once round. There is a light in a window that was dark.', 'Twice round.', 'Three times. Somewhere on the far side a bolt goes back.'], unwound: 'The window has gone dark again.',
-  wood: ['A birch has turned to gold.', 'Two.', 'Three.', 'Four.', 'Five. The wood has a middle after all.'], woodOut: 'The gold has gone out.',
+  wood: ['A birch has turned to gold.', 'Two.', 'Three.', 'Four.', 'Five. The wood has a middle after all.'], woodOut: 'The gold has gone out.', glade: 'All this gold is his, and none of it is loose. What you want is out among the birches.',
   still: 'The rings are closing.', rower: 'He has turned the boat.', fled: 'He was coming. You moved.', ice: 'It lights up under your foot.', iceOut: 'The wrong star. They have all gone out.',
   leap: 'It heard you.', road: 'The road carries you.', sink: 'You were beside the moon. The sea puts you back.', far: 'The road goes on to the moon, and there is nothing on it. The boat lies over there.',
   slides: 'It is not right yet. It slides off, all of it, without a sound.', grey: 'Nine touches. It is a sea, or a wall, or fog. There is nothing wrong with it, and nothing in it.', gun: 'He has been here, and fired a gun.',

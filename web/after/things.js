@@ -3,7 +3,7 @@
 //   daubs   strokes of plain paint, each a row of 16 numbers: place, seed | direction, length | normal (0 0 0: it faces you), width | colour, how much of it is laid
 //   sheets  a flat piece with a picture on it: paper, print, a cut-out letter. It can fold in the middle, like wings, or curl
 //   solids  boxes with plain colours
-import { gl, compile, texture, buffer, refill, cards, triangles, random, clamp } from '../engine/gl.js';
+import { gl, compile, texture, buffer, refill, cards, triangles, random, clamp, glaze, solid as solid_ } from '../engine/gl.js';
 import { common, inputs, corner, bristles } from '../engine/shaders.js';
 import { eyes } from '../engine/world.js';
 import { mesh } from '../engine/frame.js';
@@ -45,8 +45,9 @@ void main() {
   if (v.z > .06) { vec4 b = proj(vec3(v.xy, max(v.z - .012 * fl - .001 * v.z, .055))); gl_Position.z = b.z / b.w * gl_Position.w; } if (cut(X)) gl_Position = vec4(2, 2, 2, 1);
   vUV = vec2(x * .5 + .5, .5 - y * .5);
 }`, common(null) + `
-uniform sampler2D uImg; uniform vec3 uPale; uniform float uShow, uLit; in vec2 vUV; in vec3 vN; out vec4 o;       // uLit: how much the light from above models it
-void main() { vec4 t = texture(uImg, vUV); float w = max(fwidth(t.a) * .7, .05), a = smoothstep(.45 - w, .45 + w, t.a) * uShow; if (a < .1) discard; o = vec4(t.rgb / max(t.a, .01) * uPale * mix(1., .72 + .28 * abs(vN.y) + .10 * vN.x, uLit), a); }`];
+uniform sampler2D uImg; uniform vec3 uPale; uniform float uShow, uLit; uniform vec2 uGlaze; in vec2 vUV; in vec3 vN; out vec4 o;       // uLit: how much the light from above models it. uGlaze: no paper but the shine on varnish, how strong and where
+void main() { if (uGlaze.x > 0.) { float q = vUV.x + vUV.y * .7 - uGlaze.y; o = vec4(.95, .965, 1., uGlaze.x * (exp(-q * q * 60.) + .4 * exp(-pow((q - .24) * 26., 2.)))); return; }
+  vec4 t = texture(uImg, vUV); float w = max(fwidth(t.a) * .7, .05), a = smoothstep(.45 - w, .45 + w, t.a) * uShow; if (a < .1) discard; o = vec4(t.rgb / max(t.a, .01) * uPale * mix(1., .72 + .28 * abs(vN.y) + .10 * vN.x, uLit), a); }`];
 const solid = [common(null) + place + `
 layout(location = 0) in vec3 a0; layout(location = 1) in vec3 a1; layout(location = 2) in vec3 a2; out vec3 vN, vC, vX;
 void main() { float fl; vec3 X = stand(a0); vX = a0; vN = swing(a1); vC = a2; gl_Position = cut(X) ? vec4(2, 2, 2, 1) : proj(toView(seen(X, fl))); }`, common(null) + `
@@ -65,19 +66,24 @@ export const end = () => gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
 const use = (p, more) => { gl.useProgram(p.p); p.tell({ ...at, ...more }); };
 const tinted = ({ pale, pose, show }) => ({ ...(pale && { uPale: pale.map((v, i) => v * at.uPale[i]) }), ...(pose && { uPose: pose }), ...(show !== undefined && { uShow: show }) });
 export function daubs(b, { n = b.n, round = 0, sway = [0, 0, 0, 0], ...o } = {}) { if (!n) return; use(P.daub, { uRound: round, uSway: sway, ...tinted(o) }); cards(b, n); }
-export function paper(t, a, b, { fold = 0, curl = 0, lit = 0, ...o } = {}) { use(P.sheet, { uA: a, uB: b, uFold: [fold, curl], uLit: lit, ...tinted(o) }); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t); cards(null, 16); }
+export function paper(t, a, b, { fold = 0, curl = 0, lit = 0, ...o } = {}) { use(P.sheet, { uA: a, uB: b, uFold: [fold, curl], uLit: lit, uGlaze: [0, 0], ...tinted(o) }); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t); cards(null, 16); }
+// The shine on a varnished picture. It lies over what is there, softly: the only thing here that is mixed with what is behind it.
+export function shine(a, b, pose, strong, where) { glaze(); gl.depthFunc(gl.LEQUAL); use(P.sheet, { uA: a, uB: b, uFold: [0, 0], uLit: 0, uGlaze: [strong, where], uPose: pose }); cards(null, 16); solid_(); }
 export function solids(b, o = {}) { use(P.solid, tinted(o)); triangles(b); }
 
 // ---------- making them ----------
 export const row = (p, dir, L, W, rgb, { n = [0, 0, 0], seed = Math.random(), laid = 1 } = {}) => [...p, seed, ...dir, L, ...n, W, ...rgb.map((v) => v / 255), laid];
-export const store = (rows, room = 0) => { const d = new Float32Array(room ? room * 16 : rows.flat()); if (room) d.set(rows.flat()); return Object.assign(buffer(d, [4, 4, 4, 4], true, room ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW), { data: d }); };
+// Whatever is made for one place goes into its bag, so that all of it can be taken off the graphics card again with the place. into(bag) gives back the bag that was open before.
+let bag = null; export const into = (b) => { const was = bag; bag = b; return was; }; const keep = (v) => { bag?.push(v); return v; };
+export const empty = (b) => { for (const v of b.splice(0)) if (v.b) drop(v); else gl.deleteTexture(v); };
+export const store = (rows, room = 0) => { const d = new Float32Array(room ? room * 16 : rows.flat()); if (room) d.set(rows.flat()); return keep(Object.assign(buffer(d, [4, 4, 4, 4], true, room ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW), { data: d })); };
 export const again = (b, rows) => { const d = rows.flat(); refill(b, new Float32Array(d)); return d.length / 16; };
 export const drop = (b) => { if (b) { gl.deleteBuffer(b.b); gl.deleteVertexArray(b.a); } };
 // boxes: [x0, y0, z0, x1, y1, z1, [r, g, b]]
-export function boxes(list) { const { v, box } = mesh(); for (const [i, b] of list.entries()) box(...b.slice(0, 6), i); const out = []; for (let i = 0; i < v.length; i += 9) out.push(...v.slice(i, i + 6), ...list[v[i + 6]][6].map((c) => c / 255)); return buffer(new Float32Array(out), [3, 3, 3], false); }
+export function boxes(list) { const { v, box } = mesh(); for (const [i, b] of list.entries()) box(...b.slice(0, 6), i); const out = []; for (let i = 0; i < v.length; i += 9) out.push(...v.slice(i, i + 6), ...list[v[i + 6]][6].map((c) => c / 255)); return keep(buffer(new Float32Array(out), [3, 3, 3], false)); }
 // A picture drawn by hand: paint(x, w, h) gets a 2D context.
 export function picture(w, h, paint) { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h); return c; }
-export const print = (w, h, paint) => texture(picture(w, h, paint));
+export const print = (w, h, paint) => keep(texture(picture(w, h, paint)));
 
 // Somebody or something made of loose strokes: parts are [a, b, ra, rb, rgb], a limb from a to b that is ra thick at one end and rb at the other. The strokes lie along it, all the way round, thick of them one over the other.
 export function figure(parts, { L = .12, W = .4, seed = 3, thick = 2.4, loose = .14 } = {}) {
@@ -96,6 +102,13 @@ export function aligned(eye, yaw, pitch, wide, w, h, paint, { n = 900, near = 5,
     const [a, b] = on[Math.min(on.length - 1, (i + r()) * step | 0)], x = (a + r() - w / 2) * k, y = (h / 2 - b - r()) * k, z = 1 / (1 / near + (1 / far - 1 / near) * r()), p = eye.map((v, j) => v + (F[j] + R[j] * x + U[j] * y) * z); if (!keep(p)) continue;
     const L = size * k * z * 3.2; out.push(row(p, dir ? dir(R, U, r) : R, L * asp, L, colour(a / w, b / h, r), { seed: r() })); break;
   } return out;
+}
+// The same for whoever stands only nearly there: within r metres of the spot, and looking that way, the loose pieces come together as seen from where the visitor is.
+// step gives back 'there' once they have, and 'near' when somebody has been looking at them for a while from close by.
+export class Stand {
+  constructor(eye, aim, r = 1.5) { Object.assign(this, { eye, aim, r, k: 0, long: 0, near: 0 }); }
+  step(dt, me, looks) { const d = me ? Math.hypot(me.x - this.eye[0], me.z - this.eye[2]) : 99, sees = !!me && looks(this.aim) > .9, on = sees && d < this.r; this.k = clamp(this.k + (on ? dt / .9 : -dt / .6), 0, 1); this.long = on ? this.long + dt : 0; this.near = sees && !on && d < 9 ? this.near + dt : 0; return this.long > 1.2 ? 'there' : this.near > 3 ? 'near' : null; }
+  pose(V) { const k = V.mode ? this.k * this.k * (3 - 2 * this.k) : 0; return [...this.eye.map((v, i) => (V.pos[i] - v) * k), 0]; }
 }
 // 0..1: how nearly somebody at p stands in that spot; 1 within `inner` metres, 0 from `outer` on.
 export const standing = (p, eye, inner = .5, outer = 2.5) => clamp((outer - Math.hypot(p.x - eye[0], p.z - eye[2])) / (outer - inner), 0, 1);

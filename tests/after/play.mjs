@@ -14,7 +14,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { serve } from '../bugs/serve.mjs';
 
-export const ALL = ['entrance', 'leaves', 'quiet', 'rockets', 'light', 'gold', 'weight', 'sign', 'door', 'fright', 'stars', 'cold', 'road', 'red', 'lamp', 'box', 'sound', 'border', 'first', 'lay:wrong', 'bird', 'theirs', 'ours', 'free'];
+export const ALL = ['entrance', 'leaves', 'quiet', 'rockets', 'light', 'gold', 'weight', 'sign', 'door', 'fright', 'stars', 'cold', 'road', 'red', 'lamp', 'box', 'sound', 'border', 'first', 'lay:wrong', 'bird', 'theirs', 'ours', 'free', 'tidy'];
 const { values: o, positionals } = parseArgs({ allowPositionals: true, options: { phone: { type: 'boolean' }, size: { type: 'string' }, shots: { type: 'string' }, soft: { type: 'boolean' }, url: { type: 'string' }, save: { type: 'string' }, won: { type: 'boolean' }, list: { type: 'boolean' } } });
 if (o.list) { console.log(ALL.join('\n')); process.exit(0); }
 const names = positionals.length ? positionals : ALL, { chromium } = createRequire(path.resolve('x.js'))(process.env.PLAYWRIGHT ?? 'playwright-core');

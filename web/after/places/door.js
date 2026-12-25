@@ -7,10 +7,10 @@ import { SAID } from '../words.js';
 
 // Specks of colour hang over the river. From the bank where the bathers sit, and only from there, they are a sign.
 export function jatte(g, w) {
-  const T = g.things, eye = [TWO.x, TWO.y, TWO.z], yaw = 1.42, pitch = .185, aim = eye.map((v, i) => v + 16 * [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)][i]), tones = [[246, 126, 58], [255, 214, 110], [232, 70, 60], [255, 240, 206]]; let long = 0, dots = null;
+  const T = g.things, eye = [TWO.x, TWO.y, TWO.z], yaw = 1.42, pitch = .185, aim = eye.map((v, i) => v + 16 * [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)][i]), tones = [[246, 126, 58], [255, 214, 110], [232, 70, 60], [255, 240, 206]]; let told = false, dots = null; const stand = new T.Stand(eye, aim, 1.8);
   return {
-    step(dt, me) { long = me && T.standing(me, eye, .9, 3) > .9 && g.looks(aim) > .93 ? long + dt : 0; if (long > .9) g.see('sign', SAID.seen.sign); },
-    draw() { dots ??= T.store(T.aligned(eye, yaw, pitch, .50, 300, 300, (x, a, b) => dotSign(x, a, b, true), { n: 1300, near: 8, far: 25, size: 1.25, keep: (p) => p[1] > .12, colour: (a, b, r) => tones[r() * r() * 4 | 0] })); T.daubs(dots, { round: 1 }); },
+    step(dt, me) { const how = stand.step(dt, me, (p) => g.looks(p)); if (how === 'there') g.see('sign', SAID.seen.sign); if (how === 'near' && !told && !g.save.seen.sign) { told = true; g.say(SAID.nearly.sign, 5000); } },
+    draw(V) { dots ??= T.store(T.aligned(eye, yaw, pitch, .50, 300, 300, (x, a, b) => dotSign(x, a, b, true), { n: 1300, near: 11, far: 25, size: 1.25, keep: (p) => p[1] > .12, colour: (a, b, r) => tones[r() * r() * 4 | 0] })); T.daubs(dots, { round: 1, pose: stand.pose(V) }); },
   };
 }
 // Round the church against the clock, as many times as the sign says. A ring of the rose lights up each time, and then the door he never painted.

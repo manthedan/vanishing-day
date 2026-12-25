@@ -26,13 +26,13 @@ export function rocket(g, w) {
 }
 // Round one way, then round the other, and stop. What counts is the light they stand in when they turn.
 export function stacks(g, w) {
-  const { at, calm, phi, mid } = w.state, TAU = 2 * Math.PI, wrap = (a) => ((a % TAU) + TAU) % TAU; let dial = new Dial(CODE);
+  const { at, calm, phi, mid } = w.state, TAU = 2 * Math.PI, wrap = (a) => ((a % TAU) + TAU) % TAU; let dial = new Dial(CODE), said = 0;
   const season = (a) => { a = wrap(a); for (let k = 0; k < 4; k++) if (a <= at[k + 1]) return Math.round(k + Math.min(1, Math.max(0, (a - at[k] - calm[k]) / (at[k + 1] - calm[k + 1] - at[k] - calm[k])))) % 4; return 0; };
   return {
     enter() { dial = new Dial(CODE); }, get dial() { return dial; },
     step(dt, me) {
       if (!me || g.has('light') || g.S.tour) return; const r = Math.hypot(me.x - mid[0], me.z - mid[1]), a = phi[0] - Math.atan2(me.x - mid[0], me.z - mid[1]), what = dial.step(a, season(a), dt, r > 2 && r < 32);
-      if (what === 'click') { g.say(SAID.click[dial.n - 1], 5000); g.thud(); } if (what === 'slip') { g.say(SAID.slip, 4000); g.sound.note(70, .9, .10); } if (what === 'open') { g.say(SAID.click[2], 5000); g.offer('light', w, g.ahead()); dial = new Dial(CODE); }
+      if (what === 'click') { g.say(SAID.click[dial.n - 1], 5000); g.thud(); } if (what === 'slip') { g.say(SAID.slip, 4000); g.sound.note(70, .9, .10); } if (what === 'no' && g.save.seen.rockets && g.clock - said > 8) { said = g.clock; g.say(SAID.no, 3000); g.sound.note(70, .5, .07); } if (what === 'open') { g.say(SAID.click[2], 5000); g.offer('light', w, g.ahead()); dial = new Dial(CODE); }
     },
   };
 }

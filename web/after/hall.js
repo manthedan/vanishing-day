@@ -1,5 +1,5 @@
 // The hall after hours: the daybook on its bench, coats on hooks, words in red on the walls, a cat before the picture where there is something to be found, and the blank canvas with its tray.
-import { gl, outward, random } from '../engine/gl.js';
+import { outward, random } from '../engine/gl.js';
 import { FIRST, BAY, X, Z1, H } from '../worlds/gallery/world.js';
 import { ORDER, TOUCHES, RED_WORDS, SAID } from './words.js';
 import { laid } from './logic.js';
@@ -21,7 +21,7 @@ export const cat = (g, seed = 5) => {
 };
 
 export function hall(g, w) {
-  const T = g.things, { plan } = w, spots = [], night = g.save.night && !g.save.shut, words = [], blank = g.blank; let kitty = null, coats = null, bench = null, cover = null, was = null, near = false;
+  const T = g.things, { plan } = w, spots = [], night = g.save.night && !g.save.shut, words = [], blank = g.blank; let kitty = null, kits = null, coats = null, bench = null, cover = null, was = null, near = false;
   // Which way "right" is for whoever stands before this wall.
   const side = (s) => (s < 0 ? { a: [0, 0, 1], x: -X + .012 } : { a: [0, 0, -1], x: X - .012 });
   const word = (text, s, z, y, h) => { const wide = Math.round(text.length * 74 + 60), t = T.print(wide, 150, (x) => lettering(x, text, 24, 26, 92, 15, RED)), at = side(s); words.push({ t, a: at.a.map((v) => v * h * wide / 150 / 2), b: [0, h / 2, 0], pose: [at.x, y, z, 0] }); };
@@ -37,23 +37,20 @@ export function hall(g, w) {
   if (g.save.night || g.save.ends.includes('theirs')) { const worn = g.save.night; coats = { t: T.print(WIDE * PX, HIGH * PX, (x) => row(x, worn)), a: [0, 0, -WIDE / 2], b: [0, HIGH / 2, 0], pose: [X - .025, 1.74 + HOOK - HIGH / 2, -.08, 0] }; spots.push({ at: [X - .1, 1.2, 0], r: 1.8, reach: 3, hit: () => g.say(worn ? SAID.coats : SAID.hooks) }); }
   spots.push({ at: GAP, r: .42, reach: 6.5, when: () => g.save.letter === 'mine' || (g.save.night && !g.save.shut && g.save.letter !== 'wheat'), hit() { if (g.save.letter === 'mine') g.end('ours'); else g.say(SAID.nogap); } }, { at: GAP, r: .42, reach: 6.5, when: () => g.save.shut, hit: () => g.undo() });
   const c = blank.parent === w && w.hung.includes(blank) ? outward(blank.pose, [0, 1.5, 3.2]) : null; if (c) spots.push({ at: c, r: 1.2, reach: 4.2, when: () => night && !g.save.open, hit() { if (!g.save.has.length) return g.say('Bare canvas. Primed, and quite dry.'); tray(g, true); } });
-  // The shine of the varnish: a broad soft band across each picture, and a thin one beside it.
-  const gloss = g.save.shut ? T.print(256, 256, (x) => { const l = x.createLinearGradient(30, 0, 226, 256), q = (v, c, d) => Math.exp(-(((v - c) / d) ** 2)); for (let i = 0; i <= 40; i++) { const v = i / 40; l.addColorStop(v, `rgba(240,244,248,${(.80 * q(v, .46, .085) + .34 * q(v, .68, .026)).toFixed(3)})`); } x.fillStyle = l; x.fillRect(0, 0, 256, 256); }) : null;
   const seat = () => { const name = g.next()[0]; if (name === was) return; was = name; let v = name === 'nothing' ? blank : g.W.get(name); if (v) v = g.outer(v); kitty = v?.pose ? (() => { const [x, , z] = outward(v.pose, [name === 'nothing' ? -1.35 : 1.15, 0, 1.75]); return [x, 0, z, v.pose.yaw + Math.PI + .35]; })() : null; };
   return {
     spots, enter() { if (night && !g.save.seen.night) { g.save.seen.night = 1; g.put(); g.say(SAID.night, 7000); } was = null; },
-    free() { for (const v of words) gl.deleteTexture(v.t); for (const v of [cover, coats]) if (v) gl.deleteTexture(v.t); if (gloss) gl.deleteTexture(gloss); },
     step(dt, me) {
-      if (night) seat(); if (!me || !c || !night) return; const d = Math.hypot(me.x - c[0], me.z - c[2]), at = d < 3 && g.looks(c) > .6 && !g.save.open && g.save.has.length > 0; if (at !== near) { near = at; tray(g, near); }
+      if (night) seat(); if (!me || !c || !night) return; const d = Math.hypot(me.x - c[0], me.z - c[2]); if (d < 4 && !g.save.seen.bay) { g.save.seen.bay = 1; g.put(); g.lights(); } const at = d < 3 && g.looks(c) > .6 && !g.save.open && g.save.has.length > 0; if (at !== near) { near = at; tray(g, near); }
     },
+    // The shine of the varnish. It moves with whoever walks past.
+    over(V) { for (const v of w.kids) { const { HW, YB, YT } = v.D.hung, c = Math.cos(v.pose.yaw), s = Math.sin(v.pose.yaw), p = outward(v.pose, [0, (YB + YT) / 2, 3.17]), past = (V.pos[0] - p[0]) * c - (V.pos[2] - p[2]) * s; T.shine([HW * c, 0, -HW * s], [0, (YT - YB) / 2, 0], [...p, 0], .55, .78 + .42 * Math.tanh(.35 * past / HW)); } },
     draw() {
       const cool = night ? [.80, .78, .90] : [1, 1, 1]; for (const v of words) T.paper(v.t, v.a, v.b, { pose: v.pose, pale: night ? [.95, .85, .85] : [1, 1, 1] }); if (coats) T.paper(coats.t, coats.a, coats.b, { pose: coats.pose, pale: cool }); if (bench && !g.save.book) { T.solids(bench, { pale: [.8, .78, .8] }); T.paper(cover.t, cover.a, cover.b, { pose: cover.pose, pale: [1.05, 1, .92] }); }
       if (night && kitty) { kits ??= cat(g); T.daubs(kits, { pose: kitty, pale: [1.15, 1.15, 1.25] }); }
-      if (gloss) for (const v of w.kids) { const { HW, YB, YT } = v.D.hung, y = (YB + YT) / 2, p = outward(v.pose, [0, y, 3.17]); T.paper(gloss, [HW * Math.cos(v.pose.yaw), 0, -HW * Math.sin(v.pose.yaw)], [0, (YT - YB) / 2, 0], { pose: [p[0], p[1], p[2], 0], show: .5 }); }
     },
   };
 }
-let kits = null; export const forget = () => { kits = null; };
 
 // Before the blank canvas: what is in your pocket, to be laid on.
 export function tray(g, on) {

@@ -3,8 +3,8 @@ import { ORDER } from './words.js';
 import { dab, sign, red, css } from './signs.js';
 import { random } from '../engine/gl.js';
 
-// The three rockets: which way each falls (1 right, -1 left) and what season its colour is (1 frost, 2 gold, 3 violet). Monet's stacks open to the same.
-export const CODE = [[-1, 1], [1, 2], [-1, 3]], FIRE = { 1: [226, 236, 246], 2: [255, 190, 70], 3: [196, 128, 236] };
+// The three rockets: which way each falls (1 right, -1 left) and what season its colour is (1 frost, which is rose, 2 gold, 3 violet). Monet's stacks open to the same.
+export const CODE = [[-1, 1], [1, 2], [-1, 3]], FIRE = { 1: [255, 122, 128], 2: [255, 190, 70], 3: [176, 140, 250] };
 // How many times round the church, against the clock.
 export const TIMES = 3;
 // Seven stars, in the order in which they come out: how far to the right (-1..1) and how high up (0..1) they stand over the ice.
@@ -13,8 +13,8 @@ export const SEVEN = [[-.18, .36], [.82, .74], [-.92, .24], [.42, .52], [-.52, .
 const INK = [54, 44, 40];
 export function arrows(x, w, h) {                                     // three fountains, and the way they fall
   x.scale(w / 560, h / 170); CODE.forEach(([way, s], i) => {
-    const cx = 110 + i * 175, c = s === 1 ? [150, 172, 196] : FIRE[s].map((v) => v * .86), rnd = random(i + 3); dab(x, [[cx, 160], [cx, 60]], 5, INK, { rnd }); for (let k = 0; k < 5; k++) { const d = way * (22 + 13 * k); dab(x, [[cx, 56 - k * 4], [cx + d * .55, 30 - k * 3], [cx + d, 58 + k * 13]], 7, c, { rnd, thin: .7 }); }
-    x.fillStyle = css(INK); x.font = 'italic 19px Georgia, serif'; x.fillText(['white', 'gold', 'violet'][s - 1], cx - (way > 0 ? 62 : -14), 146);
+    const cx = 110 + i * 175, c = FIRE[s].map((v) => v * .86), rnd = random(i + 3); dab(x, [[cx, 160], [cx, 60]], 5, INK, { rnd }); for (let k = 0; k < 5; k++) { const d = way * (22 + 13 * k); dab(x, [[cx, 56 - k * 4], [cx + d * .55, 30 - k * 3], [cx + d, 58 + k * 13]], 7, c, { rnd, thin: .7 }); }
+    x.fillStyle = css(INK); x.font = 'italic 19px Georgia, serif'; x.fillText(['rose', 'gold', 'violet'][s - 1], cx - (way > 0 ? 62 : -14), 146);
   });
 }
 // Round a steeple against the clock, and three strokes. Also what lies scattered on the lawn of the Grande Jatte.

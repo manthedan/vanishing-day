@@ -20,8 +20,8 @@ export class Game {
   constructor(ctx) {
     Object.assign(this, ctx, { save: read(), live: new Map(), offers: [], clock: 0, calm, things, el, S, scene, rnd: random(Date.now() & 0xffff) });
     this.blank = new Last(this); this.build(); this.hear();
-    const { cross, walk } = on; on.cross = (w, from) => { cross(w, from); this.cross(w, from); }; on.step = (dt) => this.step(dt); on.walk = (w, x, z) => this.walk(w, x, z, walk); scene.after = (w, V, level) => this.draw(w, V, level);
-    canvas.addEventListener('webglcontextlost', () => { things.forget(); this.live.clear(); this.offers = []; }); this.dress();
+    const { cross, walk } = on; on.cross = (w, from) => { cross(w, from); this.cross(w, from); }; on.step = (dt) => this.step(dt); on.walk = (w, x, z) => this.walk(w, x, z, walk); scene.after = (w, V, level) => this.draw(w, V, level); scene.over = (w, V) => { const t = this.live.get(w); if (t?.over && things.ready()) { things.begin(w, V); t.over(V); things.end(); } };
+    canvas.addEventListener('webglcontextlost', () => { things.forget(); this.live.clear(); this.offers = []; this.cloud = null; }); this.dress();
   }
   put() { try { localStorage.setItem(KEY, JSON.stringify(this.save)); } catch { /* then it lasts as long as the page */ } }
   has(id) { return this.save.has.includes(id); }
@@ -52,9 +52,9 @@ export class Game {
     document.body.classList.toggle('after', night); this.open.hidden = !night || !s.book; this.lights(); blank.paint(); for (const w of [...this.live.keys()]) this.drop(w); this.offers = []; this.tray.hidden = true;
   }
   // What was put into a world, taken out again, with what it has on the graphics card.
-  drop(w) { this.live.get(w)?.free?.(); this.live.delete(w); }
+  drop(w) { const t = this.live.get(w); this.live.delete(w); if (t) things.empty(t.bag); }
   // In the list of paintings: the switch between the two museums. Nobody sees it before they have found the other one.
-  lights() { const { night, letter } = this.save; this.again.hidden = !night && letter === 'wheat'; this.again.replaceChildren(night ? 'It is after hours. ' : 'It was after hours in here. ', el('button', { type: 'button', textContent: night ? 'Open the museum again' : 'Put the lamps out again', onclick: () => { document.getElementById('plan').close(); if (night) this.day(); else this.blink(() => { this.save.night = true; this.put(); this.before(this.hung[0]); this.dress(); }); } })); }
+  lights() { const { night, letter } = this.save; this.again.hidden = !night && letter === 'wheat'; this.again.replaceChildren(night ? 'It is after hours. ' : 'It was after hours in here. ', el('button', { type: 'button', textContent: night ? 'Open the museum again' : 'Put the lamps out again', onclick: () => { document.getElementById('plan').close(); if (night) this.day(); else this.blink(() => { this.save.night = true; this.put(); this.before(this.hung[0]); this.dress(); }); } }), ...(night && this.save.seen.bay ? [el('button', { type: 'button', textContent: 'To the canvas in the empty bay', onclick: () => { document.getElementById('plan').close(); this.blink(() => this.before(this.blank)); } })] : [])); }
   night() { if (this.save.night) return; this.save.night = true; this.put(); this.dress(); }
   day() { this.blink(() => { this.dialog.close(); this.save.night = this.save.shut = false; this.put(); if (this.S.world !== this.root) this.before(this.outer(this.S.world)); this.dress(); }); }
   restart() { this.blink(() => { this.dialog.close(); this.before(this.hung[0]); this.met = false; Object.assign(this.save, structuredClone(NEW)); this.put(); this.dress(); }); }
@@ -72,7 +72,7 @@ export class Game {
   // What the game has put into world w; made when it is first needed.
   thing(w) {
     if (!w?.ready || (!this.save.night && w.name !== 'field' && w !== this.blank && !(w === this.root && this.save.ends.includes('theirs')))) return null; let t = this.live.get(w); if (t || !things.ready()) return t; const make = w === this.root ? hall : w === this.blank ? w.play : puzzles[w.name]; if (!make) return null;
-    t = make(this, w); t.w = w; t.time = 0; t.spots ??= []; this.live.set(w, t); if (w === this.S.world) t.enter?.(); return t;
+    const bag = [], was = things.into(bag); try { t = make(this, w); } finally { things.into(was); } t.bag = bag; t.w = w; t.time = 0; t.spots ??= []; this.live.set(w, t); if (w === this.S.world) t.enter?.(); return t;
   }
   walk(w, x, z, plain) {
     if (scene.shut && w === this.root) for (const c of w.kids) { const a = inward(c.pose, [S.x, 0, S.z]), b = inward(c.pose, [x, 0, z]); if (a[2] < 2.95 && b[2] >= 2.95 && Math.abs(b[0]) < c.D.hung.HW + .2) { if (!this.told) { this.told = 1; this.say(SAID.shutPicture); } return [S.x, S.z]; } }
@@ -80,7 +80,7 @@ export class Game {
   }
   step(dt) {
     this.clock += dt; const w = S.world; if (!w.ready) return; this.thing(w); const right = [Math.cos(S.yaw), 0, -Math.sin(S.yaw)], me = { x: S.x, y: S.y, z: S.z, yaw: S.yaw, pitch: S.pitch, right };
-    for (const [v, t] of this.live) if (v.ready && (v === w || v.seen >= scene.frame - 1)) { t.time = (t.time ?? 0) + dt; t.step?.(dt, v === w ? me : null); } else if (!v.ready) this.live.delete(v);
+    for (const [v, t] of this.live) if (v.ready && (v === w || v.seen >= scene.frame - 1)) { t.time = (t.time ?? 0) + dt; const was = things.into(t.bag); t.step?.(dt, v === w ? me : null); things.into(was); } else if (!v.ready) this.drop(v);
     for (const o of this.offers) { o.t += dt; if (o.w === w && o.t > .8 && Math.hypot(o.at[0] - S.x, o.at[2] - S.z) < 1.25 && Math.abs(o.at[1] - S.y) < 2.6) this.take(o); }
     const spot = this.aim(document.pointerLockElement ? null : this.mouse); this.mark.classList.toggle('on', !!spot); canvas.style.cursor = spot && !document.pointerLockElement ? 'pointer' : '';
   }
@@ -113,7 +113,7 @@ export class Game {
   }
   draw(w, V, level) {
     if (!things.ready()) return; const t = level < 1 || w === this.root || w === this.blank ? this.thing(w) : this.live.get(w), mine = this.offers.filter((o) => o.w === w); if (!t?.draw && !mine.length) return;
-    if (V.t <= .3) return; things.begin(w, V); t?.draw?.(V); for (const o of mine) this.float(o); things.end();
+    if (V.t <= .3) return; things.begin(w, V); if (t?.draw) { const was = things.into(t.bag); t.draw(V); things.into(was); } for (const o of mine) this.float(o); things.end();
   }
   // A touch of paint waiting to be taken: a few strokes that turn about each other.
   // Somewhere the visitor can walk to, about d metres before them, breast high.

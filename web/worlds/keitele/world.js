@@ -273,6 +273,7 @@ export default {
     for (let i = 0; i < 9; i++) put(1, [-.2 - .06 * r(), 1.46 - i * .055, (r() - .5) * .2], [-.12, 1, 0], .32, .085, [226, 226, 216], ['still_light', 'glint']);
     for (const side of [-1, 1]) { for (let i = 0; i < 3; i++) put(1, [-.18 - .12 * i, 1.12 - .1 * i, side * (.3 + .03 * i)], [-1, -.5, 0], .34, .11, [46, 50, 66]); for (let i = 0; i < 5; i++) put(side < 0 ? 2 : 3, [0, 0, i / 4], [0, 0, 1], .85, i > 3 ? .16 : .06, [126, 104, 86], ['rust', 'band']); }
     put(0, [1.5, .72, 0], [.3, .1, 1], .7, .2, [150, 104, 60], ['rust']); for (let i = 0; i < 170; i++) { const t = r() ** 1.5, u = (r() * 2 - 1) * (1 - .35 * t); put(4, [u * 15, .1 + 3.4 * t, r()], [1, (r() - .5) * .04, 0], (2.4 + 3 * r()) * (1 - .45 * abs(u)), .3 + .26 * r(), lerp(lerp([150, 160, 176], [204, 207, 202], r()), [92, 106, 120], clamp(.15 + .75 * t * t + .75 * u * u + (r() - .5) * .3, 0, .85)), ['still_light', 'still_mid', 'still_dark']); }   // a bank of haze that goes along behind him
+    for (let i = 0; i < 26; i++) { const t = (i % 9 + .5) / 9 * 2 - 1, wide = .5 * (1 - abs(t) ** 2.4); put(0, [t * 2.5, .09, ((i / 9 | 0) - 1) * .62 * wide], [1, 0, 0], .8, .24, [66, 56, 50]); }      // the boards one stands on
     w.state.crew = { data: o.data, parts };
   },
   reset(w) { const s = w.state, L = w.files.lake; s.steps.fill(0); s.last = null; s.s = L.rest; s.shown = L.rest; s.solid = 1; s.hide = 0; s.beat = 0; s.pace = 0; },
