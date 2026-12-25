@@ -52,7 +52,7 @@ const keys = new Map(), sound = new Sound(); const thumbs = new Set(); let drag 
 const turn = (dx, dy, k) => { S.yaw += dx * k; S.pitch = clamp(S.pitch - dy * k, -1.2, 1.35); };
 // keys: which are down, by their place on the keyboard, and what each said it was when it went down. With Option held a key says something else when it comes up; and while Cmd is held a Mac doesn't tell us that a key came up at all, so then none counts as down.
 addEventListener('keydown', (e) => { if (e.metaKey) keys.clear(); if (e.ctrlKey || e.metaKey || e.altKey || $('plan').open) return; const k = e.key.toLowerCase(); if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) { if (k !== 'shift') { stopTour(); e.preventDefault(); } keys.set(e.code, k); } });
-addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); thumbs.clear(); });
+addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); thumbs.clear(); feel(); });
 canvas.addEventListener('pointerdown', (e) => {
   stopTour(); drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId);
   if (e.pointerType === 'mouse' && !document.pointerLockElement && canvas.requestPointerLock) { try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* dragging still works */ } }
@@ -63,13 +63,17 @@ canvas.addEventListener('pointermove', (e) => {
 });
 for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, () => { drag = null; });
 document.addEventListener('pointerlockchange', () => document.body.classList.toggle('locked', document.pointerLockElement === canvas));
-// thumbs: which of the two round buttons are held down, forward and back.
+// thumbs: which of the two round buttons are held down, forward and back; and 'fast' while the thumb on the first has slid up, which hurries as Shift does.
+// The place it is measured from comes along behind the thumb, so that the way back down is always short. Until somebody has hurried, the page says how.
+let from = 0, known = false; const feel = () => { const fast = thumbs.has('fast'); known ||= fast; $('thumb').classList.toggle('fast', fast); $('faster').hidden = known || !thumbs.has('hold'); };
+$('hold').addEventListener('pointerdown', (e) => { from = e.clientY; });
+$('hold').addEventListener('pointermove', (e) => { if (!thumbs.has('hold')) return; const up = from - e.clientY; if (up > 40) { thumbs.add('fast'); from = Math.min(from, e.clientY + 60); } else if (up < 24) thumbs.delete('fast'); feel(); });
 // Without a finger (a keyboard, a switch, a screen reader) there is only a click: that is a stride, and Enter held down walks on.
 for (const n of ['hold', 'step']) {
-  const b = $(n); let end = 0; const go = () => { stopTour(); thumbs.add(n); clearTimeout(end); }; b.addEventListener('pointerdown', (e) => { go(); b.setPointerCapture(e.pointerId); }); for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => thumbs.delete(n));
+  const b = $(n); let end = 0; const go = () => { stopTour(); thumbs.add(n); clearTimeout(end); }; const off = () => { thumbs.delete(n); if (n === 'hold') thumbs.delete('fast'); feel(); }; b.addEventListener('pointerdown', (e) => { go(); feel(); b.setPointerCapture(e.pointerId); }); for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, off);
   b.addEventListener('click', (e) => { if (!e.detail) { go(); end = setTimeout(() => thumbs.delete(n), 600); } }); b.addEventListener('contextmenu', (e) => e.preventDefault());
 }
-const want = () => { const down = new Set(keys.values()), k = (...n) => n.some((x) => down.has(x)); return { z: k('w', 'arrowup') - k('s', 'arrowdown') + thumbs.has('hold') - thumbs.has('step'), x: k('d') - k('a'), turn: k('arrowright') - k('arrowleft'), fast: k('shift') }; };
+const want = () => { const down = new Set(keys.values()), k = (...n) => n.some((x) => down.has(x)); return { z: k('w', 'arrowup') - k('s', 'arrowdown') + thumbs.has('hold') - thumbs.has('step'), x: k('d') - k('a'), turn: k('arrowright') - k('arrowleft'), fast: k('shift') || thumbs.has('fast') }; };
 
 // A blink between places, so that jumping across the building doesn't look like a fault.
 let blinking = false; function blink(then) { if (blinking) return; blinking = true; canvas.classList.add('blink'); setTimeout(() => { blinking = false; then(); }, 260); }

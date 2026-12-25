@@ -78,7 +78,9 @@ dialog h2 { margin: 0; font-weight: 600; font-size: 26px; }
 @media (max-width: 720px) { #where { display: none; } #pictures { grid-template-columns: repeat(2, 1fr); gap: 18px 14px; } #pictures img { height: 110px; } }
 /* For a thumb: forward above, backward below, always in the same place, clear of the two rows of buttons under them. */
 #thumb { display: none; position: fixed; right: 18px; bottom: 124px; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
-#thumb button { width: 84px; height: 84px; border-radius: 50%; padding: 0; pointer-events: auto; user-select: none; -webkit-user-select: none; touch-action: none; } #thumb #step { width: 64px; height: 64px; padding: 0 12px; font-size: 14px; line-height: 1.2; }
+#thumb button { width: 84px; height: 84px; border-radius: 50%; padding: 0; pointer-events: auto; user-select: none; -webkit-user-select: none; touch-action: none; } #thumb.fast #hold { background: var(--wheat); color: var(--night); border-color: var(--wheat); }
+#faster { position: absolute; right: 0; bottom: calc(100% + 8px); padding: 5px 10px; background: var(--shade); border-radius: 3px; font-size: 14px; white-space: nowrap; } #faster[hidden] { display: none; }
+#thumb #step { width: 64px; height: 64px; padding: 0 12px; font-size: 14px; line-height: 1.2; }
 @media (max-height: 340px) { #thumb { flex-direction: row-reverse; align-items: flex-end; } }
 @media (pointer: coarse) { #thumb { display: flex; } .touring #thumb { display: none; } .hint.out, .away .hint.in { display: none; } .hint.touch { display: block; } .away .hint.touch { display: none; } }     /* inside a painting its place is taken by the way back */
 @media (pointer: coarse) and (max-width: 560px) { .foot { column-gap: 8px; } .foot button { padding: 9px 11px; } .hint { padding: 9px 11px; font-size: 14px; } }
@@ -103,6 +105,7 @@ dialog h2 { margin: 0; font-weight: 600; font-size: 26px; }
   <p id="where" aria-live="polite"></p>
 </div>
 <div id="thumb">
+  <span id="faster" hidden>Slide up to hurry</span>
   <button id="hold" type="button">Hold to walk</button>
   <button id="step" type="button">Step back</button>
 </div>

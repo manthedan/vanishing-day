@@ -34,7 +34,7 @@ Varnishing Day was the last day before an exhibition opened. The painters came i
 
 ![Sixteen of the worlds, seen from inside](docs/worlds.jpg)
 
-**Walk me in** takes you on a guided walk. On your own: click the picture to look around, W A S D or the arrow keys to walk, Shift to hurry. On a phone: drag to look, hold the round button to walk. The way out is back through the frame.
+**Walk me in** takes you on a guided walk. On your own: click the picture to look around, W A S D or the arrow keys to walk, Shift to hurry. On a phone: drag to look, hold the round button to walk, slide your thumb up to hurry. The way out is back through the frame.
 
 ## How it works
 

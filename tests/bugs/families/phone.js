@@ -13,7 +13,7 @@ export default {
   says: 'on every touch screen the buttons are whole, large enough for a finger and clear of each other, and the ones for walking stay where they are',
   cases: () => SIZES.flatMap(([w, h]) => FONTS.flatMap((_, font) => ['Sound off', 'Sound unavailable'].map((sound) => ({ w, h, font, sound })))),
   async check(_, { w, h, font, sound }) {
-    const f = await sheet(), d = f.contentDocument, $ = (id) => d.getElementById(id), wrong = [], stood = {}; f.style.width = w + 'px'; f.style.height = h + 'px'; d.body.style.fontFamily = FONTS[font]; $('sound').textContent = sound; $('loading').hidden = true; $('where').textContent = LONG;
+    const f = await sheet(), d = f.contentDocument, $ = (id) => d.getElementById(id), wrong = [], stood = {}; f.style.width = w + 'px'; f.style.height = h + 'px'; d.body.style.fontFamily = FONTS[font]; $('sound').textContent = sound; $('loading').hidden = true; $('faster').hidden = false; $('where').textContent = LONG;
     for (const where of ['', 'away']) {
       d.body.className = 'ready ' + where; const all = [...d.querySelectorAll('.foot > *, #thumb > *')].map((e) => [e.id || e.className, e.getBoundingClientRect(), e.tagName === 'BUTTON']).filter(([, r]) => r.width), at = where ? 'inside a painting' : 'in the hall';
       for (const n of ['hold', 'step']) { const r = all.find(([k]) => k === n)?.[1]; if (!r) { wrong.push(`${at} there is no ${n}`); continue; } const s = `${r.x} ${r.y}`; if (stood[n] && stood[n] !== s) wrong.push(`${n} moves when you step inside`); stood[n] = s; }

@@ -40,6 +40,8 @@ export const WITNESSES = [
   ['places', 'every picture that stands open before you is ready', [MAIN, 'stirred ||= !!S.tour || stance() !== start; ', '']],
   ['downloads', 'a world whose files are there hangs', [GL, 'if (!again) throw e; }', 'throw e; }']],
   ['desk', 'a thumb moves you its own way', [MAIN, 'if (!e.detail) { go();', 'if (e.detail > 1) { go();']],
+  ['desk', 'a thumb slid up hurries', [MAIN, 'from = Math.min(from, e.clientY + 60);', '']],
+  ['desk', 'a thumb slid up hurries', [MAIN, "if (n === 'hold') thumbs.delete('fast'); ", '']],
   ['life', 'who has lost the card is told so', [MAIN, 'lost = true; clearTimeout(waiting); waiting = setTimeout(', 'lost = true; clearTimeout(waiting); waiting = (() => {})(']],
   ['desk', 'the visitor is somewhere', [VISITOR, 'Math.max(1, Math.hypot(want.x, want.z))', 'Math.hypot(want.x, want.z)']],
   ['desk', 'a guided walk never jumps', [MAIN, 'const before = (w, back = 4.1) => { stopTour();', 'const before = (w, back = 4.1) => {']],
