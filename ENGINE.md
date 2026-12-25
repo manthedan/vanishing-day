@@ -87,6 +87,7 @@ export default {                         // frame and about are in museum.js
   walk: (x, z, S, w) => [x, z],          // optional: keep the visitor off walls, trunks, deep water. S.x, S.z = where they are now
   tone: `vec3 tone(vec3 X) { … }`,       // bare ground colour between strokes; may use uGround
   lift: 0, reach: 115,                   // height of the crop above terrain; how far the ground plane goes
+  rings: 7,                              // optional: how far ground strokes are laid. 7 reach some 80 m, each more doubles it. Where the visitor can look further over open ground, raise both, or a bare strip stands on the horizon
   skyish: 0,                             // 1 if the sky is blue and the ground isn't: keeps scraps of sky out of the ground. 0 when the ground itself is blue
   sway: `float swayOf(float kind, vec3 X) { … }`,  fade: `vec2 fadeOf(float kind) { return vec2(.40, .74); }`,
   lay: `void lay(vec2 xz, float d, vec3 h, vec3 k, vec3 e, inout Lay s) { … }`,
