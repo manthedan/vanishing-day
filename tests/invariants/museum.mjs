@@ -64,7 +64,7 @@ class Thing {                                                          // anythi
   // An event reaches what listens here and then the window. It says what happened to it.
   fire(what, e = {}) { const ev = { type: what, target: this, key: '', code: '', pointerId: 1, pointerType: 'touch', clientX: 0, clientY: 0, prevented: false, preventDefault() { ev.prevented = true; }, ...e }; for (const f of [...this.on[what] ?? []]) this.page.guard(() => f(ev), what); return ev; }
   append(...c) { for (const o of c) if (o instanceof Thing) o.parent = this; this.children.push(...c); } remove() { this.parent.children = this.parent.children.filter((o) => o !== this); } setAttribute(k, v) { this.attributes[k] = String(v); } setPointerCapture() {} showModal() { this.open = true; } close() { this.open = false; }
-  getContext(k) { return k === 'webgl2' ? this.page.card.gl : { fillRect() {}, fillText() {}, drawImage() {}, fill() {}, setTransform() {}, resetTransform() {}, rotate() {}, translate() {}, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(128) }) }; }
+  getContext(k) { return k === 'webgl2' ? this.page.card.gl : { fillRect() {}, fillText() {}, drawImage() {}, fill() {}, setTransform() {}, resetTransform() {}, rotate() {}, translate() {}, measureText: () => ({ width: 0 }), getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(128) }) }; }
 }
 // What the page plays. value: where each volume is heading, at once. It may play as soon as it asks; with page.asked = [] it waits there for a yes or a no, and with 'none' there is nothing to play on.
 class FakeAudio {

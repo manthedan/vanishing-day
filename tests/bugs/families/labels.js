@@ -19,8 +19,9 @@ export default {
     if (all) for (const y of a.when.match(/\b1\d{3}\b/g) ?? []) if (!all.includes(y)) wrong.push(`the label says ${y}, the notes never do`);
     // What stands between quotation marks must be written down in the notes, with where it comes from.
     for (const [, q] of [...a.lines.join(' ').matchAll(/[“"]([^”"]{4,})[”"]/g)]) if (!(all ?? '').includes(fold(q))) wrong.push(`the label quotes "${q}", which is not in the notes`);
-    // What the visitor gets to read.
-    if (w.parent === root) for (const t of [a.who, a.title, a.when, ...a.lines.filter(Boolean)]) if (!probe.words.has(t)) wrong.push(`not written on the wall: "${t}"`);
+    // What the visitor gets to read. A long title may stand in two lines.
+    const written = (t) => probe.words.has(t) || t === a.title && [...probe.words].some((p) => t.startsWith(p + ' ') && probe.words.has(t.slice(p.length + 1)));
+    if (w.parent === root) for (const t of [a.who, a.title, a.when, ...a.lines.filter(Boolean)]) if (!written(t)) wrong.push(`not written on the wall: "${t}"`);
     const button = [...document.querySelectorAll('#pictures button')].filter((b) => b.querySelector('span').textContent === a.title); if (button.length !== 1 || !button[0].querySelector('small').textContent.startsWith(a.who)) wrong.push('the list of pictures has no line with this title and painter');
     if (![...document.querySelectorAll('#credits p')].some((q) => q.textContent === `${a.title} ${a.credit}`)) wrong.push('its credit is not among the credits');
     return wrong.length ? { what: wrong.join('\n') } : null;

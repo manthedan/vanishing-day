@@ -134,7 +134,7 @@ export const pictures = {
     frame: { H: 862, HOR: 358, HW: 2.3, EYE: 3.2 },
     about: {
       who: 'Edvard Munch', title: 'The Sun', when: 'Kragerø, 1910–11',
-      lines: ['Oil on canvas, 4.5 by 7.7 metres. From his window', 'Munch saw the sun rise out of the sea; he painted light', 'as marks you could count.', '', 'Go down over the green hollow to the water, and wait there.'],
+      lines: ['Oil on canvas, 4.5 by 7.7 metres. From his window', 'Munch saw the sun rise out of the sea; he painted light', 'as marks you could count.', '', 'Go down over the green hollow to the water,', 'and wait there.'],
       credit: 'Scan: Munchmuseet, Oslo (Google Art Project).',
     },
   },

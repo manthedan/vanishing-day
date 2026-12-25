@@ -44,8 +44,16 @@ const NAME = box(0, UNDER, 1740, L), LETTER = box(1740, UNDER + 200, 180, L - 20
 const lines = ['Varnishing Day was the last day before', 'an exhibition opened. The painters came in', 'to varnish their pictures on the wall, and', 'some of them went on painting.', '', 'The r is already on its way in. After you:', 'every picture in this hall is a way in.'];
 function labels(hung) {
   const c = document.createElement('canvas'); c.width = W * 4; c.height = L * ROWS; const x = c.getContext('2d'); x.fillStyle = '#f6f3ec'; x.fillRect(0, 0, c.width, c.height); x.textBaseline = 'alphabetic';
-  hung.forEach((h, i) => { if (!h) return; const { who, title, when, lines } = h.def.about, x0 = (i % 4) * W + 46; let y = (i >> 2) * L + 78; const say = (t, font, col, step) => { x.font = font; x.fillStyle = col; x.fillText(t, x0, y, W - 80); y += step; };
-    say(who, '600 36px Georgia, serif', '#24211c', 58); say(title, 'italic 41px Georgia, serif', '#24211c', 50); say(when, '25px Georgia, serif', '#57514a', 34); lines.forEach((t) => { if (t === '') y += 22; else say(t, '25px Georgia, serif', y > (i >> 2) * L + 290 ? '#24211c' : '#57514a', 34); }); });
+  hung.forEach((h, i) => {
+    if (!h) return; const { who, title, when, lines } = h.def.about, x0 = (i % 4) * W + 46, room = W - 80, wide = (t) => x.measureText(t).width, last = lines.lastIndexOf(''); let y = (i >> 2) * L + 78;
+    const say = (t, font, col, step) => { x.font = font; x.fillStyle = col; x.fillText(t, x0, y, room); y += step; };
+    say(who, '600 36px Georgia, serif', '#24211c', 58);
+    x.font = 'italic 41px Georgia, serif'; if (wide(title) <= room * 1.05) say(title, x.font, '#24211c', 50); else {      // a long title stands in two lines, broken where it pauses, or else where they come out most alike
+      const words = title.split(' '), cuts = words.slice(1).map((_, k) => [words.slice(0, k + 1).join(' '), words.slice(k + 1).join(' ')]), longest = (c) => Math.max(...c.map(wide)), [a, b] = cuts.find(([a, b]) => a.endsWith(':') || b[0] === '(') ?? cuts.reduce((p, c) => (longest(c) < longest(p) ? c : p));
+      say(a, 'italic 36px Georgia, serif', '#24211c', 42); say(b, x.font, '#24211c', 46);
+    }
+    say(when, '25px Georgia, serif', '#57514a', 34); lines.forEach((t, k) => { if (t === '') y += 22; else say(t, '25px Georgia, serif', last > 0 && k > last ? '#24211c' : '#57514a', 34); });      // the way in, after the gap, in darker ink
+  });
   const put = ({ d }, tone, X, Y, turn = 0, back = 0) => { x.setTransform(EM, 0, 0, EM, X, UNDER + Y); x.rotate(turn); x.translate(-back, 0); x.fillStyle = tone; x.fill(new Path2D(d)); x.resetTransform(); };
   x.fillStyle = '#fff'; x.fillRect(0, UNDER, c.width, L); put(va, '#000', 24, 300); put(r, '#e2e2e2', 24, 300); put(nishing, '#000', 24, 300); put(r, '#000', 1768, 430, .1, r.from);
   x.fillStyle = '#000'; x.font = '31px Georgia, serif'; lines.forEach((t, i) => x.fillText(t, 1932, UNDER + 60 + i * 46, W - 24));
