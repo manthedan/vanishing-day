@@ -13,7 +13,8 @@ export default {
   terrain: `float r = length(p); return 3. * smoothstep(0., 1., (r - 26.) / 70.) + .55 * clamp((r - 14.) / 30., 0., 1.) * sin(p.x * .09 + 1.3) * sin(p.y * .07 + .4);`,
   tone: map + `vec3 tone(vec3 X) {
     vec2 m = mapAt(X.xz); float sd = all(greaterThan(m, vec2(.01))) && all(lessThan(m, vec2(.99))) ? texture(uGround, vec2(m.x, m.y * .5)).r * 8. - 4. : 4.;
-    return mix(vec3(.55, .33, .20), vec3(.71, .62, .09), smoothstep(-.1, .3, sd));
+    vec3 wheat = mix(vec3(.71, .62, .09), mix(vec3(.66, .50, .10), vec3(.93, .83, .24), smoothstep(.25, .75, vnoise(X.xz * .8) * .6 + vnoise(X.xz * .27 + 7.) * .4)), smoothstep(45., 85., distance(X, uP)));      // where no stroke reaches any more, the ground alone has to be wheat
+    return mix(vec3(.55, .33, .20), wheat, smoothstep(-.1, .3, sd));
   }`,
   lay: map + `void lay(vec2 xz, float d, vec3 h, vec3 k, vec3 e, inout Lay s) {
     vec2 m = mapAt(xz); vec3 A = vec3(1., 1., .5), B = vec3(0); float gy = s.y;
