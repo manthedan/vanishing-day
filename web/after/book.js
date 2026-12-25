@@ -12,6 +12,7 @@ export const page = `
 .after #walk, .after .hint { display: none !important; } #daybook.new { border-color: var(--wheat); color: var(--wheat); }
 #tray { position: fixed; left: 50%; bottom: 74px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: max-content; max-width: min(720px, calc(100vw - 24px)); padding: 12px 14px; background: var(--shade); border-radius: 4px; z-index: 1; }
 #tray p { margin: 0; width: 100%; text-align: center; color: var(--ink-soft); font-size: 15px; } #tray button { display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 6px; } #tray canvas { width: 32px; height: 32px; border-radius: 2px; }
+#tray:not([hidden]) ~ #aside { bottom: 226px; }
 #fade { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: #14121a; opacity: 0; transition: opacity 1.2s; z-index: 5; overflow: auto; } #fade.on { opacity: 1; } #fade div { max-width: 52ch; font-size: 19px; line-height: 1.55; } #fade h2 { margin: 0 0 20px; font-size: 30px; font-weight: 600; } #fade p { margin: 0 0 16px; } #fade button { margin-top: 14px; }
 #book { width: min(760px, calc(100vw - 24px)); padding: 0; background: #efe6cf; color: #33291d; font-size: 17px; line-height: 1.5; } #book .in { padding: 26px clamp(18px, 5vw, 46px) 34px; } #book h2 { font-size: 25px; } #book h3 { margin: 28px 0 6px; font-size: 19px; font-weight: 600; } #book .in > p, #book section p { margin: 0 0 10px; max-width: 62ch; }
 #book button { color: #33291d; background: none; border-color: #b5a582; } #book button:hover { border-color: #33291d; } #book section { border-top: 1px solid #d2c4a0; margin-top: 26px; padding-top: 4px; }
@@ -20,7 +21,7 @@ export const page = `
 #book figure { display: inline-block; margin: 12px 18px 6px 0; vertical-align: top; } #book figure canvas { display: block; width: 100%; max-width: 100%; } #book figcaption { margin-top: 6px; font-size: 15px; font-style: italic; color: #6b5a3c; }
 #book .plain { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; } #book .plain button { padding: 5px 12px; min-height: 36px; font-size: 15px; } #book .foot2 { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; } #lights { margin: 24px 0 0; padding: 14px 16px; background: #e8dfc8; border-radius: 3px; font-size: 16px; } #lights button { color: #2a261f; background: none; border-color: #9c8f73; margin-left: 8px; } #lights button:hover { border-color: #2a261f; }
 @media (max-width: 560px) { #aside { font-size: 16px; bottom: 76px; } #tray { bottom: 72px; } #tray button { font-size: 14px; } }
-@media (pointer: coarse) { #aside { bottom: auto; top: 18px; } #tray { bottom: auto; top: 84px; } }`;
+@media (pointer: coarse) { #aside, #tray:not([hidden]) ~ #aside { bottom: auto; top: 18px; } #tray { bottom: auto; top: 114px; } }`;
 
 export const patch = (g, w, h, paint) => { const c = g.el('canvas', { width: w, height: h }); paint(c.getContext('2d'), w, h); return c; };
 export const swatch = (g, id, s = 96) => patch(g, s, s, (x) => { leaf(x, s, s, [226, 216, 190], id.length); if (id === 'red') red(x, s / 2, s / 2, s * .36); else sign(x, id, s / 2, s / 2, s * .4); });

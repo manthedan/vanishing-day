@@ -90,13 +90,13 @@ export class Last extends World {
       (hand.dots ? dots : strokes).push(T.row(q, turn(dir), L, hand.W * k * (.75 + .5 * r()), col, { n: turn(nn), seed: r() }));
     };
     const bayOf = (z, side) => clamp(Math.floor((FIRST + BAY * .5 - z) / BAY), 0, rows - 1) * 2 + (side < 0 ? 1 : 2), handAt = (x, z) => { const i = z > FIRST + BAY * .5 + (r() - .5) * 2 ? 0 : z < Z0 + 2.4 + (r() - .5) * 2 ? n - 1 : bayOf(z + (r() - .5) * 2.4, x + (r() - .5) * 3), w = hung[Math.min(i, n - 1)]; return (w === this ? hung[(r() * (n - 1)) | 0]?.name : w?.name) ?? 'field'; };
-    // One stretch of wall after another, with the picture on it.
+    // One stretch of wall after another, with the picture on it. Round the way in and out, no stroke hangs into the opening.
     const wall = (i, a0, a1) => {
       const w = hung[i], pose = list[i], P = (a, b) => outward(pose, [a, b, 3.2]), nn = [-Math.sin(pose.yaw), 0, -Math.cos(pose.yaw)], tang = [Math.cos(pose.yaw), 0, -Math.sin(pose.yaw)], mine = w === this || !w, hand = mine ? null : HANDS[w.name] ?? PLAIN, d = w ? w.D.hung : null, pic = mine ? null : px[w.name], area = (a1 - a0) * H, dense = (h) => area * 2.6 / (h.L * h.W);
       const h0 = hand ?? PLAIN, count = Math.min(h0.dots ? 15000 : 9000, dense(h0)) * (phone ? .5 : 1); for (let j = 0; j < count; j++) {
         const a = mix(a0, a1, r()), b = H * r(), h = hand ?? HANDS[handAt(0, pose.z + 4 * (r() - .5))] ?? PLAIN, shade = .80 + .20 * ease(0, 1.2, b) - .10 * ease(3.4, H, b); let base = [226, 222, 212].map((v) => v * shade);
         if (d && Math.abs(a) < d.HW + .15 && b > d.YB - .15 && b < d.YT + .15) { if (Math.abs(a) < d.HW && b > d.YB && b < d.YT) continue; lay(P(a, b), nn, tang, [0, 1, 0], { ...h, L: .3, W: .10, way: () => (Math.abs(a) > d.HW ? 1.57 : 0), wild: .05, hue: (c) => near(c, r, .3) }, [140, 98, 52], a, b); continue; }
-        if (i === 0 && inked(a, b)) continue; lay(P(a, b), nn, tang, [0, 1, 0], h, base, a, b);
+        if (i === 0 && inked(a, b)) continue; const free = mine && d ? Math.hypot(Math.max(0, Math.abs(a) - d.HW), Math.max(0, d.YB - b, b - d.YT)) : 9; lay(P(a, b), nn, tang, [0, 1, 0], free * 1.5 < h.L ? { ...h, L: free * 1.5 } : h, base, a, b);
       }
       if (i === 0) for (let j = 0; j < 9000; j++) { const a = NAME.a + 5.25 * r(), b = NAME.b - .10 + .72 * r(); if (inked(a, b)) lay(P(a, b), nn.map((v) => v * 1.5), tang, [0, 1, 0], { L: .075, W: .036, way: () => 1.3, wild: .6, hue: (c) => near(c, r, .5) }, [40, 36, 44], a, b); }
       if (!pic) return; const fine = Math.min(phone ? 1600 : 4200, 4 * d.HW * (d.YT - d.YB) * 5 / (h0.L * h0.W * .16)), left = w.name.charCodeAt(1) % 2; for (let j = 0; j < fine; j++) {      // the picture on it, not quite finished: towards one corner the canvas is still bare

@@ -86,6 +86,7 @@ export const SAID = {
   slides: 'It is not right yet. It slides off, all of it, without a sound.', grey: 'Nine touches. It is a sea, or a wall, or fog. There is nothing wrong with it, and nothing in it.', gun: 'He has been here, and fired a gun.',
   inside: 'It is a quarter to seven. Nobody looks round.', perch: 'It has gone over to the next frame.', caught: 'There is a weight on your shoulder. You have the r.', carry: 'You are carrying the r.',
   nogap: 'There is a gap here, and you have nothing that would fit.', wheat: 'All the paths stop here.', shutPicture: 'It is varnished. You can see your own face in it.', wipe: 'You take the r down again. The varnish goes soft.', glove: 'You take the r down again. Somebody comes back in: they have forgotten a glove. Then somebody else.',
+  coats: 'Fifteen coats. There is still a glove in one of them.', hooks: 'Fifteen hooks, and nothing on them.',
   painter: ['He doesn’t look round. He is nearly done.', 'She has been nearly done for a hundred years.', '“Another hour,” says somebody, not to you.', 'The paint is wet. It has always been wet.', 'He steps back, looks, and goes on.'],
 };
 export const RED_WORDS = ['NOT YET', 'ANOTHER HOUR', 'IT IS NOT FINISHED', 'OR LET IT GO'];

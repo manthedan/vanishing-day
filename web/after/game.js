@@ -33,7 +33,7 @@ export class Game {
     document.head.append(el('style', { textContent: page }));
     this.line = el('p', { id: 'aside', ariaLive: 'polite' }); this.mark = el('i', { id: 'mark', ariaHidden: 'true' }); this.tray = el('div', { id: 'tray', hidden: true }); this.fade = el('div', { id: 'fade', hidden: true });
     this.open = el('button', { id: 'daybook', type: 'button', textContent: 'Daybook', hidden: true }); this.open.addEventListener('click', () => this.read()); document.getElementById('sound').after(this.open);
-    this.dialog = el('dialog', { id: 'book' }); this.dialog.setAttribute('aria-label', 'Daybook'); this.dialog.addEventListener('click', (e) => { if (e.target === this.dialog) this.dialog.close(); }); document.body.append(this.line, this.mark, this.tray, this.dialog, this.fade);
+    this.dialog = el('dialog', { id: 'book' }); this.dialog.setAttribute('aria-label', 'Daybook'); this.dialog.addEventListener('click', (e) => { if (e.target === this.dialog) this.dialog.close(); }); document.body.append(this.mark, this.tray, this.line, this.dialog, this.fade);
     this.again = el('p', { id: 'lights', hidden: true }); document.getElementById('about').before(this.again);
   }
   say(text, long = 0) { clearTimeout(this.hush); this.line.textContent = text; this.line.classList.add('on'); this.hush = setTimeout(() => this.line.classList.remove('on'), long || 2600 + text.length * 60); this.said = text; }
@@ -71,7 +71,7 @@ export class Game {
   cross(w, from) { if (w.name === 'field' && from === this.root && !this.met) { this.met = true; if (this.save.letter === 'wheat') this.root.relabel({ letter: false }); } this.live.get(from)?.leave?.(); if (w === this.root) this.drop(w); this.thing(w)?.enter?.(); this.tray.hidden = true; if (this.save.night) this.put(); }
   // What the game has put into world w; made when it is first needed.
   thing(w) {
-    if (!w?.ready || (!this.save.night && w.name !== 'field' && w !== this.blank)) return null; let t = this.live.get(w); if (t || !things.ready()) return t; const make = w === this.root ? hall : w === this.blank ? w.play : puzzles[w.name]; if (!make) return null;
+    if (!w?.ready || (!this.save.night && w.name !== 'field' && w !== this.blank && !(w === this.root && this.save.ends.includes('theirs')))) return null; let t = this.live.get(w); if (t || !things.ready()) return t; const make = w === this.root ? hall : w === this.blank ? w.play : puzzles[w.name]; if (!make) return null;
     t = make(this, w); t.w = w; t.time = 0; t.spots ??= []; this.live.set(w, t); if (w === this.S.world) t.enter?.(); return t;
   }
   walk(w, x, z, plain) {
