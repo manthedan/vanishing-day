@@ -3,7 +3,7 @@ import { clamp, mix, turned, inward, outward, turnIn, turnOut } from './gl.js';
 import { scene } from './scene.js';
 
 export const S = { world: null, x: 0, y: 1.6, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, tour: null, frozen: false };
-export const on = { cross: () => {}, tour: () => {} };                  // main.js listens here
+export const on = { cross: () => {}, tour: () => {}, step: () => {}, walk: (w, x, z) => w.def.walk?.(x, z, S, w) };      // main.js listens here. step(dt): after every move. walk(w, x, z): where in world w a step to (x, z) ends, or nothing if it is free
 
 // ---------- places, whichever world they are in ----------
 // The gallery's floor plan is the one map everything shares. These carry a spot out to it and back.
@@ -20,7 +20,7 @@ function enter(c, [x, , z]) { const K = c.D.K, from = S.world; c.def.enter?.(); 
 function leave(x, z) { const w = S.world, K = w.D.K, q = outward(w.pose, [x / K, 0, z / K]); Object.assign(S, { world: w.parent, x: q[0], z: q[2], y: S.y / K + (w.pose.y || 0), yaw: S.yaw + w.pose.yaw }); [S.vx, , S.vz] = turnOut(w.pose, [S.vx / K, 0, S.vz / K]); on.cross(w.parent, w); }
 
 export function walk(dx, dz) {
-  const w = S.world; let x = S.x + dx, z = S.z + dz; if (w.keep) [x, z] = w.keep(x, z); const kept = w.def.walk?.(x, z, S, w); if (kept) [x, z] = kept;
+  const w = S.world; let x = S.x + dx, z = S.z + dz; if (w.keep) [x, z] = w.keep(x, z); const kept = on.walk(w, x, z); if (kept) [x, z] = kept;
   for (const c of w.kids) {                                            // pictures hanging or standing here
     if (!c.hung) continue; const { HW } = c.D.hung, a = inward(c.pose, [S.x, 0, S.z]), b = inward(c.pose, [x, 0, z]); if (a[2] === b[2] || (a[2] - 3.2) * (b[2] - 3.2) > 0) continue;
     const at = mix(a[0], b[0], (3.2 - a[2]) / (b[2] - a[2])); if (Math.abs(at) > HW + .25) continue; if (Math.abs(at) < HW - .1 && b[2] > a[2] && c.ready) return enter(c, b);
@@ -71,6 +71,7 @@ export function move(dt, want) {
   }
   S.y += (eyeHeight() - S.y) * (1 - Math.exp(-dt * 12)); const right = [Math.cos(S.yaw), 0, -Math.sin(S.yaw)];
   for (const w of [scene.root, ...scene.worlds.values()]) if (w.ready && (w === S.world || w.seen >= scene.frame - 1)) w.step(dt, w === S.world ? { x: S.x, y: S.y, z: S.z, right } : null);
+  on.step(dt);
 }
 // The picture the visitor is standing before, if any.
 export function facing() {

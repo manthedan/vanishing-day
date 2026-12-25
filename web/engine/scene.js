@@ -6,7 +6,7 @@ import { buildFrame, frameShader } from './frame.js';
 import { vec } from './brush.js';
 
 const NOCLIP = [0, 0, 0, 1], { dot } = vec;
-export const scene = { root: null, worlds: new Map(), frame: 0, scale: 1 };
+export const scene = { root: null, worlds: new Map(), frame: 0, scale: 1, after: null, shut: false };      // after(w, V, level): draws into a world, or the hall, as soon as it stands there
 const BARE = [.80, .765, .69, 2];                                     // a primed canvas: what hangs in a frame whose picture hasn't come yet
 let P = null, target = null;
 
@@ -46,11 +46,11 @@ function seal(w, H, ref) {                                            // nothing
   triangles(); gl.colorMask(true, true, true, true); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
 }
 function paint(w, V, ref, level, skip) {
-  only(ref); w.draw(V); w.seen = scene.frame; const doors = [], outdoors = w !== scene.root;
+  only(ref); w.draw(V); scene.after?.(w, V, level); w.seen = scene.frame; const doors = [], outdoors = w !== scene.root;
   for (const c of w.kids) {
     if (c === skip || !c.hung) continue; const mid = outward(c.pose, [0, 1.6, 3.2]); if (dot(V.clip, mid) + V.clip[3] < .05) continue;
     const H = seenIn(c.pose, V); if (!inSight(H, c.D.hung)) continue; const front = H.pos[2] < 3.2; frameOf(c, H, w, outdoors, front ? null : c.frame.back); if (!front) continue;
-    const t = openness(H.pos, c.D.hung); if (level === 0 && c.ready && t > .021) doors.push({ c, H, t, d: Math.hypot(H.pos[0], H.pos[2] - 3.2) }); else quad(c, H, 1);
+    const t = scene.shut ? 0 : openness(H.pos, c.D.hung); if (level === 0 && c.ready && t > .021) doors.push({ c, H, t, d: Math.hypot(H.pos[0], H.pos[2] - 3.2) }); else quad(c, H, 1);
   }
   if (level > 0) return;
   // The way back out. When the card has come back, the world outside hangs after this one; until then there is nothing to be seen through it.

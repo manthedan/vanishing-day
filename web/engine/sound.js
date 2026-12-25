@@ -15,6 +15,10 @@ export class Sound {
     }
     const ask = this.is = this.#a.A.resume(); try { await ask; if (this.is === ask) this.is = 'on'; } catch (e) { if (this.is === ask) { this.is = 'off'; throw e; } } return this.is === 'on';
   }
+  // One soft tone over all that, when sound is on: f hertz, for so many seconds, after a while.
+  note(f, long = 1.6, loud = .1, wait = 0, type = 'sine') {
+    if (!this.#a || this.is !== 'on') return; const { A } = this.#a, t = A.currentTime + wait, o = A.createOscillator(), G = A.createGain(); o.type = type; o.frequency.value = f; G.gain.setValueAtTime(0, t); G.gain.linearRampToValueAtTime(loud, t + .02); G.gain.exponentialRampToValueAtTime(.0001, t + long); o.connect(G); G.connect(A.destination); o.start(t); o.stop(t + long + .05);
+  }
   // near: 0..1, how much of the world can be heard from here.
   play(want = {}, near = 0, T = 0) {
     if (!this.#a) return; const { A, master, ch } = this.#a, t = A.currentTime, g = .5 + .3 * Math.sin(T * .37) + .2 * Math.sin(T * .91 + 1), { wind = 0, leaves = 0, rain = 0, water = 0 } = want, set = (p, v) => p.setTargetAtTime(v, t, .5);

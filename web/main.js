@@ -96,7 +96,9 @@ for (const w of W.values()) {
 $('list').hidden = W.size < 2; 
 for (const { def: { about } } of W.values()) if (about.credit) { const p = document.createElement('p'), t = document.createElement('i'); t.textContent = about.title; p.append(t, ' ', about.credit); $('credits').append(p); }
 
-on.cross = (w) => { document.body.classList.toggle('away', w !== root); };
+// There is more in the wheat than wheat. What it is stays where it is until somebody has walked in there, or has been before.
+let after = null; const later = () => { if (only || after) return; after = import('./after/game.js').then((m) => m.begin({ root, W, hung, blink, before, outer, sound, letGo, buttons })).catch((e) => { console.warn('after hours:', e); after = null; }); };
+on.cross = (w) => { document.body.classList.toggle('away', w !== root); if (w.name === 'field') later(); };
 on.tour = (t) => { if (t) letGo(); document.body.classList.toggle('touring', !!t); $('walk').textContent = t ? 'Stop' : 'Walk me in'; };
 function caption() { const w = S.world === root ? facing() : S.world; if (w) last = outer(w); const a = w?.def.about, text = a ? `${a.title}, ${a.who}` : ''; if ($('where').textContent !== text) $('where').textContent = text; }
 
@@ -127,7 +129,7 @@ async function open() {
 }
 const [p0, x0, z0] = front(hung[0], 4.1); place(p0, x0 + .7, z0, -.075, -.02); on.cross(root); const start = stance();
 const named = W.get(location.hash.slice(1)); if (named) before(named);
-await open();
+await open(); try { if (localStorage.getItem('after-hours')) later(); } catch { /* a browser that keeps nothing */ }
 
 // For checking the picture from fixed spots, and for recording. Everything that is asked for here first waits until all pictures hang and all worlds know themselves.
 const all = async () => { while (coming.size || lines) { fetchRest(true); await new Promise((r) => setTimeout(r, 20)); } await Promise.allSettled([...W.values()].map((w) => w.learn())); };
