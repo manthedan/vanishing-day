@@ -4,6 +4,7 @@ import { gl, UNIT, texture, buffer, triangles, dims, inward, outward, clamp } fr
 import { common } from '../../engine/shaders.js';
 import { mesh } from '../../engine/frame.js';
 import { eyes } from '../../engine/world.js';
+import { va, r, nishing } from '../../brand/word.js';
 
 export const X = 6.6, Z1 = 3.2, H = 4.6, BAY = 7.6, FIRST = -5.8, MAX = 24;
 const D0 = dims({ H: 759, HOR: 318, HW: 2.4 });                        // only the eye height matters here
@@ -20,7 +21,7 @@ function room(hung, { Z0, rows, list }) {
     const h = hung[i], p = list[i], P = (x, y, z = 3.2) => outward(p, [x, y, z]), n = [-Math.sin(p.yaw), 0, -Math.cos(p.yaw)];
     const part = (x0, y0, x1, y1) => x1 > x0 && y1 > y0 && quad(P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1), n, 100 + i, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]), [a, b] = half;
     if (!h) return part(-a, 0, b, H); const { HW, YB, YT } = h.D.hung; part(-a, 0, -HW, H); part(HW, 0, b, H); part(-HW, 0, HW, YB); part(-HW, YT, HW, H);
-    const c = i % 4, r = i >> 2, uv = [[c / 4, (r + 1) / 6], [(c + 1) / 4, (r + 1) / 6], [(c + 1) / 4, r / 6], [c / 4, r / 6]]; quad(P(HW + .52, 1.2, 3.194), P(HW + 1.12, 1.2, 3.194), P(HW + 1.12, 1.62, 3.194), P(HW + .52, 1.62, 3.194), n, 200 + i, uv);
+    const c = i % 4, r = i >> 2, uv = [[c / 4, (r + 1) / ROWS], [(c + 1) / 4, (r + 1) / ROWS], [(c + 1) / 4, r / ROWS], [c / 4, r / ROWS]]; quad(P(HW + .52, 1.2, 3.194), P(HW + 1.12, 1.2, 3.194), P(HW + 1.12, 1.62, 3.194), P(HW + .52, 1.62, 3.194), n, 200 + i, uv);
   };
   const n = hung.length; wall(0, [X, X]); if (n > 1) wall(n - 1, [X, X]); else quad([-X, 0, Z0], [X, 0, Z0], [X, H, Z0], [-X, H, Z0], [0, 0, 1], 0);
   for (const side of [-1, 1]) {
@@ -36,10 +37,18 @@ function room(hung, { Z0, rows, list }) {
   for (const [bx, bz] of benches(rows)) { box(bx - .3, .37, bz - 1.15, bx + .3, .46, bz + 1.15, 5); for (const d of [-.95, .87]) box(bx - .2, 0, bz + d, bx + .2, .37, bz + d + .08, 5); }
   return new Float32Array(v);
 }
+// One sheet of print: the labels, four to a row, and under them what stands in plain letters on the first wall: the name of the place, and a few lines about it.
+// The name is Varnishing Day with the r gone in. It has left only its mark on the wall, and stands on the frame below, on its way like everybody else.
+const W = 640, L = 448, ROWS = MAX / 4 + 1, UNDER = (ROWS - 1) * L, EM = 2.4, box = (...b) => `vec4(${b.map((v) => v.toFixed(1))})`;    // EM: pixels to a unit of the name's outlines
+const NAME = box(0, UNDER, 1740, L), LETTER = box(1740, UNDER + 200, 180, L - 200), LINES = box(1920, UNDER, W, L);
+const lines = ['Varnishing Day was the last day before', 'an exhibition opened. The painters came in', 'to varnish their pictures on the wall, and', 'some of them went on painting.', '', 'The r is already on its way in. After you:', 'every picture in this hall is a way in.'];
 function labels(hung) {
-  const c = document.createElement('canvas'), W = 640, L = 448; c.width = W * 4; c.height = L * 6; const x = c.getContext('2d'); x.fillStyle = '#f6f3ec'; x.fillRect(0, 0, c.width, c.height); x.textBaseline = 'alphabetic';
+  const c = document.createElement('canvas'); c.width = W * 4; c.height = L * ROWS; const x = c.getContext('2d'); x.fillStyle = '#f6f3ec'; x.fillRect(0, 0, c.width, c.height); x.textBaseline = 'alphabetic';
   hung.forEach((h, i) => { if (!h) return; const { who, title, when, lines } = h.def.about, x0 = (i % 4) * W + 46; let y = (i >> 2) * L + 78; const say = (t, font, col, step) => { x.font = font; x.fillStyle = col; x.fillText(t, x0, y, W - 80); y += step; };
     say(who, '600 36px Georgia, serif', '#24211c', 58); say(title, 'italic 41px Georgia, serif', '#24211c', 50); say(when, '25px Georgia, serif', '#57514a', 34); lines.forEach((t) => { if (t === '') y += 22; else say(t, '25px Georgia, serif', y > (i >> 2) * L + 290 ? '#24211c' : '#57514a', 34); }); });
+  const put = ({ d }, tone, X, Y, turn = 0, back = 0) => { x.setTransform(EM, 0, 0, EM, X, UNDER + Y); x.rotate(turn); x.translate(-back, 0); x.fillStyle = tone; x.fill(new Path2D(d)); x.resetTransform(); };
+  x.fillStyle = '#fff'; x.fillRect(0, UNDER, c.width, L); put(va, '#000', 24, 300); put(r, '#e2e2e2', 24, 300); put(nishing, '#000', 24, 300); put(r, '#000', 1768, 430, .1, r.from);
+  x.fillStyle = '#000'; x.font = '31px Georgia, serif'; lines.forEach((t, i) => x.fillText(t, 1932, UNDER + 60 + i * 46, W - 24));
   return c;
 }
 const shader = [common(null) + `
@@ -53,6 +62,8 @@ const float X = ${X}, Z1 = ${Z1}, H = ${H}, BAY = ${BAY}, FIRST = ${FIRST};
 vec3 picture(int i, vec2 p, float lod) { vec2 q = clamp(vec2(p.x / (2. * uPic[i].x) + .5, (uPic[i].z - p.y) / (uPic[i].z - uPic[i].y)), .01, .99); return textureLod(uPaint, vec3(q, float(i)), lod).rgb; }
 float spot(float x, float y, vec4 Q) { return exp(-pow(length(vec2(x, y - 1.55) / vec2(Q.x * .75 + 1.7, 1.9)), 2.4)) * Q.w; }
 int bayAt(float z, float side) { float r = clamp(floor((FIRST + BAY * .5 - z) / BAY), 0., max(uHall.y - 1., 0.)); int i = 1 + 2 * int(r) + (side > 0. ? 1 : 0); return uHall.y > .5 && i < int(uHall.z) - 1 ? i : -1; }
+// How much ink is at p on the wall: b is a piece of the sheet (left, top, width, height in pixels), hung with its lower left corner at a, s metres to the pixel.
+float ink(vec2 p, vec2 a, float s, vec4 b) { vec2 q = clamp((p - a) / s, vec2(1), b.zw - 1.); return 1. - texture(uExtra, vec2(b.x + q.x, b.y + b.w - q.y) / vec2(${W * 4}, ${L * ROWS})).r; }
 float bayZ(int i) { return FIRST - BAY * float((i - 1) / 2); }
 void main() {
   vec3 V = normalize(uP - vX), n = normalize(vN), warm = vec3(1., .965, .905), col; if (dot(n, V) < 0.) n = -n;
@@ -65,6 +76,7 @@ void main() {
     float ao = min(min(vX.y, H - vX.y), max(min(X - abs(vX.x), 9.), min(Z1 - vX.z, vX.z - Z0))); col *= .88 + .12 * smoothstep(0., .9, ao);
     col *= .985 + .03 * vnoise(vX.xy * 40. + vX.z * 37.);
     if (P.w > 0.) { vec2 q = abs(vUV - vec2(0., (P.y + P.z) * .5 - .07)) - vec2(P.x + .17, (P.z - P.y) * .5 + .17); float s = length(max(q, 0.)) + min(max(q.x, q.y), 0.); col *= .62 + .38 * smoothstep(-.02, .26, s); }
+    if (vM == 7 && vI == 0) { float k = .0025, m = max(ink(vUV, vec2(-2.15, P.z + .43), k, ${NAME}), max(ink(vUV, vec2(-1.22, P.z + .15), k, ${LETTER}), ink(vUV, vec2(-P.x - 2.45, 1.02), .0029, ${LINES}))); col = mix(col, vec3(.13, .12, .10), m * .93); }
   } else if (vM == 1) {                                                // oak floor, polished enough to hold a reflection
     vec2 p = vec2(vX.x / .19, vX.z); float row = floor(p.x), z = p.y / 1.9 + hash3(ivec3(int(row), 1, 1)).x * 3., id = floor(z); vec3 h = hash3(ivec3(int(row), int(id), 5));
     float grain = vnoise(vec2(vX.x * 95. + h.x * 80., vX.z * 5. + h.y * 50.)) * .6 + vnoise(vec2(vX.x * 26. + h.z * 60., vX.z * 1.6)) * .4;

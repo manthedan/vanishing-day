@@ -2,7 +2,23 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Step into the Paintings</title>
+<title>Vanishing Day</title>
+<meta name="description" content="A museum where every painting is a way in. Step over the frame and walk around inside Van Gogh’s wheatfield, Monet’s wheatstacks, Hiroshige’s rain and fourteen more.">
+<link rel="icon" href="brand/icon.svg" type="image/svg+xml">
+<link rel="icon" href="brand/icon-96.png" type="image/png" sizes="96x96">
+<link rel="apple-touch-icon" href="brand/icon-180.png">
+<meta name="theme-color" content="#cfcac0">
+<!-- What a link to this page looks like where people share it. The picture needs its whole address. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Vanishing Day">
+<meta property="og:title" content="Vanishing Day: a museum where every painting is a way in">
+<meta property="og:description" content="Step over the frame and walk around inside Van Gogh’s wheatfield, Monet’s wheatstacks, Hiroshige’s rain and fourteen more.">
+<meta property="og:url" content="https://vanishingday.netlify.app/">
+<meta property="og:image" content="https://vanishingday.netlify.app/brand/card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A wheatfield under a dark blue sky, all in thick brushstrokes. A picture frame stands in it, and through the frame you see a museum hall. In the sky the words Vanishing Day, with a gap where the r of Varnishing was. The r stands in the wheat.">
+<meta name="twitter:card" content="summary_large_image">
 <!-- What the first picture of the hall needs, asked for at once. tests/invariants (files) checks that this is still what main.js and museum.js want. -->
 <script>var early = { 'worlds/field/flat.jpg': fetch('worlds/field/flat.jpg') }; early['worlds/field/flat.jpg'].catch(() => {});   // gl.js takes it from here</script>
 <link rel="modulepreload" href="main.js">
@@ -15,6 +31,7 @@
 <link rel="modulepreload" href="engine/visitor.js">
 <link rel="modulepreload" href="engine/sound.js">
 <link rel="modulepreload" href="worlds/gallery/world.js">
+<link rel="modulepreload" href="brand/word.js">
 <link rel="modulepreload" href="museum.js">
 <link rel="modulepreload" href="worlds/field/world.js">
 <meta name="claude:search" content="A museum hall where every painting is a way in. Step over the frame and walk around inside Van Gogh's wheatfield, Monet's wheatstacks, Klimt's birch wood, Hiroshige's rain and more. Each world is built from brushstrokes cut out of the painting itself. Take the guided walks or explore with keyboard, mouse or touch. An immersive 3D gallery, walkable art, or portals into pictures.">
@@ -57,7 +74,7 @@ dialog h2 { margin: 0; font-weight: 600; font-size: 26px; }
 #pictures button { display: flex; flex-direction: column; justify-content: flex-start; text-align: left; padding: 0; color: inherit; background: none; border: 0; border-radius: 2px; }
 #pictures img { width: 100%; height: 150px; object-fit: contain; object-position: 0 100%; margin-bottom: 8px; } #pictures button:hover span { text-decoration: underline; }
 #pictures span { font-style: italic; } #pictures small { color: #6a6256; font-size: 14px; } dialog button:focus-visible { outline-color: #8a5a10; }
-#shut { color: #2a261f; background: none; border-color: #b9b1a0; } #shut:hover { border-color: #2a261f; } details { margin: 24px 0 0; font-size: 13px; color: #6a6256; } summary { cursor: pointer; padding: 6px 0; } #credits p { margin: 8px 0 0; max-width: 90ch; }
+#shut { color: #2a261f; background: none; border-color: #b9b1a0; } #shut:hover { border-color: #2a261f; } #about { margin: 28px 0 0; max-width: 68ch; font-size: 15px; color: #4d463b; } #about a { color: inherit; } details { margin: 12px 0 0; font-size: 13px; color: #6a6256; } summary { cursor: pointer; padding: 6px 0; } #credits p { margin: 8px 0 0; max-width: 90ch; }
 @media (max-width: 720px) { #where { display: none; } #pictures { grid-template-columns: repeat(2, 1fr); gap: 18px 14px; } #pictures img { height: 110px; } }
 /* For a thumb: forward above, backward below, always in the same place, clear of the two rows of buttons under them. */
 #thumb { display: none; position: fixed; right: 18px; bottom: 124px; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
@@ -66,8 +83,9 @@ dialog h2 { margin: 0; font-weight: 600; font-size: 26px; }
 @media (pointer: coarse) { #thumb { display: flex; } .touring #thumb { display: none; } .hint.out, .away .hint.in { display: none; } .hint.touch { display: block; } .away .hint.touch { display: none; } }     /* inside a painting its place is taken by the way back */
 @media (pointer: coarse) and (max-width: 560px) { .foot { column-gap: 8px; } .foot button { padding: 9px 11px; } .hint { padding: 9px 11px; font-size: 14px; } }
 @media (pointer: coarse) and (max-width: 350px) { #thumb { bottom: 176px; } }     /* room for a third row */
-#loading { position: fixed; inset: auto 0 84px; margin: auto; width: 240px; text-align: center; color: #3a352c; }
+#loading { position: fixed; inset: 40% 0 auto; margin: auto; width: 260px; text-align: center; font-size: 22px; color: #3a352c; }
 #loading i { display: block; height: 3px; margin-top: 10px; background: rgba(58, 53, 44, .2); }
+#loading s { text-decoration: none; animation: gone 1.6s .5s both; } @keyframes gone { to { opacity: .12; } }
 #bar { display: block; height: 100%; background: #3a352c; transform: scaleX(0); transform-origin: 0 50%; transition: transform .3s; }
 #note { position: fixed; inset: 0; margin: auto; height: fit-content; max-width: 44ch; padding: 22px 26px; background: var(--night); border-radius: 3px; }
 </style>
@@ -91,9 +109,10 @@ dialog h2 { margin: 0; font-weight: 600; font-size: 26px; }
 <dialog id="plan" aria-labelledby="plan-title">
   <div class="top"><h2 id="plan-title">Paintings</h2><form method="dialog"><button id="shut">Close</button></form></div>
   <div id="pictures"></div>
+  <p id="about"><b>Vanishing Day</b> is Varnishing Day with the r gone in. That was the last day before an exhibition opened, when the painters came to varnish their pictures on the wall, and some of them went on painting. Every world here is built from the brushstrokes of its painting. <a href="https://github.com/manthedan/vanishing-day" target="_blank" rel="noopener">See how, and take the code</a>.</p>
   <details><summary>Where the pictures come from</summary><div id="credits"></div></details>
 </dialog>
-<p id="loading">Hanging the paintings <i><b id="bar"></b></i></p>
+<p id="loading">Va<s>r</s>nishing the paintings <i><b id="bar"></b></i></p>
 <div id="note" role="alert" hidden></div>
 <script type="module" src="main.js"></script>
 </body>
