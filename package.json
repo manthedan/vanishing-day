@@ -1,0 +1,10 @@
+{
+  "name": "vanishing-day",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "start": "python3 tools/serve.py",
+    "deploy": "wrangler pages deploy --branch main"
+  }
+}
