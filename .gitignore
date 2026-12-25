@@ -4,3 +4,4 @@ paintings/*/look/
 media/
 __pycache__/
 *.mp4
+.venv/

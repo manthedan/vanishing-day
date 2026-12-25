@@ -1,5 +1,7 @@
 # Brief for every builder
 
+*Every world but the first was built by an agent that was given this page and one of the others in this folder. They are kept as they were written; the demo world they speak of is gone, and `web/worlds/keitele` is a better one to learn from.*
+
 You are building one world of a walk-in museum: a web page where every famous painting on the wall is a portal. You walk up, step over the frame and stand inside that painter's world. The wish it began with: famous paintings that you step into as if they were portals to that world, highly stylised and impressionist above all, and be ambitious.
 
 1. Read all of `ENGINE.md` first (what good looks like, rules, coordinates, tools, checklist). Then read `web/worlds/field/world.js`, `paintings/demo/build.py`, `web/worlds/demo/world.js`, `web/engine/brush.js`, `web/engine/world.js`, `web/engine/shaders.js` and `tools/paint.py`. They are dense; the time is well spent.

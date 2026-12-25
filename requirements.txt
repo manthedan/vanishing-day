@@ -1,0 +1,7 @@
+# For the scripts in paintings/ and tools/ (Python 3.11 or later). The museum itself needs none of this.
+numba==0.68.1
+numpy==2.4.6
+opencv-python-headless==5.1.0.95
+pillow==13.0.0
+scikit-image==0.26.0
+scipy==1.17.1

@@ -15,7 +15,7 @@ A web page with a museum hall. Every picture on the wall is a doorway: walk up, 
 
 - Your files: `paintings/<name>/` (scripts, scans, notes) and `web/worlds/<name>/` (what is served). **Don't edit** other worlds, `index.html`, `main.js` or the gallery; in `museum.js` only your own entry in `pictures`. In `web/engine/` and `tools/` fix only a true bug, with the smallest edit that works for everyone (other builders are using these files this minute), and add a line to `ENGINE_CHANGES.md`. If you want a new feature, build it in your own `world.js` through the hooks.
 - The machine is shared and busy. Prefix heavy jobs with `nice`. Run `free -g` first and hold off if less than 6 GB is available. One Python job at a time. Never kill processes you didn't start. Never `pkill` by a loose pattern.
-- Python: `$PY` = `python3` (opencv, numpy, scipy, pillow, skimage, numba).
+- Python: `$PY` is a Python 3.11 or later with `requirements.txt` in it: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`, then `export PY=$PWD/.venv/bin/python`.
 - Do the work yourself; start no subagents. Look at your pictures (Read the PNGs): judge by eye, like a painter, again and again. Most of the quality comes from the fifth to fifteenth look.
 - Public-domain works only. Fetch extra scans with `tools/fetch_scan.py` (wait a few seconds between files; Commons is often "too busy", so retry). Never send names, emails or project details to any site.
 - Size: aim for 6–9 MB per world, 12 at most.
