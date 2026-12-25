@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Laws of the museum that nobody had written down, tried out. See README.md.
 //
-//   node tests/invariants/run.mjs                    everything, about three minutes
+//   node tests/invariants/run.mjs                    everything, about five minutes
 //   node tests/invariants/run.mjs life wiring        these families
 //   node tests/invariants/run.mjs wiring --world sun one world (families that run in the page)
 //   node tests/invariants/run.mjs life --replay '…'  one case, as printed by a failure

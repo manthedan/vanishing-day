@@ -2,7 +2,7 @@
 
 `tests/bugs/` holds what has gone wrong before. This holds what must be true of the museum in general: about worlds coming and going, walking, guided walks, drawing pictures inside pictures, files, and the buttons. Everything runs the real code in `web/`; nothing of it is copied here.
 
-    node tests/invariants/run.mjs                    everything, about four minutes
+    node tests/invariants/run.mjs                    everything, about five minutes
     node tests/invariants/run.mjs life wiring        these families
     node tests/invariants/run.mjs wiring --world sun one world (families that run in the page)
     node tests/invariants/run.mjs life --replay '…'  one case, as printed by a failure
