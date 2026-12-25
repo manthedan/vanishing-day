@@ -41,7 +41,7 @@ function room(hung, { Z0, rows, list }) {
 // The name is Varnishing Day with the r gone in. It has left only its mark on the wall, and stands on the frame below, on its way like everybody else.
 const W = 640, L = 448, ROWS = MAX / 4 + 1, UNDER = (ROWS - 1) * L, EM = 2.4, box = (...b) => `vec4(${b.map((v) => v.toFixed(1))})`;    // EM: pixels to a unit of the name's outlines
 const NAME = box(0, UNDER, 1740, L), LETTER = box(1740, UNDER + 200, 180, L - 200), LINES = box(1920, UNDER, W, L);
-const lines = ['Varnishing Day was the last day before', 'an exhibition opened. The painters came in', 'to varnish their pictures on the wall, and', 'some of them went on painting.', '', 'The r is already on its way in. After you:', 'every picture in this hall is a way in.'];
+const lines = ['Varnishing Day was the last day before', 'an exhibition opened. The painters came in', 'to varnish their pictures on the wall, and', 'some of them went on painting.', '', 'The r is already on its way in. After you:', 'every picture in this hall is a way in.'], ended = [...lines.slice(0, 5), 'They have stopped. The exhibition is open,', 'and every picture in this hall is finished.'];
 // words: other lines for some of the labels, by name of the picture. letter: is the r still standing on the frame? whole: it is back in its place on the wall.
 function labels(hung, { words = {}, letter = true, whole = false } = {}) {
   const c = document.createElement('canvas'); c.width = W * 4; c.height = L * ROWS; const x = c.getContext('2d'); x.fillStyle = '#f6f3ec'; x.fillRect(0, 0, c.width, c.height); x.textBaseline = 'alphabetic';
@@ -57,7 +57,7 @@ function labels(hung, { words = {}, letter = true, whole = false } = {}) {
   });
   const put = ({ d }, tone, X, Y, turn = 0, back = 0) => { x.setTransform(EM, 0, 0, EM, X, UNDER + Y); x.rotate(turn); x.translate(-back, 0); x.fillStyle = tone; x.fill(new Path2D(d)); x.resetTransform(); };
   x.fillStyle = '#fff'; x.fillRect(0, UNDER, c.width, L); put(va, '#000', 24, 300); put(r, whole ? '#000' : '#e2e2e2', 24, 300); put(nishing, '#000', 24, 300); if (letter) put(r, '#000', 1768, 430, .1, r.from);
-  x.fillStyle = '#000'; x.font = '31px Georgia, serif'; lines.forEach((t, i) => x.fillText(t, 1932, UNDER + 60 + i * 46, W - 24));
+  x.fillStyle = '#000'; x.font = '31px Georgia, serif'; (whole ? ended : lines).forEach((t, i) => x.fillText(t, 1932, UNDER + 60 + i * 46, W - 24));
   return c;
 }
 const shader = [common(null) + `

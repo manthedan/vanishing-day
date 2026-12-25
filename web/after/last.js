@@ -74,10 +74,10 @@ export class Last extends World {
   async build() {
     if (this.card.is === 'ready') return true; if (!this.g.save.open) return false; if (this.making) return this.making; const card = this.card = { is: 'hanging' };
     return this.making = (async () => {
-      try { while (!T.ready()) await new Promise((r) => setTimeout(r, 30)); const { strokes, dots } = await this.strokes(); if (this.card !== card || gl.isContextLost()) return false; this.B = { strokes: T.store(strokes), dots: T.store(dots), shell: this.shell(), people: T.store(this.people()), wood: T.boxes(this.wood()) }; this.crow = T.print(256, 256, (x) => letter(x, 128, 232, 190, [30, 26, 30])); this.card = { is: 'ready' }; return true; } finally { this.making = null; }
+      try { while (!T.ready()) await new Promise((r) => setTimeout(r, 30)); const { strokes, dots } = await this.strokes(); if (this.card !== card || gl.isContextLost()) return false; this.B = { strokes: T.store(strokes), dots: T.store(dots), shell: this.shell(), people: this.people().map((rows) => T.store(rows)), wood: T.boxes(this.wood()) }; this.crow = T.print(256, 256, (x) => letter(x, 128, 232, 190, [30, 26, 30])); this.card = { is: 'ready' }; return true; } finally { this.making = null; }
     })();
   }
-  free() { if (this.card.is === 'hanging') { this.card = { is: 'off' }; return; } if (this.card.is !== 'ready') return; this.card = { is: 'off' }; for (const k in this.B) { gl.deleteBuffer(this.B[k].b); gl.deleteVertexArray(this.B[k].a); } gl.deleteTexture(this.crow); this.B = {}; }
+  free() { if (this.card.is === 'hanging') { this.card = { is: 'off' }; return; } if (this.card.is !== 'ready') return; this.card = { is: 'off' }; for (const b of Object.values(this.B).flat()) { gl.deleteBuffer(b.b); gl.deleteVertexArray(b.a); } gl.deleteTexture(this.crow); this.B = {}; }
   stop() { this.card = { is: 'off' }; this.B = {}; return this.making ?? undefined; }
   // Every picture's small copy, for reading colours off.
   copies() { const c = T.picture(128, 128, () => {}), x = c.getContext('2d', { willReadFrequently: true }), out = {}; for (const w of this.g.root.hung) if (w && w !== this && w.thumb) { x.drawImage(w.thumb, 0, 0, 128, 128); out[w.name] = x.getImageData(0, 0, 128, 128).data; } return out; }
@@ -121,8 +121,10 @@ export class Last extends World {
   // Where everybody stands: a little beside the middle of their picture, half turned to it. Gives the painter's place in this world.
   spots() { const { hung, plan } = this.g.root; return this.seats ??= hung.map((w, i) => { if (!w || w === this || !COATS[w.name]) return null; const p = plan.list[i], d = w.D.hung, s = i % 2 ? -1 : 1, a = s * Math.min(.75, d.HW * .5), [x, , z] = outward(p, [a, 0, 2.42]), [hx, , hz] = this.own(x, 0, z); return { name: w.name, x: hx, z: hz, yaw: p.yaw + Math.PI / 2, side: s, ...COATS[w.name] }; }).filter(Boolean); }
   wood() { const out = [], { benches } = this.g.root.plan; for (const [bx, bz] of benches) { const [x, , z] = this.own(bx, 0, bz); out.push([x - 1.15, .37, z - .3, x + 1.15, .46, z + .3, [70, 50, 44]]); for (const d of [-.95, .87]) out.push([x + d, 0, z - .2, x + d + .08, .37, z + .2, [58, 42, 38]]); } return out; }
+  // One after the other, each with the strokes shuffled, so that somebody can go by getting thinner.
   people() {
-    const parts = [], fine = []; for (const m of this.spots()) {
+    return this.spots().map((m, i) => {
+      const parts = [], fine = [];
       const c = Math.cos(m.yaw), s = Math.sin(m.yaw), at = (a, y, f) => [m.x + a * c + f * s, y, m.z - a * s + f * c], y0 = m.on, h = m.tall, b = m.bent ? .22 : 0, hip = y0 + h * .50, neck = y0 + h * .83 - b * .4, skin = [214, 170, 138], g = m.side;
       if (m.on) for (const k of [-1, 1]) { fine.push([at(k * .24, 0, .34), at(k * .17, m.on + .75, .16), .022, .02, [168, 122, 74], 1.6], [at(k * .24, 0, -.34), at(k * .17, m.on + .75, .12), .022, .02, [140, 98, 58], 1.4]); for (let q = 1; q <= Math.round(m.on / .28) + 1; q++) if (k > 0) fine.push([at(-.22, q * .28, .28 - q * .05), at(.22, q * .28, .28 - q * .05), .02, .02, [186, 140, 88], 1.6]); }
       if (m.dress) parts.push([at(0, y0 + .06, 0), at(0, hip + .1, b * .3), .24, .15, m.legs, 1.2]); else for (const k of [-1, 1]) parts.push([at(k * .10, y0 + .06, 0), at(k * .08, hip, 0), .062, .085, m.legs, 1.2]);
@@ -130,26 +132,26 @@ export class Last extends World {
       fine.push([at(g * .24, neck + .15, b + .53), at(g * .24, neck + .17, b + .55), .032, .028, skin, 2], [at(g * .24, neck + .14, b + .50), at(g * .20, neck + .24, b + .74), .008, .008, [120, 80, 46], 6], [at(-g * .16, neck - .36, b + .34), at(-g * .04, neck - .35, b + .36), .10, .10, [150, 104, 62], 1.6]); for (let q = 0; q < 5; q++) fine.push([at(-g * (.04 + .05 * q), neck - .27, b + .30 + .04 * (q % 2)), at(-g * (.05 + .05 * q), neck - .27, b + .31), .022, .022, [[220, 60, 40], [250, 220, 90], [60, 100, 190], [240, 240, 236], [70, 140, 80]][q], 2]);
       const hd = neck + .13; fine.push([at(0, hd - .02, b + .03), at(0, hd + .04, b + .03), .088, .082, skin, 1.6], [at(0, hd + .02, b - .02), at(0, hd + .07, b - .01), .098, .088, m.hair, 1.5]); if (m.beard) fine.push([at(0, hd - .05, b + .08), at(0, hd - .06 - m.beard, b + .10), .062, .035, m.hair, 1.8]); if (m.lock) fine.push([at(.02, hd + .11, b + .05), at(.03, hd + .17, b + .07), .02, .012, [240, 240, 240], 5]);
       if (m.dress && m.name === 'harbour') fine.push([at(0, hd + .10, b - .07), at(0, hd + .15, b - .09), .05, .045, m.hair, 2]); if (m.hat) { fine.push([at(0, hd + .085, b), at(0, hd + (m.top ? .30 : .15), b), .10, m.top ? .098 : .07, m.hat, 1.6]); const R = m.brim ?? .14; for (let q = 0; q < 10; q++) { const a = q * .628; fine.push([at(Math.cos(a) * .08, hd + .085, b + Math.sin(a) * .08), at(Math.cos(a) * (R + .06), hd + .075, b + Math.sin(a) * (R + .06)), .012, .010, m.hat, 3]); } }
-    }
-    return [...T.figure(parts, { L: .17, W: .34, thick: 2.3, seed: 21, loose: .10 }), ...T.figure(fine, { L: .075, W: .36, thick: 2.2, seed: 22, loose: .10 })];
+      const rows = [...T.figure(parts, { L: .17, W: .34, thick: 2.3, seed: 21 + 2 * i, loose: .10 }), ...T.figure(fine, { L: .075, W: .36, thick: 2.2, seed: 22 + 2 * i, loose: .10 })], r = random(77 + i); for (let k = rows.length - 1; k > 0; k--) { const j = r() * (k + 1) | 0; [rows[k], rows[j]] = [rows[j], rows[k]]; } return rows;
+    });
   }
   floor(x, z, S) {
     const { Z0, benches } = this.g.root.plan, a = this.own(X, 0, Z0)[0] + .35, b = this.own(X, 0, Z1)[0] - .35, z0 = this.D.ZC, far = z0 + 2 * X - .35, m = .25; x = clamp(x, a, b); z = Math.min(z, far); if (z < z0 + .35 && z > z0 - .2 && Math.abs(x) > this.D.HW - .2) z = Math.max(z, z0 + .35);
     for (const [bx, bz] of benches) { const [cx, , cz] = this.own(bx, 0, bz), dx = x - cx, dz = z - cz, px = 1.4 - Math.abs(dx), pz = .55 - Math.abs(dz); if (px > 0 && pz > 0) { if (px < pz) x += Math.sign(dx || 1) * px; else z += Math.sign(dz || 1) * pz; } }
     for (const p of this.g.save.letter === 'theirs' ? [] : this.spots()) { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), R = .30 + m; if (d < R) { x = p.x + dx / (d || 1) * R; z = p.z + dz / (d || 1) * R; } } return [x, z];
   }
-  // When they have gone home it is evening in there.
+  // When they have gone home it is evening in there. While the word is being made whole it gets there, and they go one by one.
   draw(V) {
-    const { B } = this; if (!B.shell) return; const out = this.g.save.letter === 'theirs'; T.begin(this, V, out ? [.62, .62, .82] : [1.03, 1, .95]); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.depthFunc(gl.LEQUAL); T.solids(B.shell); T.solids(B.wood); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); T.daubs(B.strokes); T.daubs(B.dots, { round: 1 }); if (!out) T.daubs(B.people); T.end();
+    const { B } = this; if (!B.shell) return; const out = this.g.save.letter === 'theirs', c = this.g.closing, t = c?.what === 'theirs' ? c.t : 0, dusk = out ? 1 : ease(2.4, 6.2, t); T.begin(this, V, [1.03, 1, .95].map((v, i) => mix(v, [.62, .62, .82][i], dusk))); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.depthFunc(gl.LEQUAL); T.solids(B.shell); T.solids(B.wood); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); T.daubs(B.strokes); T.daubs(B.dots, { round: 1 }); if (!out) B.people.forEach((b, i) => { const gone = ease(1.9 + .2 * i, 2.8 + .2 * i, t); if (gone < 1) T.daubs(b, { n: Math.ceil(b.n * (1 - gone)) }); }); T.end();
   }
   step(dt) { this.time += dt; }
   reset() {}
 
   // ---------- what happens in there ----------
   play = (g) => {
-    const seats = this.spots(), gone = () => g.save.letter === 'theirs', perches = this.g.root.hung.map((w, i) => { if (!w || w === this || !i) return null; const p = this.g.root.plan.list[i], [x, y, z] = outward(p, [-.55 * w.D.hung.HW, w.D.hung.YT + .38, 3.15]), q = this.own(x, y, z); q.yaw = p.yaw + Math.PI / 2; return q; }).filter(Boolean), still = new Still(), gap = this.own(NAME.a + NAME.k * 144, NAME.b + NAME.k * 26, Z1 - .03), spots = [], bird = { at: null, from: null, to: null, t: 1, near: 0 }; let last = -1, crowd = 0;
+    const seats = this.spots(), gone = () => g.save.letter === 'theirs', perches = this.g.root.hung.map((w, i) => { if (!w || w === this || !i) return null; const p = this.g.root.plan.list[i], [x, y, z] = outward(p, [-.55 * w.D.hung.HW, w.D.hung.YT + .38, 3.02]), q = this.own(x, y, z); q.yaw = p.yaw + Math.PI / 2; return q; }).filter(Boolean), still = new Still(), gap = this.own(NAME.a + NAME.k * 144, NAME.b + NAME.k * 26, Z1 - .03), spots = [], bird = { at: null, from: null, to: null, t: 1, near: 0 }; let last = -1, crowd = 0, flights = 0;
     // The first wall is met looking the other way in here: its right is this world's -z... own() turns the hall by a quarter.
-    spots.push({ at: gap, r: .45, reach: 7, hit() { if (g.save.letter === 'mine') g.end('theirs'); else if (gone()) g.undo(SAID.glove); else g.say(SAID.nogap); } });
+    spots.push({ at: gap, r: .45, reach: 7, hit() { if (g.save.letter === 'mine') g.finish('theirs', 6.6); else if (gone()) g.undo(SAID.glove); else g.say(SAID.nogap); } });
     for (const s of seats) spots.push({ at: [s.x, s.on + s.tall * .75, s.z], r: .45, reach: 2.6, when: () => !gone(), hit() { crowd = (crowd + 1) % SAID.painter.length; g.say(s.name === 'harbour' ? SAID.painter[1] : SAID.painter[[0, 2, 3, 4][crowd % 4]]); } });
     const far = (p, me) => Math.hypot(p[0] - me.x, p[2] - me.z), fly = (to, time) => { bird.from = bird.at; bird.to = to; bird.t = 0; bird.time = time; }, pick = (me) => { const list = perches.map((p, i) => [i, far(p, me)]).filter(([i, d]) => i !== last && d > 6).sort((a, b) => a[1] - b[1]); return list[0]?.[0] ?? 0; };
     return {
@@ -157,11 +159,14 @@ export class Last extends World {
       step: (dt, me) => {
         if (!me || g.save.letter !== 'bird' || gone()) return; if (!bird.at) { last = pick(me); bird.at = [...perches[last]]; bird.yaw = perches[last].yaw; }
         const moved = still.step(me.x, me.z, dt); if (bird.t < 1) { bird.t = Math.min(1, bird.t + dt / bird.time); const k = ease(0, 1, bird.t); bird.at = bird.from.map((v, i) => mix(v, bird.to[i], k) + (i === 1 ? Math.sin(Math.PI * k) * bird.lift : 0)); if (bird.t < 1) return; bird.yaw = bird.near ? null : perches[last].yaw; }
-        const see = g.looks(bird.at), d = far(bird.at, me); if (bird.near) { if (moved || see > .55) { bird.near = 0; last = pick(me); bird.lift = .8; fly(perches[last], 1.4); g.say(SAID.perch); g.sound.note(180, .2, .05, 0, 'triangle'); return; } if (d < .9) { g.save.letter = 'mine'; g.put(); g.say(SAID.caught, 8000); g.chime(4, 262); g.news(); return; } if (still.t > 1.2) { const k = Math.min(1, 1.6 / d), to = [mix(bird.at[0], me.x, k), d < 2.2 ? me.y + .05 : .22, mix(bird.at[2], me.z, k)]; bird.lift = .16; still.t = .3; fly(to, .55); g.sound.note(900 + 200 * Math.random(), .05, .02, 0, 'triangle'); } return; }
-        if (d < 4.2 && see > .5) { last = pick(me); bird.lift = 1; fly(perches[last], clamp(d / 5, 1, 2.6)); g.say(SAID.perch); g.sound.note(200, .2, .05, 0, 'triangle'); return; }
+        if (!bird.near) { const wall = perches[last].yaw, turn = Math.atan2(Math.sin(Math.atan2(bird.at[0] - me.x, bird.at[2] - me.z) - wall), Math.cos(Math.atan2(bird.at[0] - me.x, bird.at[2] - me.z) - wall)); bird.yaw += (wall + clamp(turn, -.95, .95) - bird.yaw) * Math.min(1, dt * 3); }      // it turns towards whoever comes, so that nobody sees it edge on
+        const see = g.looks(bird.at), d = far(bird.at, me); if (bird.near) { if (moved || see > .55) { bird.near = 0; last = pick(me); bird.lift = .8; fly(perches[last], 1.4); g.say(SAID.startled[moved ? 0 : 1]); g.sound.note(180, .2, .05, 0, 'triangle'); return; } if (d < .9) { g.save.letter = 'mine'; g.put(); g.say(SAID.caught, 8000); g.chime(4, 262); g.news(); return; } if (still.t > 1.2) { const k = Math.min(1, 1.6 / d), to = [mix(bird.at[0], me.x, k), d < 2.2 ? me.y + .05 : .22, mix(bird.at[2], me.z, k)]; bird.lift = .16; still.t = .3; fly(to, .55); g.sound.note(900 + 200 * Math.random(), .05, .02, 0, 'triangle'); } return; }
+        if (d < 4.2 && see > .5) { last = pick(me); bird.lift = 1; fly(perches[last], clamp(d / 5, 1, 2.6)); g.say(SAID.perch[Math.min(flights++, 2)]); g.sound.note(200, .2, .05, 0, 'triangle'); return; }
         if (still.t > 2.2 && see < .1 && d < 22) { bird.near = 1; bird.lift = .6; const a = Math.atan2(bird.at[0] - me.x, bird.at[2] - me.z); fly([me.x + Math.sin(a) * 3.6, .22, me.z + Math.cos(a) * 3.6], clamp(d / 6, .8, 2.4)); g.sound.note(1000, .06, .02, .8, 'triangle'); }
       },
-      draw: () => { if (gone()) T.paper(this.crow, [0, 0, -.243], [0, .243, 0], { pose: [gap[0], gap[1] + .015, gap[2], 0], lit: 0 }); if (!bird.at || g.save.letter !== 'bird' || gone()) return; const air = bird.t < 1, flap = air ? .9 * Math.sin(this.time * 17) : .10, yaw = air ? Math.atan2(bird.to[0] - bird.from[0], bird.to[2] - bird.from[2]) : bird.yaw ?? g.S.yaw; T.paper(this.crow, air ? [.22, 0, 0] : [.17, 0, 0], air ? [0, .05, .22] : [0, .21, 0], { fold: flap, pose: [...bird.at.slice(0, 3), yaw], lit: 0 }); },
+      draw: () => {
+        const c = g.closing; if (c?.what === 'theirs' && !gone()) { const k = ease(0, 1.5, c.t), at = c.from.map((v, i) => mix(v, [gap[0], gap[1] + .015, gap[2]][i], k) + (i === 1 ? .5 * Math.sin(Math.PI * k) : 0)); T.paper(this.crow, [0, 0, -.243], [0, .243, 0], { pose: [...at, 0], fold: .7 * Math.sin(c.t * 16) * (1 - k), lit: 0 }); }
+        if (gone()) T.paper(this.crow, [0, 0, -.243], [0, .243, 0], { pose: [gap[0], gap[1] + .015, gap[2], 0], lit: 0 }); if (!bird.at || g.save.letter !== 'bird' || gone()) return; const air = bird.t < 1, flap = air ? .9 * Math.sin(this.time * 17) : .10 + (this.time % 4.5 < .85 ? .6 * Math.abs(Math.sin(this.time * 11)) : 0), yaw = air ? Math.atan2(bird.to[0] - bird.from[0], bird.to[2] - bird.from[2]) : bird.yaw ?? g.S.yaw; T.paper(this.crow, air ? [.22, 0, 0] : [.17, 0, 0], air ? [0, .05, .22] : [0, .21, 0], { fold: flap, pose: [...bird.at.slice(0, 3), yaw], lit: 0 }); },
       get bird() { return bird; },
     };
   };

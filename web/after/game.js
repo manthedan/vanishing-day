@@ -32,7 +32,7 @@ export class Game {
   build() {
     document.head.append(el('style', { textContent: page }));
     this.line = el('p', { id: 'aside', ariaLive: 'polite' }); this.mark = el('i', { id: 'mark', ariaHidden: 'true' }); this.tray = el('div', { id: 'tray', hidden: true }); this.fade = el('div', { id: 'fade', hidden: true });
-    this.open = el('button', { id: 'daybook', type: 'button', textContent: 'Daybook', hidden: true }); this.open.addEventListener('click', () => this.read()); document.getElementById('sound').after(this.open);
+    this.open = el('button', { id: 'daybook', type: 'button', textContent: 'Daybook', hidden: true }); this.open.addEventListener('click', () => this.read()); document.getElementById('list').addEventListener('click', () => this.lights()); document.getElementById('sound').after(this.open);
     this.dialog = el('dialog', { id: 'book' }); this.dialog.setAttribute('aria-label', 'Daybook'); this.dialog.addEventListener('click', (e) => { if (e.target === this.dialog) this.dialog.close(); }); document.body.append(this.mark, this.tray, this.line, this.dialog, this.fade);
     this.again = el('p', { id: 'lights', hidden: true }); document.getElementById('about').before(this.again);
   }
@@ -45,7 +45,7 @@ export class Game {
   // ---------- day and night ----------
   // Hang the hall for what it is now: the ordinary museum, the same after hours, the evening after the lamps were put out for good.
   dress() {
-    const { save: s, root, blank } = this, made = s.ends.includes('theirs'), night = s.night, extra = night || made, order = this.hung.filter((w) => w !== blank && this.W.has(w.name)); this.hours = night ? 'night' : 'day';
+    this.closing = null; const { save: s, root, blank } = this, made = s.ends.includes('theirs'), night = s.night, extra = night || made, order = this.hung.filter((w) => w !== blank && this.W.has(w.name)); this.hours = night ? 'night' : 'day';
     if (extra) { const at = root.hung.includes(blank) ? -1 : order.length - 1; if (at >= 0) { order.splice(at, 0, blank); this.W.set(blank.name, blank); blank.hang(); root.hang(order); root.again(); } }
     else if (root.hung.includes(blank)) { this.W.delete(blank.name); blank.free(); root.hang(order); root.again(); }
     blank.def.about = s.letter === 'theirs' ? MADE : made ? { ...MADE, ...STILL } : NOTHING; root.night = night && !s.shut ? 1 : 0; root.def = night && !s.shut ? { light: [.40, .42, .55] } : {}; scene.shut = s.shut; const words = night && !s.shut ? LABELS : {}; root.relabel({ words, letter: s.letter === 'wheat' && !night && !this.met, whole: s.shut });
@@ -54,14 +54,20 @@ export class Game {
   // What was put into a world, taken out again, with what it has on the graphics card.
   drop(w) { const t = this.live.get(w); this.live.delete(w); if (t) things.empty(t.bag); }
   // In the list of paintings: the switch between the two museums. Nobody sees it before they have found the other one.
-  lights() { const { night, letter } = this.save; this.again.hidden = !night && letter === 'wheat'; this.again.replaceChildren(night ? 'It is after hours. ' : 'It was after hours in here. ', el('button', { type: 'button', textContent: night ? 'Open the museum again' : 'Put the lamps out again', onclick: () => { document.getElementById('plan').close(); if (night) this.day(); else this.blink(() => { this.save.night = true; this.put(); this.before(this.hung[0]); this.dress(); }); } }), ...(night && this.save.seen.bay ? [el('button', { type: 'button', textContent: 'To the canvas in the empty bay', onclick: () => { document.getElementById('plan').close(); this.blink(() => this.before(this.blank)); } })] : [])); }
+  lights() { const { night, letter } = this.save; this.again.hidden = !night && letter === 'wheat'; this.again.replaceChildren(night ? 'It is after hours. ' : 'It was after hours in here. ', el('button', { type: 'button', textContent: night ? 'Open the museum again' : 'Put the lamps out again', onclick: () => { document.getElementById('plan').close(); if (night) this.day(); else this.blink(() => { this.save.night = true; this.put(); this.before(this.hung[0]); this.dress(); }); } }));
+    // The canvas in the empty bay stands in the list too, once it has been found.
+    if (!this.save.ends.includes('theirs') && !(night && this.save.seen.bay)) return void this.entry?.remove(); const { who, title } = this.blank.def.about; this.entry ??= el('button', { type: 'button', onclick: () => { document.getElementById('plan').close(); this.blink(() => this.before(this.blank)); } });
+    this.entry.replaceChildren(el('img', { src: this.blank.thumb.toDataURL('image/jpeg', .8), alt: '' }), el('span', { textContent: title }), el('small', { textContent: who })); document.getElementById('pictures').append(this.entry);
+  }
   night() { if (this.save.night) return; this.save.night = true; this.put(); this.dress(); }
-  day() { this.blink(() => { this.dialog.close(); this.save.night = this.save.shut = false; this.put(); if (this.S.world !== this.root) this.before(this.outer(this.S.world)); this.dress(); }); }
-  restart() { this.blink(() => { this.dialog.close(); this.before(this.hung[0]); this.met = false; Object.assign(this.save, structuredClone(NEW)); this.put(); this.dress(); }); }
-  // The three ways it can end. what: ours, theirs or free.
+  day() { this.closing = null; this.blink(() => { this.dialog.close(); this.save.night = this.save.shut = false; this.put(); if (this.S.world !== this.root) this.before(this.outer(this.S.world)); this.dress(); }); }
+  restart() { this.closing = null; this.blink(() => { this.dialog.close(); this.before(this.hung[0]); this.met = false; Object.assign(this.save, structuredClone(NEW)); this.put(); this.dress(); }); }
+  // The three ways it can end. what: ours, theirs or free. First one sees it happen where one stands, for so many seconds; then comes the last page.
+  finish(what, long) { if (this.closing || this.save.letter !== 'mine') return; this.closing = { what, long, t: 0, w: S.world, yaw: S.yaw, from: [S.x + Math.sin(S.yaw) * .9, S.y - .35, S.z + Math.cos(S.yaw) * .9] }; }
+  close(dt) { const c = this.closing; if (!c || c.done) return; const was = c.t; c.t += dt; if (c.what !== 'free' && was < 1.5 && c.t >= 1.5) { this.thud(); this.chime(3, 262); } if (c.t < c.long && S.world === c.w) return; c.done = true; this.end(c.what); }
   end(what) {
-    const s = this.save, { title, text } = ENDINGS[what]; if (!s.ends.includes(what)) s.ends.push(what); s.letter = what === 'ours' ? 'ours' : what === 'theirs' ? 'theirs' : 'free'; s.shut = what === 'ours'; s.night = what === 'ours'; this.put(); this.letGo(); if (document.pointerLockElement) document.exitPointerLock();
-    this.fade.replaceChildren(el('div', {}, el('h2', { textContent: title }), ...text.map((t) => el('p', { textContent: t })), el('button', { type: 'button', textContent: 'Go on', onclick: () => { this.fade.classList.remove('on'); setTimeout(() => { this.fade.hidden = true; }, 900); this.say(ENDINGS[what].after, 9000); } }))); this.fade.hidden = false; requestAnimationFrame(() => this.fade.classList.add('on'));
+    const s = this.save, { title, text } = ENDINGS[what]; if (!s.ends.includes(what)) s.ends.push(what); s.letter = what === 'ours' ? 'ours' : what === 'theirs' ? 'theirs' : 'free'; s.shut = what === 'ours'; s.night = what === 'ours'; this.put(); this.letGo(); stopTour(); this.dialog.close(); document.getElementById('plan').close(); if (document.pointerLockElement) document.exitPointerLock();
+    this.fade.replaceChildren(el('div', {}, el('h2', { textContent: title }), ...text.map((t) => el('p', { textContent: t })), el('button', { type: 'button', textContent: 'Go on', onclick: () => { this.fade.classList.remove('on'); setTimeout(() => { this.fade.hidden = true; }, 900); setTimeout(() => this.say(ENDINGS[what].after, 9000), what === 'theirs' ? 3600 : 900); } }))); this.fade.hidden = false; requestAnimationFrame(() => this.fade.classList.add('on'));
     this.chime(5, what === 'ours' ? 196 : 294); this.ending = setTimeout(() => { this.before(what === 'theirs' ? this.blank : this.hung[0]); this.dress(); this.fade.querySelector('button').focus(); }, 1500);
   }
   // Take the letter down again, from our wall or from theirs: then nothing is over yet.
@@ -75,6 +81,7 @@ export class Game {
     const bag = [], was = things.into(bag); try { t = make(this, w); } finally { things.into(was); } t.bag = bag; t.w = w; t.time = 0; t.spots ??= []; this.live.set(w, t); if (w === this.S.world) t.enter?.(); return t;
   }
   walk(w, x, z, plain) {
+    if (!this.fade.hidden) return [S.x, S.z];                              // nobody walks about behind the last page
     if (scene.shut && w === this.root) for (const c of w.kids) { const a = inward(c.pose, [S.x, 0, S.z]), b = inward(c.pose, [x, 0, z]); if (a[2] < 2.95 && b[2] >= 2.95 && Math.abs(b[0]) < c.D.hung.HW + .2) { if (!this.told) { this.told = 1; this.say(SAID.shutPicture); } return [S.x, S.z]; } }
     const t = this.live.get(w), own = t?.walk?.(x, z, plain); return own === undefined ? plain(w, x, z) : own;
   }
@@ -82,7 +89,7 @@ export class Game {
     this.clock += dt; const w = S.world; if (!w.ready) return; this.thing(w); const right = [Math.cos(S.yaw), 0, -Math.sin(S.yaw)], me = { x: S.x, y: S.y, z: S.z, yaw: S.yaw, pitch: S.pitch, right };
     for (const [v, t] of this.live) if (v.ready && (v === w || v.seen >= scene.frame - 1)) { t.time = (t.time ?? 0) + dt; const was = things.into(t.bag); t.step?.(dt, v === w ? me : null); things.into(was); } else if (!v.ready) this.drop(v);
     for (const o of this.offers) { o.t += dt; if (o.w === w && o.t > .8 && Math.hypot(o.at[0] - S.x, o.at[2] - S.z) < 1.25 && Math.abs(o.at[1] - S.y) < 2.6) this.take(o); }
-    const spot = this.aim(document.pointerLockElement ? null : this.mouse); this.mark.classList.toggle('on', !!spot); canvas.style.cursor = spot && !document.pointerLockElement ? 'pointer' : '';
+    this.close(dt); const spot = this.closing ? null : this.aim(document.pointerLockElement ? null : this.mouse); this.mark.classList.toggle('on', !!spot); canvas.style.cursor = spot && !document.pointerLockElement ? 'pointer' : '';
   }
   // How far the visitor looks away from a place: the cosine of the angle.
   looks(p) { const d = [p[0] - S.x, p[1] - S.y, p[2] - S.z], l = Math.hypot(...d) || 1; return (d[0] * Math.sin(S.yaw) * Math.cos(S.pitch) + d[1] * Math.sin(S.pitch) + d[2] * Math.cos(S.yaw) * Math.cos(S.pitch)) / l; }
@@ -98,7 +105,7 @@ export class Game {
     if (!this.live.size && !this.offers.length) return null; const d = this.ray(p); let best = null, least = 1e9; for (const s of this.spots(S.world)) {
       if (s.when && !s.when()) continue; const v = [s.at[0] - S.x, s.at[1] - S.y, s.at[2] - S.z], l = Math.hypot(...v), k = v[0] * d[0] + v[1] * d[1] + v[2] * d[2]; if (l > (s.reach ?? 3.2) || (k <= 0 && l > 1)) continue; const off = Math.sqrt(Math.max(0, l * l - k * k)) - (s.r ?? .3) - slack * l; if (off < 0 && off < least) { least = off; best = s; } } return best;
   }
-  touch(p, slack = .03) { if (S.tour || S.frozen && !this.test || !this.fade.hidden || document.querySelector('dialog[open]')) return false; const s = this.aim(p, slack); if (!s) return false; s.hit(); return true; }
+  touch(p, slack = .03) { if (S.tour || this.closing || S.frozen && !this.test || !this.fade.hidden || document.querySelector('dialog[open]')) return false; const s = this.aim(p, slack); if (!s) return false; s.hit(); return true; }
   hear() {
     let down = null; canvas.addEventListener('pointerdown', (e) => { down = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), locked: !!document.pointerLockElement, turn: [S.yaw, S.pitch] }; });
     canvas.addEventListener('pointerup', (e) => { const d = down; down = null; if (!d || d.id !== e.pointerId || performance.now() - d.t > 420) return; const far = d.locked ? Math.hypot(S.yaw - d.turn[0], S.pitch - d.turn[1]) * 200 : Math.hypot(e.clientX - d.x, e.clientY - d.y); if (far < 12) this.touch(d.locked ? null : [d.x, d.y], e.pointerType === 'mouse' ? .02 : .05); });
