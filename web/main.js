@@ -4,6 +4,7 @@ import { scene, render, prepare, rebuild, fetchThumb, fill, takeDown, openness }
 import { S, on, move, place, walk, startTour, askTour, stopTour, facing, front, toHall, tourOf, eyeHeight } from './engine/visitor.js';
 import { Gallery } from './worlds/gallery/world.js';
 import { Sound } from './engine/sound.js';
+import { programme, licences } from './music/programme.js';
 import * as museum from './museum.js';
 
 const ask = new URLSearchParams(location.search), only = ask.get('world')?.split(','), hall = only ?? museum.hall, inside = only ? {} : museum.inside;   // ?world=name hangs just that one, for working on it; &full never lowers the quality
@@ -86,7 +87,11 @@ const outer = (w) => { while (w.parent && w.parent !== root) w = w.parent; retur
 let last = hung[0];                                                    // the picture the visitor was with most recently
 $('walk').addEventListener('click', () => { if (S.tour) return stopTour(); if (S.world === root) askTour(facing() ?? last); else { const w = outer(S.world); blink(() => { if (!$('plan').open) askTour(w, { lead: false }); }); } });
 $('back').addEventListener('click', () => { const w = outer(S.world); if (w === root) return; blink(() => { stopTour(); for (const v of W.values()) v.reset(); before(w); }); });
-$('sound').addEventListener('click', async () => { try { const x = await sound.toggle(); $('sound').textContent = x ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', x); listen(); } catch { $('sound').textContent = 'Sound unavailable'; } });
+$('sound').addEventListener('click', async () => { try { const x = await sound.toggle(); $('sound').textContent = x ? 'Turn sound off' : 'Turn sound on'; listen(); } catch { $('sound').textContent = 'Sound unavailable'; } });
+document.addEventListener('visibilitychange', () => sound.wake()); for (const t of ['pointerup', 'keydown']) addEventListener(t, () => sound.wake());
+// The pause key of a keyboard, a headphone or a locked phone does what the button does. And whenever a piece begins, a small label says for a while what it is.
+for (const [k, on] of [['play', true], ['pause', false]]) navigator.mediaSession?.setActionHandler(k, () => { if (on && document.hidden) return; if ((sound.is !== 'off') !== on) $('sound').click(); else sound.wake(); });
+let read = 0; sound.music.began = (p) => { $('tune').textContent = `${p.who}, ${p.title}, ${p.when}`; $('tune').classList.add('on'); clearTimeout(read); read = setTimeout(() => $('tune').classList.remove('on'), 9000); };
 $('list').addEventListener('click', () => { stopTour(); letGo(); $('plan').showModal(); });
 $('plan').addEventListener('click', (e) => { if (e.target === $('plan')) $('plan').close(); });
 for (const w of W.values()) {
@@ -95,6 +100,7 @@ for (const w of W.values()) {
 }
 $('list').hidden = W.size < 2; 
 for (const { def: { about } } of W.values()) if (about.credit) { const p = document.createElement('p'), t = document.createElement('i'); t.textContent = about.title; p.append(t, ' ', about.credit); $('credits').append(p); }
+for (const [n, m] of Object.entries(programme)) { const p = document.createElement('p'), t = document.createElement('i'), link = (text, to) => { const a = document.createElement('a'); a.textContent = text; a.href = to; a.target = '_blank'; a.rel = 'noopener'; return a; }; t.textContent = W.get(n)?.def.about.title ?? 'The hall'; p.append(t, ` ${m.who}, ${m.title} (${m.when}). ${m.why} Played by `, link(m.by, m.from), ', ', link(m.licence, licences[m.licence]), '.'); $('tunes').append(p); }
 
 on.cross = (w) => { document.body.classList.toggle('away', w !== root); };
 on.tour = (t) => { if (t) letGo(); document.body.classList.toggle('touring', !!t); $('walk').textContent = t ? 'Stop' : 'Walk me in'; };
@@ -102,7 +108,7 @@ function caption() { const w = S.world === root ? facing() : S.world; if (w) las
 
 // ---------- the loop ----------
 function listen() {
-  const w = S.world === root ? facing() : S.world; let near = 1; if (S.world === root && w) near = .22 * openness(inward(w.pose, [S.x, 0, S.z]), w.D.hung); sound.play(w?.def.sound, w ? near : 0, w?.time ?? 0);
+  const w = S.world === root ? facing() : S.world; let near = 1; if (S.world === root && w) near = .22 * openness(inward(w.pose, [S.x, 0, S.z]), w.D.hung); sound.play(S.world.name, w?.def.sound, w ? near : 0, w?.time ?? 0);
 }
 let then = 0, slow = 0, tock = 0;
 // You can only walk in, and look at, a world that is ready. Until it is (chosen from the list from far away, or the card has just come back) the picture stays hidden; if it can't be had, you are back before its picture in the hall.

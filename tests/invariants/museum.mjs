@@ -62,18 +62,31 @@ class Thing {                                                          // anythi
   constructor(tag, page) { this.tag = tag; this.page = page; this.style = {}; this.on = {}; this.hidden = false; this.textContent = ''; this.open = false; this.children = []; this.names = new Set(); this.attributes = {}; const names = this.names; this.classList = { add: (n) => { names.add(n); }, remove: (n) => { names.delete(n); }, contains: (n) => names.has(n), toggle: (n, y = !names.has(n)) => { y ? names.add(n) : names.delete(n); return y; } }; this.clientWidth = 640; this.clientHeight = 360; this.width = 640; this.height = 360; }
   addEventListener(what, f, o) { (this.on[what] ??= []).push(f); }
   // An event reaches what listens here and then the window. It says what happened to it.
-  fire(what, e = {}) { const ev = { type: what, target: this, key: '', code: '', pointerId: 1, pointerType: 'touch', clientX: 0, clientY: 0, prevented: false, preventDefault() { ev.prevented = true; }, ...e }; for (const f of [...this.on[what] ?? []]) this.page.guard(() => f(ev), what); if (['pointerup', 'pointercancel'].includes(what)) this.letGo(ev.pointerId); return ev; }
+  fire(what, e = {}) { const ev = { type: what, target: this, key: '', code: '', pointerId: 1, pointerType: 'touch', clientX: 0, clientY: 0, prevented: false, preventDefault() { ev.prevented = true; }, ...e }; this.page.tap = ['click', 'pointerup', 'keydown'].includes(what); for (const f of [...this.on[what] ?? []]) this.page.guard(() => f(ev), what); this.page.tap = false; if (['pointerup', 'pointercancel'].includes(what)) this.letGo(ev.pointerId); return ev; }
   // Whoever has caught a finger hears of it until it lifts, or until the finger is taken away: then nobody says that it has lifted.
   setPointerCapture(id) { this.caught = id; } hasPointerCapture(id) { return this.caught === id; } letGo(id) { if (this.caught !== id) return; this.caught = null; this.fire('lostpointercapture', { pointerId: id }); }
+  click() { this.fire('click'); }
   append(...c) { for (const o of c) if (o instanceof Thing) o.parent = this; this.children.push(...c); } remove() { this.parent.children = this.parent.children.filter((o) => o !== this); } setAttribute(k, v) { this.attributes[k] = String(v); } showModal() { this.open = true; } close() { this.open = false; }
   getContext(k) { return k === 'webgl2' ? this.page.card.gl : { fillRect() {}, fillText() {}, drawImage() {}, fill() {}, setTransform() {}, resetTransform() {}, rotate() {}, translate() {}, measureText: () => ({ width: 0 }), getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(128) }) }; }
 }
 // What the page plays. value: where each volume is heading, at once. It may play as soon as it asks; with page.asked = [] it waits there for a yes or a no, and with 'none' there is nothing to play on.
+// master: how loud the weather is. player, tune: the <audio> element with the music, and how loud that is.
 class FakeAudio {
-  static all = []; sampleRate = 100; currentTime = 0; state = 'suspended'; constructor() { FakeAudio.all.push(this); }
-  createBuffer(c, n) { return { getChannelData: () => new Float32Array(n + 9001) }; } param() { return { value: 0, setTargetAtTime(v) { this.value = v; } }; }
-  node() { return { gain: this.param(), frequency: this.param(), Q: this.param(), connect() {}, start() {} }; } createBufferSource() { return this.node(); } createGain() { const g = this.node(); this.master ??= g.gain; return g; } createBiquadFilter() { return this.node(); }
-  get destination() { return {}; } resume() { this.state = 'running'; return Promise.resolve(); }
+  sampleRate = 100; state = 'suspended'; #ran = 0; #from = 0; constructor(page) { this.page = page; }
+  get currentTime() { return (this.#ran + (this.state === 'running' ? this.page.now - this.#from : 0)) / 1000; } #turn(state) { this.#ran = this.currentTime * 1000; this.#from = this.page.now; this.state = state; return Promise.resolve(); }
+  createBuffer(c, n) { return { getChannelData: () => new Float32Array(n + 9001) }; } param() { return { value: 0, setTargetAtTime(v) { if (!Number.isFinite(v)) throw new TypeError(`Failed to execute 'setTargetAtTime': ${v} is not finite`); this.value = v; }, setValueAtTime(v) { this.value = v; } }; }
+  node() { return { gain: this.param(), frequency: this.param(), Q: this.param(), connect(to) { this.to = to; }, start() {}, stop() {} }; } createBufferSource() { return this.node(); } createGain() { const g = this.node(); this.master ??= g.gain; return g; } createBiquadFilter() { return this.node(); }
+  createOscillator() { this.blown = (this.blown ?? 0) + 1; return this.node(); } createMediaElementSource(el) { this.player = el; const n = this.node(); n.connect = (g) => { this.tune = g.gain; }; return n; }
+  get destination() { return {}; } resume() { return this.state === 'running' ? Promise.resolve() : this.#turn('running'); } suspend() { return this.#turn('suspended'); }
+}
+// An <audio> element, as on a phone: the first time it only starts inside a tap. page.tune: how long, in seconds, whatever it is given lasts.
+class FakePlayer extends Thing {
+  #src; #at = 0; #from = 0; #end = 0; paused = true; #free = false; constructor(page, src) { super('audio', page); this.src = src; page.players.push(this); }
+  get src() { return this.#src; } set src(s) { this.pause(); this.#src = s; this.#at = 0; } get duration() { return this.what ? this.page.tune : .1; } get what() { return this.#src?.name?.match(/music\/(.*)\.mp3$/)?.[1] ?? null; }
+  get currentTime() { return Math.min(this.duration, this.#at + (this.paused ? 0 : (this.page.now - this.#from) / 1000)); } set currentTime(t) { this.#at = t; this.#from = this.page.now; this.#wait(); }
+  play() { if (!this.#free && !this.page.tap) return Promise.reject(new Error('not now')); this.#free = true; if (this.paused) { this.paused = false; this.#from = this.page.now; if (this.#at >= this.duration) this.#at = 0; this.#wait(); } return Promise.resolve(); }
+  pause() { if (this.paused) return; this.#at = this.currentTime; this.paused = true; this.#wait(); }
+  #wait() { this.page.tasks = this.page.tasks.filter((t) => t.n + 1 !== this.#end); if (!this.paused) this.#end = this.page.later((this.duration - this.#at) * 1000, () => { this.pause(); this.fire('ended'); }, 'the music ends'); }
 }
 
 let sandbox = null, current = null;
@@ -84,11 +97,11 @@ export const settle = () => new Promise((ok) => setImmediate(ok));
 
 export class Page {
   now = 0; seq = 0; tasks = []; helpers = []; frame = null; errors = []; said = []; calm = 0; steps = 0; wrongs = [];
-  // defs: { name: source text of a world.js }, or null for the worlds in web/. museum: { hall, inside, pictures }. files(url): what the server answers (null: there is no such file; 'cut': the line breaks; 'off': it breaks after the first bytes; 'never': nothing, ever; 'stuck': nothing after the first bytes; { late, then }: this, after so many milliseconds; { takes, size, then }: this, a little every second, for so many milliseconds). over: a folder whose files come before those in web/.
-  constructor({ defs = null, museum = null, files, over = null, hand = false, nulls = false, search = '?full', tick = 50, eager = false, helper = '', hidden = false, asks = null }) {
-    Object.assign(this, { asks, defs, museum, files, tick, dirs: [...over ? [path.resolve(over)] : [], path.join(ROOT, 'web')], over, hand, search, eager, helper }); this.hung = 0; this.clock = 0;
+  // defs: { name: source text of a world.js }, or null for the worlds in web/. museum: { hall, inside, pictures }. files(url): what the server answers (null: there is no such file; 'cut': the line breaks; 'off': it breaks after the first bytes; 'never': nothing, ever; 'stuck': nothing after the first bytes; { late, then }: this, after so many milliseconds; { takes, size, then }: this, a little every second, for so many milliseconds). over: a folder whose files come before those in web/. programme: what is played where, instead of music/programme.js.
+  constructor({ defs = null, museum = null, files, over = null, hand = false, nulls = false, search = '?full', tick = 50, eager = false, helper = '', hidden = false, asks = null, programme = null }) {
+    Object.assign(this, { asks, programme, defs, museum, files, tick, dirs: [...over ? [path.resolve(over)] : [], path.join(ROOT, 'web')], over, hand, search, eager, helper }); this.hung = 0; this.clock = 0;
     this.card = new Card({ nulls, onlost: () => this.later(0, () => { this.told = this.view.fire('webglcontextlost').prevented; }, 'the page hears that the card has gone') });
-    this.ids = {}; this.thing('note').hidden = true; this.view = this.thing('view'); this.view.id = 'view'; this.window = new Thing('window', this); this.document = new Thing('document', this); this.document.hidden = hidden; this.audio = [];
+    this.ids = {}; this.thing('note').hidden = true; this.view = this.thing('view'); this.view.id = 'view'; this.window = new Thing('window', this); this.document = new Thing('document', this); this.document.hidden = hidden; this.audio = []; this.players = []; this.held = new Set(); this.keyOf = {}; this.asleep = false; this.tune = 200; this.tap = false;
   }
   thing(id) { return this.ids[id] ??= new Thing(id, this); }
   guard(f, what) { try { return f(); } catch (e) { this.errors.push(`${what}: ${e.message}`); this.trace ??= e.stack; } }
@@ -101,7 +114,7 @@ export class Page {
       requestAnimationFrame: (f) => { page.frame = { at: Math.max(page.now + page.tick, 0), run: f }; return 1; }, setTimeout: (f, ms = 0) => page.later(Math.max(hidden() ? 1000 : 1, ms), f, `timer ${ms}`), clearTimeout: (id) => { page.tasks = page.tasks.filter((t) => t.n + 1 !== id); },
       fetch: (url) => new Promise((ok, no) => { page.asks?.set(url, (page.asks.get(url) ?? 0) + 1); page.later(page.files(url)?.late ?? 5, () => { let f = page.files(url); const { takes, size } = f ?? {}; f = f?.then ?? f; if (f === 'never') return; if (f === 'cut') return no(new TypeError('Failed to fetch')); ok({ ok: f !== null, status: f === null ? 404 : 200, ...page.body(url, f, takes, size) }); }, 'download ' + url); }),
       TransformStream: class { constructor(o) { Object.assign(this, o); } }, AbortController: class { signal = {}; abort() { this.signal.onabort?.(); } },
-      navigator: { vendor: '' }, createImageBitmap: bitmap, MessageChannel: class { constructor() { this.port1 = {}; this.port2 = { postMessage: (data) => page.later(0, () => this.port1.onmessage({ data }), 'a message to itself') }; } }, Worker: this.worker(bitmap), Path2D: class {}, URL: class extends URL { static createObjectURL(b) { return b; } static revokeObjectURL() {} }, AudioContext: class extends FakeAudio { constructor() { if (page.asked === 'none') throw new Error('no loudspeaker'); super(); page.audio.push(this); } resume() { return page.asked ? new Promise((ok, no) => page.asked.push({ yes: () => super.resume().then(ok), no: () => no(new Error('not now')) })) : super.resume(); } }, URLSearchParams, structuredClone, Date: class extends Date { static now() { return page.now; } },
+      navigator: { vendor: '', mediaSession: { setActionHandler(k, f) { page.keyOf[k] = f; } } }, MediaMetadata: class { constructor(o) { Object.assign(this, o); } }, createImageBitmap: bitmap, MessageChannel: class { constructor() { this.port1 = {}; this.port2 = { postMessage: (data) => page.later(0, () => this.port1.onmessage({ data }), 'a message to itself') }; } }, Worker: this.worker(bitmap), Path2D: class {}, URL: class extends URL { static createObjectURL(b) { page.held.add(b); return b; } static revokeObjectURL(b) { page.held.delete(b); } }, Audio: class extends FakePlayer { constructor(src) { super(page, src); } }, AudioContext: class extends FakeAudio { constructor() { if (page.asked === 'none') throw new Error('no loudspeaker'); super(page); page.audio.push(this); } resume() { return page.asked ? new Promise((ok, no) => page.asked.push({ yes: () => super.resume().then(ok), no: () => no(new Error('not now')) })) : super.resume(); } }, URLSearchParams, structuredClone, Date: class extends Date { static now() { return page.now; } },
       // Numbers are unpacked by the browser: what goes through it comes out later, whole, or as a fault.
       Blob: class { constructor(parts) { this.parts = parts; } stream() { return { pipeThrough: ({ how }) => ({ how, parts: this.parts }) }; } }, DecompressionStream: class { constructor(how) { this.how = how; } },
       Response: class { constructor({ how, parts, take }) { if (take) for (const k of ['blob', 'json', 'text']) this[k] = () => take(k); else this.arrayBuffer = () => new Promise((ok, no) => page.later(1, () => { try { if (how !== 'deflate') throw new TypeError(`Unsupported compression format: '${how}'`); ok(new Uint8Array(inflateSync(Buffer.concat(parts))).buffer); } catch (e) { no(e); } }, 'unpack numbers')); } },
@@ -118,17 +131,17 @@ export class Page {
   become(how) { this.helper = how; if (how === 'dead') for (const h of this.helpers) this.later(1, () => { if (!h.gone) h.onerror({}); }, 'the helper dies'); }
   async start() {
     current = this; const c = context(); for (const k of Object.keys(c)) delete c[k]; Object.assign(c, this.globals()); c.window = c; c.globalThis = c; const made = new Map();
-    const text = (p) => (p === 'museum.js' && this.museum ? `export const hall = ${JSON.stringify(this.museum.hall)}, inside = ${JSON.stringify(this.museum.inside ?? {})}, pictures = ${JSON.stringify(this.museum.pictures)};` : this.defs && /^worlds\/(?!gallery)/.test(p) ? this.defs[p.split('/')[1]] ?? (() => { throw new Error('no world ' + p); })() : source(this.dirs, p));
+    const text = (p) => (p === 'museum.js' && this.museum ? `export const hall = ${JSON.stringify(this.museum.hall)}, inside = ${JSON.stringify(this.museum.inside ?? {})}, pictures = ${JSON.stringify(this.museum.pictures)};` : p === 'music/programme.js' && this.programme ? `export const licences = { free: 'https://free' }, programme = ${JSON.stringify(this.programme)};` : this.defs && /^worlds\/(?!gallery)/.test(p) ? this.defs[p.split('/')[1]] ?? (() => { throw new Error('no world ' + p); })() : source(this.dirs, p));
     const get = (p) => { if (!made.has(p)) made.set(p, new vm.SourceTextModule(text(p), { context: c, identifier: p, importModuleDynamically: async (s) => { const m = get(path.join(path.dirname(p), s)); if (m.status === 'unlinked') await m.link(link); if (m.status === 'linked') await m.evaluate(); return m; } })); return made.get(p); }, link = (s, from) => get(path.join(path.dirname(from.identifier), s));
     const main = get('main.js'); await main.link(link); this.done = main.evaluate(); this.done.catch((e) => { this.errors.push('main.js stopped: ' + e.message); }); await settle();
     this.modules = made; this.engine = made.get('engine/scene.js').namespace; this.visitor = made.get('engine/visitor.js').namespace; this.gljs = made.get('engine/gl.js').namespace; this.quality = made.get('engine/world.js').namespace.quality; return this;
   }
   get S() { return this.visitor.S; } get scene() { return this.engine?.scene; } get worlds() { return this.scene?.worlds; } get root() { return this.scene.root; }
-  // Run the next thing the page is waiting for. False when there is nothing at all.
+  // Run the next thing the page is waiting for. asleep: nobody looks at it, and no frame comes. False when there is nothing at all.
   async step() {
     if (!this.named && this.worlds?.size) { this.named = true; for (const w of this.worlds.values()) name(w); }
     let t = null; for (const q of this.tasks) if (!t || q.at < t.at || q.at === t.at && q.n < t.n) t = q; this.steps++;
-    if (this.frame && (!t || this.frame.at < t.at)) { const f = this.frame; this.frame = null; this.now = Math.max(this.now, f.at); this.last = 'frame'; this.guard(() => f.run(this.now), 'frame'); await settle(); return true; }
+    if (this.frame && !this.asleep && (!t || this.frame.at < t.at)) { const f = this.frame; this.frame = null; this.now = Math.max(this.now, f.at); this.last = 'frame'; this.guard(() => f.run(this.now), 'frame'); await settle(); return true; }
     if (!t) return false; this.tasks.splice(this.tasks.indexOf(t), 1); this.now = Math.max(this.now, t.at); this.last = t.what; this.guard(t.run, t.what); await settle(); return true;
   }
   async until(yes, most = 20000) { const end = this.now + most; while (!yes()) { if (this.now > end || !(await this.step())) return false; } return true; }

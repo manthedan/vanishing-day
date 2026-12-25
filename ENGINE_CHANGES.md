@@ -134,3 +134,9 @@ All older than the last rewriting. Each failed in a test first.
 - **Whoever only opens the page downloads one world and not five** (12 MB, not 43): until the visitor has moved, turned the head or started a walk, `stock()` in `main.js` hangs only the picture they stand before.
 - "Varnishing the paintings" stands in the middle of the page while the first picture comes. It stood at the foot of it, and on a narrow screen behind the buttons.
 - Labels: a title that is too long for one line stands in two (it was squeezed to little more than half its width), and what is written after the gap, the way in, is all in darker ink.
+
+## Music, and sound on a phone
+- Two visitors heard nothing. An iPhone whose switch is on silent mutes a web page unless it says that it plays something to be listened to (`navigator.audioSession`): now it does. The hall was silent too, so the button seemed to do nothing: now music begins at once. The button says what a click will do (`Turn sound on`), and after a call or another app the sound comes back at the next tap.
+- Every place has a piece of music of its own, from around the painter's time: `web/music/programme.js` says which, played by whom, under which licence; `tools/music.py` makes the files; `engine/music.js` plays them. `sound.play()` wants the name of the place first. A new world needs an entry and an `.mp3`, or it has only its weather.
+- `def.sound` may have `whistle`, a number: when it goes up, a steam whistle is heard far off.
+- train: the next train comes a few seconds after the last one has gone (it took three quarters of a minute, and people thought it had left for good), whistles, and is seen from afar by its steam.

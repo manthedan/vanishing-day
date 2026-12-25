@@ -12,7 +12,7 @@ import { strokesOf, sunset } from './sunset.js';
 const { TX, WATER, RAIL, VIEW, SUNWARD } = at, SUN = [Math.sin(SUNWARD), 0, Math.cos(SUNWARD)];
 let low = false, shake = 0;                                              // whether the visitor stands below the bridge, how much it trembles
 
-const sound = { wind: .55, rain: .8, water: .5, leaves: 0 };
+const sound = { wind: .55, rain: .8, water: .5, leaves: 0, whistle: 0 };                 // whistle: how often it has been blown
 export default {
   skyish: 0, reach: 260, rings: 9, cover: 1, full: 20, lift: 0,
   files: { ground: null, sprites: 'sprites.webp', veils: 'veils.webp', engine: 'engine.webp', engineRows: 'engine.json', dusk: 'dusk.webp', tem: 'temeraire.jpg', temRows: 'temeraire.webp' },
@@ -115,20 +115,20 @@ export default {
   step(w, dt, me, calm) {
     const s = w.state, wx = s.weather; s.t += dt; s.sound = sound;
     if (me) { s.inside += dt; s.away = 0; } else { s.away += dt; if (s.away > 1 && s.phase !== 'home' && s.inside) this.reset(w); }
-    // ---- the train
+    // ---- the train. A few seconds after it has gone the next one whistles from far off, under a tall cloud of steam, and takes a quarter of a minute to come: nobody is to think that it has left for good.
     if (s.phase === 'home' && me && s.inside > .5) { s.phase = 'run'; s.v = 0; }
     if (s.phase === 'run') {
       const top = s.first ? 9.5 : 11.5; s.v = Math.min(top, s.v + dt * (s.first ? 3.4 : 9)); s.dz -= s.v * dt; const nose = HOME + s.dz; s.fire = (s.first ? ease(0, 6, -s.dz) : 1) * (.8 + .2 * Math.sin(s.t * 13) * Math.sin(s.t * 7.3));
-      s.emit = (s.emit || 0) + s.v * dt; while (s.emit > .85) { s.emit -= .85; const z = nose + .6, x = MID + TX * z, j = () => Math.random() - .5; if (z > -70 && z < 280) { const soot = Math.random() < .5 ? .55 + .4 * Math.random() : 0; wx.puff([x + j() * .2, RAIL + 4.8, z + j() * .5], [j() * 1.2 - .5, (soot ? 4.6 : 3.6) + 1.6 * j(), -s.v * .55], 1.15 + .5 * Math.random(), 7 + 2.5 * Math.random(), soot ? .5 : 1, 1.6, soot); if (Math.random() < .3) wx.puff([x + (Math.random() < .5 ? -1.5 : 1.5), RAIL + .6, z + 1], [j() * 2 - 1.2, .8, -s.v * .5], .8, 2.6, .35); if (Math.random() < .34) wx.puff([x - 1.2, RAIL + 2.6 + j(), z + 4], [-.8 + j(), 1.1 + j(), -s.v * .3], 1.3, 8 + 3 * Math.random(), .25); } }
+      s.emit = (s.emit || 0) + s.v * dt; while (s.emit > .85) { s.emit -= .85; const z = nose + .6, x = MID + TX * z, j = () => Math.random() - .5; if (z > -70 && z < 280) { const big = 1 + 2 * ease(60, 170, z), soot = Math.random() < .5 ? .55 + .4 * Math.random() : 0; wx.puff([x + j() * .2, RAIL + 4.8, z + j() * .5], [j() * 1.2 - .5, (soot ? 4.6 : 3.6) + 1.6 * j(), -s.v * .55], (1.15 + .5 * Math.random()) * big, 7 + 2.5 * Math.random(), soot ? .5 : 1, 1.6, soot); if (Math.random() < .3) wx.puff([x + (Math.random() < .5 ? -1.5 : 1.5), RAIL + .6, z + 1], [j() * 2 - 1.2, .8, -s.v * .5], .8, 2.6, .35); if (Math.random() < .34) wx.puff([x - 1.2, RAIL + 2.6 + j(), z + 4], [-.8 + j(), 1.1 + j(), -s.v * .3], 1.3, 8 + 3 * Math.random(), .25); } }
       if (nose + LENGTH < -75) { s.phase = 'gone'; s.gone = 0; s.passed++; s.first = false; }
-    } else { s.fire = 0; if (s.phase === 'gone') { s.gone += dt; if (s.gone > 26) { s.phase = 'run'; s.dz = 215; s.v = 11; } } }
+    } else { s.fire = 0; if (s.phase === 'gone') { s.gone += dt; if (s.gone > 5) { s.phase = 'run'; s.dz = 165; s.v = 11; sound.whistle++; } } }
     // Turner's own engine rolls first; it is relaid, stroke by stroke, as a thing with sides when it comes near, or when you walk round it
     if (s.first) { const nose = HOME + s.dz, off = me ? Math.hypot(me.x, me.z) / Math.max(nose, 1) : 0; s.paint = Math.min(ease(9, 19, me ? nose - me.z : 30), 1 - ease(.3, .62, off - .12)); if (!me && s.phase === 'home') s.paint = 1; } else s.paint = 0;
     wx.step(dt * calm);
     // ---- gold and white, and a trembling underfoot
     const nose = HOME + s.dz, run = s.phase === 'run'; let hit = 0, tremble = 0; if (me && run) { const lat = Math.abs(me.x - TX * me.z - MID), along = me.z - nose; hit = Math.min(1, 1.35 * Math.exp(-(((along - 6) / 9) ** 2)) * (1 - ease(6, 24, lat))); tremble = (1 - ease(6, 26, lat)) * ease(-30, -2, along) * (1 - ease(LENGTH - 5, LENGTH + 25, along)); }
     s.flash += (hit - s.flash) * (1 - Math.exp(-dt * (hit > s.flash ? 4 : .75))); shake = calm * tremble * .016 * (Math.sin(s.t * 31) + .7 * Math.sin(s.t * 47 + 1));
-    const loud = me && run ? Math.exp(-Math.abs(me.z - nose - 14) / 34) * (1 - ease(10, 70, Math.abs(me.x - MID))) : 0; sound.wind = .5 + 2.2 * loud; sound.leaves = 1.6 * loud; sound.rain = .85 * (1 - .92 * s.open); sound.water = me && me.y < -6 ? 1 : .4;
+    const loud = me && run ? Math.exp(-Math.abs(me.z - nose - 14) / 34) * (1 - ease(10, 70, Math.abs(me.x - MID))) : 0; sound.wind = .5 + 1.6 * loud; sound.leaves = 1.1 * loud; sound.rain = .85 * (1 - .92 * s.open); sound.water = me && me.y < -6 ? 1 : .4;
     // ---- wait on the bank, after it has passed, and the storm opens
     const bank = me && me.y < -7.5 && me.z < 34.5 && me.x < 0, spot = me ? Math.hypot(me.x - VIEW[0], me.z - VIEW[1]) : 99; if (bank && (s.passed || (run && nose < me.z - 30))) s.waited = Math.min(10, s.waited + dt * (spot < 14 ? 1 : .35)); else if (!bank) s.waited = Math.max(0, s.waited - dt);
     const want = s.waited > 3 ? 1 : 0; s.open = clamp(s.open + dt * (want ? 1 / 15 : bank ? 0 : -1 / 12), 0, 1); s.sunset.sail = s.open > 0 ? s.sunset.sail + dt * s.open : 0;

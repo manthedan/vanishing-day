@@ -103,6 +103,29 @@ The name is set in [Newsreader](https://fonts.google.com/specimen/Newsreader) by
 
 ## Sound
 
-In the museum, all of it is made by the page while you listen (`web/engine/sound.js`); there are no recordings.
+The weather in the museum is made by the page while you listen (`web/engine/sound.js`). The music is played by people.
+
+Its composers died more than seventy years ago, so the music itself is free. The recordings have licences of their own, and the files in `web/music/` keep them: the MIT licence of this repository does not cover them. `tools/music.py` made them from the originals: it took silence and rumble off, evened out loud and soft a little, and brought them all to one loudness. Of the kantele only the first tune is used.
+
+| File | Heard in | Music | Played by | Licence of the recording |
+|---|---|---|---|---|
+| `gallery.mp3` | the hall | Erik Satie, Gymnopédie No. 1 | [Daria Baiocchi, piano](https://commons.wikimedia.org/wiki/File:Satie_Gymnop%C3%A8die_n.1_DariaBaiocchi.wav) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| `field.mp3` | *Wheatfield with Crows* | Erik Satie, Gnossienne No. 1 | [La Pianista](https://commons.wikimedia.org/wiki/File:Satie_-_Gnossienne_1.ogg) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| `garden.mp3` | *Daubigny's Garden* | Erik Satie, Gnossienne No. 3 | [La Pianista](https://commons.wikimedia.org/wiki/File:Gnossienne_3_%28Satie%29.ogg) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| `church.mp3` | *The Church at Auvers* | Erik Satie, Gnossienne No. 2 | [La Pianista](https://commons.wikimedia.org/wiki/File:Gnossienne_2_%28Satie%29.ogg) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| `stacks.mp3` | *Wheatstacks* | Claude Debussy, Clair de lune | [Laurens Goedhart, piano](https://commons.wikimedia.org/wiki/File:Clair_de_lune_%28Claude_Debussy%29_Suite_bergamasque.ogg) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| `harbour.mp3` | *The Harbor at Lorient* | Claude Debussy, Arabesque No. 1 | [Patrizia Prati, piano](https://commons.wikimedia.org/wiki/File:Claude_Debussy_-_Premi%C3%A8re_Arabesque_-_Patrizia_Prati.ogg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| `jatte.mp3` | *A Sunday on La Grande Jatte* | Erik Satie, Gymnopédie No. 3 | [Michael Laucke, guitar](https://commons.wikimedia.org/wiki/File:Satie_Gymnopedie_No_3_performed_by_Michael_Laucke.flac) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| `victoire.mp3` | *Mont Sainte-Victoire* | Maurice Ravel, Pavane pour une infante défunte | [Thérèse Dussaut, piano](https://commons.wikimedia.org/wiki/File:Maurice_Ravel_-_Th%C3%A9r%C3%A8se_Dussaut_-_Pavane_pour_une_infante_d%C3%A9funte.ogg) | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) |
+| `train.mp3` | *Rain, Steam and Speed* | Frédéric Chopin, Nocturne in F minor | [Luke Faulkner, piano, for Musopen](https://archive.org/details/musopen-chopin) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `rocket.mp3` | *The Falling Rocket* | Frédéric Chopin, Nocturne in C-sharp minor | [a pianist of Musopen’s](https://archive.org/details/musopen-chopin) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `shower.mp3` | *Sudden Shower over Shin-Ōhashi Bridge and Atake* | Frédéric Chopin, Prelude in D-flat, the “Raindrop” | [a pianist of Musopen’s](https://archive.org/details/musopen-chopin) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `ejiri.mp3` | *Ejiri in Suruga Province* | Erik Satie, Gnossienne No. 5 | [La Pianista](https://commons.wikimedia.org/wiki/File:Gnossienne_5_%28Satie%29.ogg) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| `birches.mp3` | *Birch Forest* | Franz Schubert, Andante from the Sonata in A, D. 664 | [Paul Pitman, piano, for Musopen](https://archive.org/details/MusopenCollectionAsFlac) | [public domain](https://creativecommons.org/publicdomain/mark/1.0/) |
+| `keitele.mp3` | *Lake Keitele* | From Finland, Vaka vanha Väinämöinen | [Olli Niemitalo, on a home-made kantele](https://commons.wikimedia.org/wiki/File:DIY_kantele_sample_raw.ogg) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `jungle.mp3` | *Surprised!* | Erik Satie, Gnossienne No. 4 | [La Pianista](https://commons.wikimedia.org/wiki/File:Gnossienne_4_%28Satie%29.ogg) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| `winter.mp3` | *Winter Night in the Mountains* | Edvard Grieg, Folk Song, from the Lyric Pieces | [Constantin Stephan, piano](https://commons.wikimedia.org/wiki/File:Grieg,_Folkevise_Op_12_No_5.ogg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| `murnau.mp3` | *Murnau* | Alexander Scriabin, Prelude in E minor, Op. 11 No. 4 | [Sarefo, on a sampled piano](https://commons.wikimedia.org/wiki/File:Scriabin.11.04.sarefo.ogg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| `sun.mp3` | *The Sun* | Edvard Grieg, Morning, from Peer Gynt | [the Czech National Symphony Orchestra, for Musopen](https://archive.org/details/MusopenCollectionAsFlac) | [public domain](https://creativecommons.org/publicdomain/mark/1.0/) |
 
 The [trailer](https://vanishingday.pages.dev/trailer/) has music: Maurice Ravel, *String Quartet in F*, second movement (1903), played by The United States Army Band, shortened. Recording: [Ravel - String Quartet, mvt 2 - US Army Band](https://commons.wikimedia.org/wiki/File:Ravel_-_String_Quartet,_mvt_2_-_US_Army_Band.ogg), public domain, as is the music (Ravel died in 1937). Under it lies the museum's own weather.
