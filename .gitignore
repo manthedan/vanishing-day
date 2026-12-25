@@ -7,3 +7,4 @@ __pycache__/
 !web/trailer/trailer.mp4
 .venv/
 .wrangler/
+music/source/

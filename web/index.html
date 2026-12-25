@@ -30,6 +30,8 @@
 <link rel="modulepreload" href="engine/frame.js">
 <link rel="modulepreload" href="engine/visitor.js">
 <link rel="modulepreload" href="engine/sound.js">
+<link rel="modulepreload" href="engine/music.js">
+<link rel="modulepreload" href="music/programme.js">
 <link rel="modulepreload" href="worlds/gallery/world.js">
 <link rel="modulepreload" href="brand/word.js">
 <link rel="modulepreload" href="museum.js">
@@ -66,6 +68,7 @@ button:focus-visible { outline: 3px solid var(--wheat); outline-offset: 2px; }
 #view { transition: filter .24s, opacity .24s; } #view.blink { opacity: 0; }
 #where { margin: 0 0 0 auto; padding: 9px 14px; background: var(--shade); border-radius: 3px; font-style: italic; pointer-events: none; }
 #where:empty { display: none; }
+#tune { position: fixed; left: 16px; top: 16px; max-width: calc(100vw - 32px); margin: 0; padding: 9px 14px; background: var(--shade); border-radius: 3px; font-style: italic; pointer-events: none; opacity: 0; transition: opacity 1.5s; } #tune.on { opacity: 1; }
 dialog { width: min(1080px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 24px; overflow: auto; color: #2a261f; background: #f6f3ec; border: 0; border-radius: 4px; }
 dialog::backdrop { background: rgba(22, 22, 30, .6); }
 dialog h2 { margin: 0; font-weight: 600; font-size: 26px; }
@@ -74,7 +77,7 @@ dialog h2 { margin: 0; font-weight: 600; font-size: 26px; }
 #pictures button { display: flex; flex-direction: column; justify-content: flex-start; text-align: left; padding: 0; color: inherit; background: none; border: 0; border-radius: 2px; }
 #pictures img { width: 100%; height: 150px; object-fit: contain; object-position: 0 100%; margin-bottom: 8px; } #pictures button:hover span { text-decoration: underline; }
 #pictures span { font-style: italic; } #pictures small { color: #6a6256; font-size: 14px; } dialog button:focus-visible { outline-color: #8a5a10; }
-#shut { color: #2a261f; background: none; border-color: #b9b1a0; } #shut:hover { border-color: #2a261f; } #about { margin: 28px 0 0; max-width: 68ch; font-size: 15px; color: #4d463b; } #about a { color: inherit; } details { margin: 12px 0 0; font-size: 13px; color: #6a6256; } summary { cursor: pointer; padding: 6px 0; } #credits p { margin: 8px 0 0; max-width: 90ch; }
+#shut { color: #2a261f; background: none; border-color: #b9b1a0; } #shut:hover { border-color: #2a261f; } #about { margin: 28px 0 0; max-width: 68ch; font-size: 15px; color: #4d463b; } #about a, #tunes a { color: inherit; } details { margin: 12px 0 0; font-size: 13px; color: #6a6256; } summary { cursor: pointer; padding: 6px 0; } #credits p, #tunes p { margin: 8px 0 0; max-width: 90ch; }
 @media (max-width: 720px) { #where { display: none; } #pictures { grid-template-columns: repeat(2, 1fr); gap: 18px 14px; } #pictures img { height: 110px; } }
 /* For a thumb: forward above, backward below, always in the same place, clear of the two rows of buttons under them. */
 #thumb { display: none; position: fixed; right: 18px; bottom: 124px; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
@@ -98,12 +101,13 @@ dialog h2 { margin: 0; font-weight: 600; font-size: 26px; }
   <button id="walk" type="button">Walk me in</button>
   <button id="back" type="button">Back to the gallery</button>
   <button id="list" type="button">Paintings</button>
-  <button id="sound" type="button" aria-pressed="false">Sound off</button>
+  <button id="sound" type="button">Turn sound on</button>
   <p class="hint out">Or walk yourself: click the picture to look around, W A S D to move.</p>
   <p class="hint in">Click to look around, W A S D to walk, Shift to hurry. The way out is back through the frame.</p>
   <p class="hint touch">Drag to look around.</p>
   <p id="where" aria-live="polite"></p>
 </div>
+<p id="tune" role="status"></p>
 <div id="thumb">
   <span id="faster" hidden>Slide up to hurry</span>
   <button id="hold" type="button">Hold to walk</button>
@@ -114,6 +118,7 @@ dialog h2 { margin: 0; font-weight: 600; font-size: 26px; }
   <div id="pictures"></div>
   <p id="about"><b>Vanishing Day</b> is Varnishing Day with the r gone in. That was the last day before an exhibition opened, when the painters came to varnish their pictures on the wall, and some of them went on painting. Every world here is built from the brushstrokes of its painting. <a href="https://github.com/manthedan/vanishing-day" target="_blank" rel="noopener">See how, and take the code</a>.</p>
   <details><summary>Where the pictures come from</summary><div id="credits"></div></details>
+  <details><summary>Where the music comes from</summary><div id="tunes"></div></details>
 </dialog>
 <p id="loading">Va<s>r</s>nishing the paintings <i><b id="bar"></b></i></p>
 <div id="note" role="alert" hidden></div>

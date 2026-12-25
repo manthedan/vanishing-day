@@ -97,7 +97,8 @@ export default {                         // frame and about are in museum.js
   setup(w) {}, step(w, dt, me, calm) {}, reset(w) {},   // w.state is yours; me = { x, y, z, right } or null when nobody is inside
   enter() {}, free(w) {},                // optional: the moment a visitor steps over the frame; when the world's memory is given back
   programs: (D, def, sh, R) => ({ name: [vertex, fragment] }), build(w, tools) {}, draw(w, V) {}, late(w, V) {}, uniforms: (w, V) => ({ uMine: 1 }),
-  sound: { wind: 1, leaves: 0, rain: 0, water: 0 }, light: [1, 1, 1],   // light: colour of daylight on frames standing in this world
+  sound: { wind: 1, leaves: 0, rain: 0, water: 0 },   // the weather, made of noise. whistle: how often a steam whistle has been blown; count it up and it is heard (train)
+  light: [1, 1, 1],   // light: colour of daylight on frames standing in this world
   tour: [[seconds, x, z, yaw, pitch], …],
 };
 ```
@@ -151,6 +152,20 @@ stateDiagram-v2
     asked --> on: yes
     asked --> off: click, or no
     on --> off: click
+```
+
+The page out of sight, or a call, only holds it up: it stays `on`, and goes on when the page is seen again or at the next tap.
+
+The music beside it (`piece` and `#gone` in music.js; which piece belongs where stands in `music/programme.js`, and `tools/music.py` makes the files). It goes on the loudspeaker's own clock, which stands still while the sound is off:
+
+```mermaid
+stateDiagram-v2
+    [*] --> quiet
+    quiet --> playing: its time has come, and the file is here
+    playing --> fading: you are somewhere else
+    fading --> playing: you are back within 3 s
+    fading --> quiet: 3 s later. Its time comes 8 s after you came
+    playing --> quiet: it has ended, or can't be played. Its time comes a minute later
 ```
 
 The cat in the garden (`does` in cat.js). On its way home, or not, goes with all three:

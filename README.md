@@ -2,7 +2,7 @@
 
 [![A wheatfield under a dark blue sky, all in thick brushstrokes. Through a picture frame that stands in the wheat you see a museum hall. The r of Varnishing Day has left the title and stands in the field.](web/brand/card.jpg)](https://vanishingday.pages.dev)
 
-**[vanishingday.pages.dev](https://vanishingday.pages.dev)**: a museum in the browser where every painting is a way in. Walk up to a picture and it opens into depth. Step over the frame and you stand inside, and can go anywhere, look back at the hall you came from, and see what the painter never showed.
+**[vanishingday.pages.dev](https://vanishingday.pages.dev)**: a museum in the browser where every painting is a way in. Walk up to a picture and it opens into depth. Step over the frame and you stand inside, and can go anywhere, look back at the hall you came from, and see what the painter never showed. Turn the sound on: every world has its own weather, and its own piece of music from around the painter's time.
 
 Varnishing Day was the last day before an exhibition opened. The painters came in to varnish their pictures on the wall, and some of them went on painting. Here the r has already gone in.
 
@@ -67,4 +67,4 @@ One person with a wish, and Claude Code, Anthropic's coding agent: it wrote the 
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE), and so is whatever is ours in the strokes cut from the scans. The paintings are in the public domain and belong to everybody. [CREDITS.md](CREDITS.md) lists every scan, and the one photograph with a licence of its own.
+The code is under the [MIT licence](LICENSE), and so is whatever is ours in the strokes cut from the scans. The paintings are in the public domain and belong to everybody. The recordings in `web/music/` have licences of their own, most of them CC BY-SA. [CREDITS.md](CREDITS.md) lists every scan and every recording.

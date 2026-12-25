@@ -12,7 +12,7 @@ import { parseArgs } from 'node:util';
 import { run } from './pool.mjs';
 import { pack } from './toys.mjs';
 
-const HERE = import.meta.dirname, ROOT = path.join(HERE, '../..'), WORLD = 'engine/world.js', SCENE = 'engine/scene.js', VISITOR = 'engine/visitor.js', GL = 'engine/gl.js', MAIN = 'main.js';
+const HERE = import.meta.dirname, ROOT = path.join(HERE, '../..'), WORLD = 'engine/world.js', SCENE = 'engine/scene.js', VISITOR = 'engine/visitor.js', GL = 'engine/gl.js', SOUND = 'engine/sound.js', MUSIC = 'engine/music.js', MAIN = 'main.js';
 // Numbers in the first bytes of a picture.
 const taller = (more) => (b) => { b.writeUInt32LE(b.readUInt32LE(21) + (more << 14), 21); return b; }, json = (f) => (b) => { const s = JSON.parse(b); f(s); return Buffer.from(JSON.stringify(s)); };
 // [family, the law, what is taken out: [file, text, what stands there instead] or [file, bytes => bytes], ..., where the page has to look (world, case)]
@@ -54,7 +54,7 @@ export const WITNESSES = [
   ['desk', 'a guided walk never jumps', [MAIN, 'const before = (w, back = 4.1) => { stopTour();', 'const before = (w, back = 4.1) => {']],
   ['desk', 'the page shows whether a walk is on', [VISITOR, 'S.yaw = turned(S.yaw); on.tour(null); }', 'S.yaw = turned(S.yaw); }']],
   ['desk', 'you get where you chose to go', [MAIN, "$('plan').close(); blink(() => before(w)); }", "$('plan').close(); blink(() => before(outer(w))); }"]],
-  ['desk', 'sound that is off cannot be heard', [MAIN, "setAttribute('aria-pressed', x); listen(); }", "setAttribute('aria-pressed', x); }"]],
+  ['desk', 'sound that is off cannot be heard', [MAIN, "'Turn sound on'; listen(); }", "'Turn sound on'; }"]],
   ['desk', 'sound that is on is as loud as the place you are in', [MAIN, 'stock(); caption(); listen(); }', 'stock(); caption(); }']],
   ['desk', 'after a guided walk you stand where it left you', [VISITOR, 'S.vx = S.vz = 0; S.tour = {', 'S.tour = {']],
   ['desk', 'every guided walk comes to an end', [VISITOR, 'if (held && next.failed) return stopTour();', '']],
@@ -143,8 +143,22 @@ export const WITNESSES = [
   ['stories', 'every visit has its sheets', ['worlds/ejiri/world.js', 'else { s.land = null; s.T', 'else { s.T'], 'ejiri', { story: 'every visit has its sheets', seed: 1 }],
   ['stories', 'what lies on the ground stays there', ['worlds/ejiri/world.js', 's.land === null && T > 2', '!(s.land >= 0) && T > 2'], 'ejiri', { story: 'what lies on the ground stays there', seed: 1 }],
   ['stories', 'the rower is put back whole', ['worlds/keitele/world.js', 's.solid = 1; s.hide = 0;', 's.solid = 1;'], 'keitele', { story: 'the rower is put back whole', seed: 1 }],
-  ['sound', 'the last click counts', ['engine/sound.js', "await ask; if (this.is === ask) this.is = 'on';", "await ask; this.is = 'on';"]],
-  ['sound', 'the button says what you hear', ['engine/sound.js', "if (this.is === ask) { this.is = 'off'; throw e; }", 'throw e;'], ['engine/sound.js', "if (this.is !== 'off') { this.is = 'off'; return false; }", "if (this.is === 'on') { this.is = 'off'; return true; }"]],
+  ['sound', 'the last click counts', [SOUND, "await ask; if (this.is === ask) this.is = 'on';", "await ask; this.is = 'on';"]],
+  ['sound', 'the button says what a click will do', [SOUND, "if (this.is === ask) { this.is = 'off'; throw e; }", 'throw e;'], [SOUND, "if (this.is !== 'off') { this.is = 'off'; setTimeout(() => { if (this.is === 'off') this.#rest(); }, 900); return false; }", "if (this.is === 'on') { this.is = 'off'; return true; }"]],
+  ['music', 'every place has its music', [SOUND, 'this.music.wake(true); ', '']],
+  ['music', 'every place has its music', [MUSIC, 'setTimeout(() => f.delete(n), 20000);', '']],
+  ['music', 'music belongs to its place', [MUSIC, 'if (t >= this.#gone) this.#leave(); ', '']],
+  ['music', 'music belongs to its place', [MUSIC, 'get heard() { return !!this.piece && !this.#gone; }', 'get heard() { return !!this.piece; }']],
+  ['music', 'whoever comes back hears it go on', [MUSIC, 'if (at) el.currentTime = at; ', '']],
+  ['music', 'after its end there is quiet', [MUSIC, 'A.currentTime + AGAIN', 'A.currentTime']],
+  ['music', 'the page says what begins to play', [MUSIC, 'this.began(p); ', '']],
+  ['music', 'the weather makes room for the music', [SOUND, '(this.music.heard ? .5 : 1)', '1']],
+  ['music', 'only the last few pieces are kept', [MUSIC, 'URL.revokeObjectURL(f.get(k)); ', '']],
+  ['music', 'one loudspeaker and one player do', [SOUND, 'if (!this.#a) {\n', 'if (true) {\n']],
+  ['music', 'off is off for the music too', [SOUND, "setTimeout(() => { if (this.is === 'off') this.#rest(); }, 900); ", '']],
+  ['music', 'nothing is played to a page nobody sees', [SOUND, 'if (document.hidden) return this.#rest(); ', '']],
+  ['files', 'every place has its music', ['music/programme.js', '\n  murnau: {', '\n  munch: {']],
+  ['stories', 'the next train is never far', ['worlds/train/world.js', 's.gone > 5)', 's.gone > 26)'], 'train', { story: 'the next train is never far', seed: 1 }],
   ['card', 'the last word counts', [WORLD, 'if (this.card.done === me.done) this.card = end;', 'this.card = end;']],
   ['card', 'what is under way comes to an end', [WORLD, 'if (this.card.done === me.done) this.card = end;', 'if (this.card === me) this.card = end;']],
   ['card', 'a world that is not ready holds nothing on the card', [WORLD, 'jobs[k].drop(); this.#clear(); }', 'jobs[k].drop(); }']],

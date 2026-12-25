@@ -11,7 +11,7 @@ async function sheet() {
 export default {
   once: true,
   says: 'on every touch screen the buttons are whole, large enough for a finger and clear of each other, and the ones for walking stay where they are',
-  cases: () => SIZES.flatMap(([w, h]) => FONTS.flatMap((_, font) => ['Sound off', 'Sound unavailable'].map((sound) => ({ w, h, font, sound })))),
+  cases: () => SIZES.flatMap(([w, h]) => FONTS.flatMap((_, font) => ['Turn sound off', 'Sound unavailable'].map((sound) => ({ w, h, font, sound })))),
   async check(_, { w, h, font, sound }) {
     const f = await sheet(), d = f.contentDocument, $ = (id) => d.getElementById(id), wrong = [], stood = {}; f.style.width = w + 'px'; f.style.height = h + 'px'; d.body.style.fontFamily = FONTS[font]; $('sound').textContent = sound; $('loading').hidden = true; $('faster').hidden = false; $('where').textContent = LONG;
     for (const where of ['', 'away']) {
