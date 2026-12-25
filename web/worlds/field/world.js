@@ -9,7 +9,7 @@ const height = (x, z) => { const r = Math.hypot(x, z); return 3 * ease(26, 96, r
 export default {
   whole: true,          // painting.jpg has had things lifted out of it, so across the hall show flat.jpg
   files: { sprites: 'sprites.webp' },
-  height, lift: .5, sound: { wind: 1 }, light: [1, .98, .94],
+  height, lift: .5, rings: 8, reach: 170, sound: { wind: 1 }, light: [1, .98, .94],   // from the end of the path the slope behind the frame is 170 m away: it has to be there, and painted
   terrain: `float r = length(p); return 3. * smoothstep(0., 1., (r - 26.) / 70.) + .55 * clamp((r - 14.) / 30., 0., 1.) * sin(p.x * .09 + 1.3) * sin(p.y * .07 + .4);`,
   tone: map + `vec3 tone(vec3 X) {
     vec2 m = mapAt(X.xz); float sd = all(greaterThan(m, vec2(.01))) && all(lessThan(m, vec2(.99))) ? texture(uGround, vec2(m.x, m.y * .5)).r * 8. - 4. : 4.;

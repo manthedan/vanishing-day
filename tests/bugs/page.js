@@ -11,7 +11,7 @@
 //   cards    true for what must also hold on another graphics card: it runs once more on the imitation in othercard.js
 import { p, S, root, rand, seedOf, fresh, around, keep, say, probe } from './kit.js';
 
-export const FAMILIES = ['labels', 'files', 'hall', 'crossing', 'edge', 'far', 'behind', 'close', 'still', 'ways', 'tours', 'lives', 'memory', 'visit', 'loading', 'phone', 'limits'];
+export const FAMILIES = ['labels', 'files', 'hall', 'crossing', 'edge', 'far', 'bare', 'behind', 'close', 'still', 'ways', 'tours', 'lives', 'memory', 'visit', 'loading', 'phone', 'limits'];
 const family = async (n, from = './families/') => ({ name: n, ...(await import(`${from}${n}.js`)).default });
 
 const key = (c) => JSON.stringify(Object.entries(c).filter(([, v]) => v !== 0).sort());

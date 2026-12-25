@@ -1,6 +1,6 @@
 # Every past bug, for every world
 
-Twenty-two bugs were found in this museum by walking through it. Each stood in one or two worlds, but nearly all of them could have stood in any. So none of them is replayed here: each is turned into something that must hold for **all seventeen worlds**, and for every world that is added to `web/museum.js` later.
+Twenty-three bugs were found in this museum by walking through it. Each stood in one or two worlds, but nearly all of them could have stood in any. So none of them is replayed here: each is turned into something that must hold for **all seventeen worlds**, and for every world that is added to `web/museum.js` later.
 
 ```
 node tests/bugs/run.mjs                        everything, about three minutes
@@ -22,6 +22,7 @@ It needs node, `agent-browser` and a graphics card, and nothing has to be runnin
 | `crossing` | the last picture outside the frame and the first inside are the same | 2, 3, 6 | the train that is there only once you are inside |
 | `edge` | the edge of the canvas never shows, walking up to the frame and just inside | 3, 6 | jatte's dots held back 34 pixels outside the canvas; rocket's old fade |
 | `far` | nothing far away ends in a long straight step of colour | 4 | shower's water without its fade |
+| `bare` | the ground has brush marks as far as you can see, also from the far end of a walk and looking back | 23 | the wheatfield without its `rings: 8, reach: 170` |
 | `behind` | what stands behind a thing keeps its own colour, and the thing isn't painted there a second time | 5, 7 | harbour's bank coloured from her dress; ejiri's tree left in the flat picture |
 | `close` | brush marks that face you stay small however near you come; what is only painted for further off keeps you off | 14, 15 | no limit on their length in shaders.js; stacks that let you up to .2 m |
 | `still` | turning the head by a hair makes nothing flicker, at ten stops of each walk as well, **on two cards** | 18, 19, 20 | jatte's `flat` taken out; the whole of a1566e4 |
