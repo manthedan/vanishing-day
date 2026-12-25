@@ -6,7 +6,9 @@
 
 Varnishing Day was the last day before an exhibition opened. The painters came in to varnish their pictures on the wall, and some of them went on painting. Here the r has already gone in.
 
-![Walking up to Van Gogh's Wheatfield with Crows, over the frame and into the wheat](docs/walk-in.webp)
+[![A few seconds of the trailer: pictures on a museum wall, one after the other, then over the frame of Van Gogh's Wheatfield with Crows and into the wheat, and on through other paintings](docs/trailer.webp)](https://vanishingday.pages.dev/trailer/)
+
+**[Watch the trailer](https://vanishingday.pages.dev/trailer/)**: one minute, with music.
 
 ## Seventeen worlds
 

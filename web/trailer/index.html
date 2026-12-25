@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The trailer · Vanishing Day</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="One minute in a museum where every painting is a way in.">
+<link rel="icon" href="/brand/icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#cfcac0">
+<meta property="og:type" content="video.other">
+<meta property="og:site_name" content="Vanishing Day">
+<meta property="og:title" content="Vanishing Day: the trailer">
+<meta property="og:description" content="Seventeen paintings. You can walk into every one.">
+<meta property="og:url" content="https://vanishingday.pages.dev/trailer/">
+<meta property="og:image" content="https://vanishingday.pages.dev/trailer/poster.jpg">
+<meta property="og:image:width" content="1920">
+<meta property="og:image:height" content="1080">
+<meta property="og:video" content="https://vanishingday.pages.dev/trailer/trailer.mp4">
+<meta property="og:video:type" content="video/mp4">
+<meta property="og:video:width" content="1920">
+<meta property="og:video:height" content="1080">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+* { box-sizing: border-box; }
+body { min-height: 100vh; min-height: 100dvh; margin: 0; padding: 20px 16px; display: grid; place-content: center; justify-items: center; text-align: center; background: linear-gradient(#cfcac0 82%, #a99c86 82%); color: #2a261f; font: 17px/1.5 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
+video { display: block; width: min(1280px, calc(100vw - 32px), calc((100vh - 220px) * 16 / 9)); height: auto; min-width: min(340px, calc(100vw - 32px)); aspect-ratio: 16 / 9; background: #1b2f6b; border: clamp(7px, 1.2vw, 16px) solid #54391f; box-shadow: 0 10px 26px rgba(42, 38, 31, .4); box-sizing: content-box; margin: 0 calc(-1 * clamp(7px, 1.2vw, 16px)); }
+video:focus-visible, a:focus-visible { outline: 3px solid #16203c; outline-offset: 2px; }
+p { margin: 14px 0 0; font-size: 15px; } #say:empty { display: none; } .in { display: inline-block; margin: 18px 0 0; padding: 10px 18px; color: #16203c; background: #f0d43a; border-radius: 3px; font-weight: 600; text-decoration: none; } .in:hover { background: #ffe75e; } p a { color: inherit; }
+</style>
+</head>
+<body>
+<video controls playsinline preload="metadata" poster="poster.jpg" width="1280" height="720" aria-label="The trailer of Vanishing Day, one minute long, with music">
+<a href="trailer.mp4">The trailer, as a file</a></video>
+<a class="in" href="/">Walk in</a>
+<p id="say" role="status"></p>
+<p>Music: Maurice Ravel, <cite>String Quartet in F</cite>, second movement (1903), played by <a href="https://commons.wikimedia.org/wiki/File:Ravel_-_String_Quartet,_mvt_2_-_US_Army_Band.ogg">The United States Army Band</a>.</p>
+<script type="module">
+// Safari only plays a film that it can ask for in pieces, and this host sends files whole. So Safari gets it whole, and so does any browser that gives up on the first try.
+const film = document.querySelector('video'), say = document.getElementById('say'), url = 'trailer.mp4', apple = /^((?!chrome|chromium|crios|android|firefox).)*safari/i.test(navigator.userAgent) || /iPhone|iPad|iPod/.test(navigator.userAgent); let whole = false;
+async function fetchWhole() {
+  if (whole) return; whole = true; say.textContent = 'The film is on its way…';
+  try { const r = await fetch(url); if (!r.ok) throw new Error(r.status); film.src = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'video/mp4' })); say.textContent = ''; }
+  catch { whole = false; say.innerHTML = 'The film did not arrive. <a href="">Try again</a>'; }
+}
+film.addEventListener('error', () => { if (!whole) fetchWhole(); else say.textContent = 'This browser cannot play the film.'; });
+if (apple) fetchWhole(); else film.src = url;
+</script>
+</body>
+</html>

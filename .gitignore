@@ -4,5 +4,6 @@ paintings/*/look/
 media/
 __pycache__/
 *.mp4
+!web/trailer/trailer.mp4
 .venv/
 .wrangler/

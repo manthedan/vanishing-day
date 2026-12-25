@@ -99,8 +99,10 @@ The file names are those in `paintings/<world>/source/`, which is not kept in th
 
 ## Letters
 
-The name is set in [Newsreader](https://fonts.google.com/specimen/Newsreader) by Production Type, under the SIL Open Font License. Only the outlines of its letters are used.
+The name is set in [Newsreader](https://fonts.google.com/specimen/Newsreader) by Production Type, under the SIL Open Font License. Only the outlines of its letters are used, and pictures of them in the trailer.
 
 ## Sound
 
-All of it is made by the page while you listen (`web/engine/sound.js`); there are no recordings.
+In the museum, all of it is made by the page while you listen (`web/engine/sound.js`); there are no recordings.
+
+The [trailer](https://vanishingday.pages.dev/trailer/) has music: Maurice Ravel, *String Quartet in F*, second movement (1903), played by The United States Army Band, shortened. Recording: [Ravel - String Quartet, mvt 2 - US Army Band](https://commons.wikimedia.org/wiki/File:Ravel_-_String_Quartet,_mvt_2_-_US_Army_Band.ogg), public domain, as is the music (Ravel died in 1937). Under it lies the museum's own weather.
