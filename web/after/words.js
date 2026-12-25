@@ -85,7 +85,7 @@ export const SAID = {
   leap: 'It heard you.', road: 'The road carries you.', sink: 'You were beside the moon. The sea puts you back.', far: 'The road goes on to the moon, and there is nothing on it. The boat lies over there.',
   slides: 'It is not right yet. It slides off, all of it, without a sound.', grey: 'Nine touches. It is a sea, or a wall, or fog. There is nothing wrong with it, and nothing in it.', gun: 'He has been here, and fired a gun.',
   inside: 'It is a quarter to seven. Nobody looks round.', perch: 'It has gone over to the next frame.', caught: 'There is a weight on your shoulder. You have the r.', carry: 'You are carrying the r.',
-  nogap: 'There is a gap here, and you have nothing that would fit.', wheat: 'All the paths stop here.', shutPicture: 'It is varnished. You can see your own face in it.', wipe: 'You take the r down again. The varnish goes soft.',
+  nogap: 'There is a gap here, and you have nothing that would fit.', wheat: 'All the paths stop here.', shutPicture: 'It is varnished. You can see your own face in it.', wipe: 'You take the r down again. The varnish goes soft.', glove: 'You take the r down again. Somebody comes back in: they have forgotten a glove. Then somebody else.',
   painter: ['He doesn’t look round. He is nearly done.', 'She has been nearly done for a hundred years.', '“Another hour,” says somebody, not to you.', 'The paint is wet. It has always been wet.', 'He steps back, looks, and goes on.'],
 };
 export const RED_WORDS = ['NOT YET', 'ANOTHER HOUR', 'IT IS NOT FINISHED', 'OR LET IT GO'];
@@ -95,3 +95,4 @@ export const ENDINGS = {
   free: { title: 'The r is on its way', text: ['You hold it up over the wheat, and it remembers how that goes.', 'The word stays as it is. It is still today: in there the light holds, somebody is mixing a grey, and it is a quarter to seven, and it will be.', 'He has hung his keys on the hook beside the coats. He is learning to live with a foot in the door.'], after: 'Nothing is over. It is still Varnishing Day.' },
 };
 export const MADE = { who: 'Fifteen painters', title: 'Varnishing Day', when: 'One evening', lines: ['Mixed hands, on a canvas that nobody had sent in.', 'Unvarnished.', '', 'It was finished when they stopped.'] };
+export const STILL = { when: 'Since this evening', lines: ['Mixed hands, on a canvas that nobody had sent in.', 'Unvarnished.', '', 'They are at it again.'] };

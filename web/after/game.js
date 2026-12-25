@@ -6,7 +6,7 @@ import { calm } from '../engine/world.js';
 import { scene } from '../engine/scene.js';
 import { S, on, stopTour } from '../engine/visitor.js';
 import * as things from './things.js';
-import { TOUCHES, ORDER, SAID, LABELS, NOTHING, MADE, ENDINGS } from './words.js';
+import { TOUCHES, ORDER, SAID, LABELS, NOTHING, MADE, STILL, ENDINGS } from './words.js';
 import { puzzles } from './puzzles.js';
 import { hall } from './hall.js';
 import { Last } from './last.js';
@@ -48,9 +48,11 @@ export class Game {
     const { save: s, root, blank } = this, made = s.ends.includes('theirs'), night = s.night, extra = night || made, order = this.hung.filter((w) => w !== blank && this.W.has(w.name)); this.hours = night ? 'night' : 'day';
     if (extra) { const at = root.hung.includes(blank) ? -1 : order.length - 1; if (at >= 0) { order.splice(at, 0, blank); this.W.set(blank.name, blank); blank.hang(); root.hang(order); root.again(); } }
     else if (root.hung.includes(blank)) { this.W.delete(blank.name); blank.free(); root.hang(order); root.again(); }
-    blank.def.about = made ? MADE : NOTHING; root.night = night && !s.shut ? 1 : 0; root.def = night && !s.shut ? { light: [.40, .42, .55] } : {}; scene.shut = s.shut; const words = night && !s.shut ? LABELS : {}; root.relabel({ words, letter: s.letter === 'wheat' && !night && !this.met, whole: s.shut });
-    document.body.classList.toggle('after', night); this.open.hidden = !night || !s.book; this.lights(); blank.paint(); this.live.clear(); this.offers = []; this.tray.hidden = true;
+    blank.def.about = s.letter === 'theirs' ? MADE : made ? { ...MADE, ...STILL } : NOTHING; root.night = night && !s.shut ? 1 : 0; root.def = night && !s.shut ? { light: [.40, .42, .55] } : {}; scene.shut = s.shut; const words = night && !s.shut ? LABELS : {}; root.relabel({ words, letter: s.letter === 'wheat' && !night && !this.met, whole: s.shut });
+    document.body.classList.toggle('after', night); this.open.hidden = !night || !s.book; this.lights(); blank.paint(); for (const w of [...this.live.keys()]) this.drop(w); this.offers = []; this.tray.hidden = true;
   }
+  // What was put into a world, taken out again, with what it has on the graphics card.
+  drop(w) { this.live.get(w)?.free?.(); this.live.delete(w); }
   // In the list of paintings: the switch between the two museums. Nobody sees it before they have found the other one.
   lights() { const { night, letter } = this.save; this.again.hidden = !night && letter === 'wheat'; this.again.replaceChildren(night ? 'It is after hours. ' : 'It was after hours in here. ', el('button', { type: 'button', textContent: night ? 'Open the museum again' : 'Put the lamps out again', onclick: () => { document.getElementById('plan').close(); if (night) this.day(); else this.blink(() => { this.save.night = true; this.put(); this.before(this.hung[0]); this.dress(); }); } })); }
   night() { if (this.save.night) return; this.save.night = true; this.put(); this.dress(); }
@@ -62,15 +64,15 @@ export class Game {
     this.fade.replaceChildren(el('div', {}, el('h2', { textContent: title }), ...text.map((t) => el('p', { textContent: t })), el('button', { type: 'button', textContent: 'Go on', onclick: () => { this.fade.classList.remove('on'); setTimeout(() => { this.fade.hidden = true; }, 900); this.say(ENDINGS[what].after, 9000); } }))); this.fade.hidden = false; requestAnimationFrame(() => this.fade.classList.add('on'));
     this.chime(5, what === 'ours' ? 196 : 294); this.ending = setTimeout(() => { this.before(what === 'theirs' ? this.blank : this.hung[0]); this.dress(); this.fade.querySelector('button').focus(); }, 1500);
   }
-  // Take the letter down from our wall again, or start for it once more.
-  undo() { const s = this.save; s.shut = false; s.night = true; s.letter = 'mine'; this.put(); this.dress(); this.say(SAID.wipe); this.thud(); }
+  // Take the letter down again, from our wall or from theirs: then nothing is over yet.
+  undo(line = SAID.wipe) { const s = this.save; s.shut = false; s.night = true; s.letter = 'mine'; this.put(); this.dress(); this.say(line, 7000); this.thud(); }
 
   // ---------- where the visitor is ----------
-  cross(w, from) { if (w.name === 'field' && from === this.root && !this.met) { this.met = true; if (this.save.letter === 'wheat') this.root.relabel({ letter: false }); } this.live.get(from)?.leave?.(); if (w === this.root) this.live.delete(w); this.thing(w)?.enter?.(); this.offers = this.offers.filter((o) => o.w === w || o.keep); this.tray.hidden = true; if (this.save.night) this.put(); }
+  cross(w, from) { if (w.name === 'field' && from === this.root && !this.met) { this.met = true; if (this.save.letter === 'wheat') this.root.relabel({ letter: false }); } this.live.get(from)?.leave?.(); if (w === this.root) this.drop(w); this.thing(w)?.enter?.(); this.tray.hidden = true; if (this.save.night) this.put(); }
   // What the game has put into world w; made when it is first needed.
   thing(w) {
     if (!w?.ready || (!this.save.night && w.name !== 'field' && w !== this.blank)) return null; let t = this.live.get(w); if (t || !things.ready()) return t; const make = w === this.root ? hall : w === this.blank ? w.play : puzzles[w.name]; if (!make) return null;
-    t = Object.assign({ w, spots: [] }, make(this, w)); this.live.set(w, t); if (w === this.S.world) t.enter?.(); return t;
+    t = make(this, w); t.w = w; t.time = 0; t.spots ??= []; this.live.set(w, t); if (w === this.S.world) t.enter?.(); return t;
   }
   walk(w, x, z, plain) {
     if (scene.shut && w === this.root) for (const c of w.kids) { const a = inward(c.pose, [S.x, 0, S.z]), b = inward(c.pose, [x, 0, z]); if (a[2] < 2.95 && b[2] >= 2.95 && Math.abs(b[0]) < c.D.hung.HW + .2) { if (!this.told) { this.told = 1; this.say(SAID.shutPicture); } return [S.x, S.z]; } }
@@ -107,13 +109,17 @@ export class Game {
   // ---------- the touches of paint ----------
   offer(id, w, at) { if (this.has(id) || this.offers.some((o) => o.id === id)) return; this.offers.push({ id, w, at, t: 0 }); this.chime(3); }
   take(o) {
-    this.offers = this.offers.filter((v) => v !== o); if (o.got) return o.got(); if (this.has(o.id)) return; this.save.has.push(o.id); this.put(); this.chime(5); this.say(TOUCHES[o.id].got, 8000); this.news();
+    this.offers = this.offers.filter((v) => v !== o); if (o.got) return o.got(); if (this.has(o.id)) return; this.save.has.push(o.id); if (o.id === 'sound') this.save.box = 'open'; this.put(); this.chime(5); this.say(TOUCHES[o.id].got, 8000); this.news();
   }
   draw(w, V, level) {
     if (!things.ready()) return; const t = level < 1 || w === this.root || w === this.blank ? this.thing(w) : this.live.get(w), mine = this.offers.filter((o) => o.w === w); if (!t?.draw && !mine.length) return;
     if (V.t <= .3) return; things.begin(w, V); t?.draw?.(V); for (const o of mine) this.float(o); things.end();
   }
   // A touch of paint waiting to be taken: a few strokes that turn about each other.
+  // Somewhere the visitor can walk to, about d metres before them, breast high.
+  ahead(d = 2.4) {
+    const { x, z, yaw, world: w } = S; for (const a of [0, .4, -.4, .8, -.8, 1.3, -1.3, 2, -2, 3]) { const p = [x + Math.sin(yaw + a) * d, z + Math.cos(yaw + a) * d], q = w.def.walk?.(...p, S, w) ?? p; if (Math.hypot(q[0] - p[0], q[1] - p[1]) < .3) return [q[0], w.height(...q) + 1.3, q[1]]; } return [x, S.y - .3, z];
+  }
   float(o) {
     const T = this.clock, r = random(o.id.length * 7 + o.id.charCodeAt(0)), rows = [], k = ease(0, 1.2, o.t), c = TOUCHES[o.id]?.colour ?? o.colour; for (let i = 0; i < 16; i++) { const a = i * 2.4 + T * (.5 + .3 * r()) * calm, h = (r() - .5) * .5, R = (.10 + .20 * r()) * (1 + 2 * (1 - k)), p = [o.at[0] + Math.cos(a) * R, o.at[1] + h * R * 2.4 + .05 * Math.sin(T * 1.3), o.at[2] + Math.sin(a) * R]; rows.push(things.row(p, [-Math.sin(a), h, Math.cos(a)], .30, .085, c[i % c.length], { seed: r(), laid: k })); }
     this.cloud ??= things.store([], 64); this.cloud.n = things.again(this.cloud, rows); things.daubs(this.cloud, {});

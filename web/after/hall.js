@@ -39,7 +39,7 @@ export function hall(g, w) {
   const seat = () => { const name = g.next()[0]; if (name === was) return; was = name; let v = name === 'nothing' ? blank : g.W.get(name); if (v) v = g.outer(v); kitty = v?.pose ? (() => { const [x, , z] = outward(v.pose, [name === 'nothing' ? -1.35 : 1.15, 0, 1.75]); return [x, 0, z, v.pose.yaw - .25]; })() : null; };
   return {
     spots, enter() { if (night && !g.save.seen.night) { g.save.seen.night = 1; g.put(); g.say(SAID.night, 7000); } was = null; },
-    leave() { for (const v of words) gl.deleteTexture(v.t); if (cover) gl.deleteTexture(cover.t); if (gloss) gl.deleteTexture(gloss); },
+    free() { for (const v of words) gl.deleteTexture(v.t); if (cover) gl.deleteTexture(cover.t); if (gloss) gl.deleteTexture(gloss); },
     step(dt, me) {
       if (night) seat(); if (!me || !c || !night) return; const d = Math.hypot(me.x - c[0], me.z - c[2]), at = d < 3 && g.looks(c) > .6 && !g.save.open && g.save.has.length > 0; if (at !== near) { near = at; tray(g, near); }
     },
@@ -62,4 +62,4 @@ export function lay(g, id) {
   const s = g.save; if (s.on.includes(id) || !g.has(id) || g.blank.sliding) return; s.on.push(id); g.put(); g.chime(1, 262 * 2 ** (s.on.length / 12)); const how = laid(s.on, ORDER); if (how === 'wrong') { const all = s.on; s.on = []; g.put(); g.blank.slide(all); g.tray.hidden = true; setTimeout(() => { g.say(SAID.slides, 6000); g.thud(); }, 600); setTimeout(() => tray(g, g.S.world === g.root), 2600); return; }
   g.blank.paint(); if (how === 'right') { g.say(SAID.grey, 9000); g.chime(4, 220); } tray(g, true);
 }
-export function fire(g) { const s = g.save; if (s.open || s.red !== 'mine' || laid(s.on, ORDER) !== 'right') return; s.red = 'on'; s.open = true; g.put(); g.tray.hidden = true; g.blank.paint(); g.say(SAID.gun, 8000); g.thud(); setTimeout(() => g.chime(5, 330), 400); g.news(); g.live.delete(g.root); }
+export function fire(g) { const s = g.save; if (s.open || s.red !== 'mine' || laid(s.on, ORDER) !== 'right') return; s.red = 'on'; s.open = true; g.put(); g.tray.hidden = true; g.blank.paint(); g.say(SAID.gun, 8000); g.thud(); setTimeout(() => g.chime(5, 330), 400); g.news(); g.drop(g.root); }

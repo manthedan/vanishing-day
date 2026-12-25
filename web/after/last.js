@@ -10,6 +10,7 @@ import { NOTHING, ORDER, SAID, TOUCHES } from './words.js';
 import { dab, sign, red, letter } from './signs.js';
 import { Still } from './logic.js';
 
+const NAME = { a: -2.62, b: 3.02, k: .0075 };                              // the name on the first wall in there: where it begins, how high, metres to a unit of its outlines
 const FRAME = { H: 968, HOR: 442, HW: 1.9 }, W = 640;
 // How each of them paints. L, W: a stroke's length and width in metres; way(p): which way it runs on the wall or the floor, as an angle; wild: how much it strays; hue(c, r): what becomes of the colour; dots: round ones.
 const near = (c, r, k) => c.map((v) => v * (1 + (r() - .5) * k)), push = (c, d, k) => c.map((v, i) => mix(v, d[i], k)), lively = (c, k) => { const m = (c[0] + c[1] + c[2]) / 3; return c.map((v) => m + (v - m) * k); };
@@ -83,7 +84,7 @@ export class Last extends World {
   async strokes() {
     const { root } = this.g, { list, Z0, rows } = root.plan, hung = root.hung, own = (p) => this.own(...p), r = random(1903), px = this.copies(), strokes = [], dots = [], n = hung.length;
     // The name on the first wall, with its gap: which places on the wall are ink.
-    const NW = 700, NH = 90, ink = T.picture(NW, NH, (x) => { x.translate(0, 74); x.fill(new Path2D(va.d)); x.fill(new Path2D(nishing.d)); }).getContext('2d').getImageData(0, 0, NW, NH).data, inked = (a, b) => { const i = (a + 2.15) / .006 | 0, j = 74 - (b - 2.98) / .006 | 0; return i >= 0 && i < NW && j >= 0 && j < NH && ink[(j * NW + i) * 4 + 3] > 120; };
+    const NW = 700, NH = 90, ink = T.picture(NW, NH, (x) => { x.translate(0, 74); x.fill(new Path2D(va.d)); x.fill(new Path2D(nishing.d)); }).getContext('2d').getImageData(0, 0, NW, NH).data, inked = (a, b) => { const i = (a - NAME.a) / NAME.k | 0, j = 74 - (b - NAME.b) / NAME.k | 0; return i >= 0 && i < NW && j >= 0 && j < NH && ink[(j * NW + i) * 4 + 3] > 120; };
     const lay = (p, nn, tang, up, hand, base, a, b, k = 1) => {
       const ang = hand.way(a, b) + (r() - .5) * 2 * hand.wild, c = Math.cos(ang), s = Math.sin(ang), dir = tang.map((v, i) => v * c + up[i] * s), col = hand.hue(base, r).map((v) => clamp(v, 0, 255)), L = hand.L * k * (.7 + .6 * r()), off = .012 * r(), q = own(p.map((v, i) => v + nn[i] * off)), turn = (v) => [v[2], v[1], -v[0]];
       (hand.dots ? dots : strokes).push(T.row(q, turn(dir), L, hand.W * k * (.75 + .5 * r()), col, { n: turn(nn), seed: r() }));
@@ -97,7 +98,7 @@ export class Last extends World {
         if (d && Math.abs(a) < d.HW + .15 && b > d.YB - .15 && b < d.YT + .15) { if (Math.abs(a) < d.HW && b > d.YB && b < d.YT) continue; lay(P(a, b), nn, tang, [0, 1, 0], { ...h, L: .3, W: .10, way: () => (Math.abs(a) > d.HW ? 1.57 : 0), wild: .05, hue: (c) => near(c, r, .3) }, [140, 98, 52], a, b); continue; }
         if (i === 0 && inked(a, b)) continue; lay(P(a, b), nn, tang, [0, 1, 0], h, base, a, b);
       }
-      if (i === 0) for (let j = 0; j < 5200; j++) { const a = -2.15 + 4.2 * r(), b = 2.9 + .62 * r(); if (inked(a, b)) lay(P(a, b), [nn[0], nn[1], nn[2]], tang, [0, 1, 0], { L: .07, W: .034, way: () => 1.3, wild: .6, hue: (c) => near(c, r, .5) }, [40, 36, 44], a, b); }
+      if (i === 0) for (let j = 0; j < 9000; j++) { const a = NAME.a + 5.25 * r(), b = NAME.b - .10 + .72 * r(); if (inked(a, b)) lay(P(a, b), nn.map((v) => v * 1.5), tang, [0, 1, 0], { L: .075, W: .036, way: () => 1.3, wild: .6, hue: (c) => near(c, r, .5) }, [40, 36, 44], a, b); }
       if (!pic) return; const fine = Math.min(phone ? 1600 : 4200, 4 * d.HW * (d.YT - d.YB) * 5 / (h0.L * h0.W * .16)), left = w.name.charCodeAt(1) % 2; for (let j = 0; j < fine; j++) {      // the picture on it, not quite finished: towards one corner the canvas is still bare
         const s = r(), t = r(); if ((left ? s : 1 - s) + t * 1.2 > 1.78 + .24 * (r() - .5)) continue; const o = ((t * 127 | 0) * 128 + (s * 127 | 0)) * 4; lay(P((s * 2 - 1) * d.HW, mix(d.YT, d.YB, t)), nn, tang, [0, 1, 0], { ...h0, hue: (c, r) => near(c, r, .14) }, [pic[o], pic[o + 1], pic[o + 2]], s * 4, t * 3, .40);
       }
@@ -135,19 +136,20 @@ export class Last extends World {
   floor(x, z, S) {
     const { Z0, benches } = this.g.root.plan, a = this.own(X, 0, Z0)[0] + .35, b = this.own(X, 0, Z1)[0] - .35, z0 = this.D.ZC, far = z0 + 2 * X - .35, m = .25; x = clamp(x, a, b); z = Math.min(z, far); if (z < z0 + .35 && z > z0 - .2 && Math.abs(x) > this.D.HW - .2) z = Math.max(z, z0 + .35);
     for (const [bx, bz] of benches) { const [cx, , cz] = this.own(bx, 0, bz), dx = x - cx, dz = z - cz, px = 1.4 - Math.abs(dx), pz = .55 - Math.abs(dz); if (px > 0 && pz > 0) { if (px < pz) x += Math.sign(dx || 1) * px; else z += Math.sign(dz || 1) * pz; } }
-    for (const p of this.g.save.ends.includes('theirs') ? [] : this.spots()) { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), R = .30 + m; if (d < R) { x = p.x + dx / (d || 1) * R; z = p.z + dz / (d || 1) * R; } } return [x, z];
+    for (const p of this.g.save.letter === 'theirs' ? [] : this.spots()) { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), R = .30 + m; if (d < R) { x = p.x + dx / (d || 1) * R; z = p.z + dz / (d || 1) * R; } } return [x, z];
   }
+  // When they have gone home it is evening in there.
   draw(V) {
-    const { B } = this; if (!B.shell) return; T.begin(this, V, [1.03, 1, .95]); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.depthFunc(gl.LEQUAL); T.solids(B.shell); T.solids(B.wood); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); T.daubs(B.strokes); T.daubs(B.dots, { round: 1 }); if (!this.g.save.ends.includes('theirs')) T.daubs(B.people); T.end();
+    const { B } = this; if (!B.shell) return; const out = this.g.save.letter === 'theirs'; T.begin(this, V, out ? [.62, .62, .82] : [1.03, 1, .95]); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.depthFunc(gl.LEQUAL); T.solids(B.shell); T.solids(B.wood); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); T.daubs(B.strokes); T.daubs(B.dots, { round: 1 }); if (!out) T.daubs(B.people); T.end();
   }
   step(dt) { this.time += dt; }
   reset() {}
 
   // ---------- what happens in there ----------
   play = (g) => {
-    const seats = this.spots(), gone = () => g.save.ends.includes('theirs'), perches = this.g.root.hung.map((w, i) => { if (!w || w === this || !i) return null; const p = this.g.root.plan.list[i], [x, y, z] = outward(p, [-.55 * w.D.hung.HW, w.D.hung.YT + .38, 3.15]), q = this.own(x, y, z); q.yaw = p.yaw + Math.PI / 2; return q; }).filter(Boolean), still = new Still(), gap = this.own(-1.226, 3.51, Z1 - .01), spots = [], bird = { at: null, from: null, to: null, t: 1, near: 0 }; let last = -1, crowd = 0;
+    const seats = this.spots(), gone = () => g.save.letter === 'theirs', perches = this.g.root.hung.map((w, i) => { if (!w || w === this || !i) return null; const p = this.g.root.plan.list[i], [x, y, z] = outward(p, [-.55 * w.D.hung.HW, w.D.hung.YT + .38, 3.15]), q = this.own(x, y, z); q.yaw = p.yaw + Math.PI / 2; return q; }).filter(Boolean), still = new Still(), gap = this.own(NAME.a + NAME.k * 144, NAME.b + NAME.k * 26, Z1 - .03), spots = [], bird = { at: null, from: null, to: null, t: 1, near: 0 }; let last = -1, crowd = 0;
     // The first wall is met looking the other way in here: its right is this world's -z... own() turns the hall by a quarter.
-    spots.push({ at: gap, r: .45, reach: 7, when: () => !gone(), hit() { if (g.save.letter === 'mine') g.end('theirs'); else g.say(SAID.nogap); } });
+    spots.push({ at: gap, r: .45, reach: 7, hit() { if (g.save.letter === 'mine') g.end('theirs'); else if (gone()) g.undo(SAID.glove); else g.say(SAID.nogap); } });
     for (const s of seats) spots.push({ at: [s.x, s.on + s.tall * .75, s.z], r: .45, reach: 2.6, when: () => !gone(), hit() { crowd = (crowd + 1) % SAID.painter.length; g.say(s.name === 'harbour' ? SAID.painter[1] : SAID.painter[[0, 2, 3, 4][crowd % 4]]); } });
     const far = (p, me) => Math.hypot(p[0] - me.x, p[2] - me.z), fly = (to, time) => { bird.from = bird.at; bird.to = to; bird.t = 0; bird.time = time; }, pick = (me) => { const list = perches.map((p, i) => [i, far(p, me)]).filter(([i, d]) => i !== last && d > 6).sort((a, b) => a[1] - b[1]); return list[0]?.[0] ?? 0; };
     return {
@@ -159,7 +161,7 @@ export class Last extends World {
         if (d < 4.2 && see > .5) { last = pick(me); bird.lift = 1; fly(perches[last], clamp(d / 5, 1, 2.6)); g.say(SAID.perch); g.sound.note(200, .2, .05, 0, 'triangle'); return; }
         if (still.t > 2.2 && see < .1 && d < 22) { bird.near = 1; bird.lift = .6; const a = Math.atan2(bird.at[0] - me.x, bird.at[2] - me.z); fly([me.x + Math.sin(a) * 3.6, .22, me.z + Math.cos(a) * 3.6], clamp(d / 6, .8, 2.4)); g.sound.note(1000, .06, .02, .8, 'triangle'); }
       },
-      draw: () => { if (!bird.at || g.save.letter !== 'bird' || gone()) return; const air = bird.t < 1, flap = air ? .9 * Math.sin(this.time * 17) : .10, yaw = air ? Math.atan2(bird.to[0] - bird.from[0], bird.to[2] - bird.from[2]) : bird.yaw ?? g.S.yaw; T.paper(this.crow, air ? [.22, 0, 0] : [.17, 0, 0], air ? [0, .05, .22] : [0, .21, 0], { fold: flap, pose: [...bird.at.slice(0, 3), yaw], lit: 0 }); },
+      draw: () => { if (gone()) T.paper(this.crow, [0, 0, -.243], [0, .243, 0], { pose: [gap[0], gap[1] + .015, gap[2], 0], lit: 0 }); if (!bird.at || g.save.letter !== 'bird' || gone()) return; const air = bird.t < 1, flap = air ? .9 * Math.sin(this.time * 17) : .10, yaw = air ? Math.atan2(bird.to[0] - bird.from[0], bird.to[2] - bird.from[2]) : bird.yaw ?? g.S.yaw; T.paper(this.crow, air ? [.22, 0, 0] : [.17, 0, 0], air ? [0, .05, .22] : [0, .21, 0], { fold: flap, pose: [...bird.at.slice(0, 3), yaw], lit: 0 }); },
       get bird() { return bird; },
     };
   };

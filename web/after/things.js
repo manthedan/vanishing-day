@@ -72,6 +72,7 @@ export function solids(b, o = {}) { use(P.solid, tinted(o)); triangles(b); }
 export const row = (p, dir, L, W, rgb, { n = [0, 0, 0], seed = Math.random(), laid = 1 } = {}) => [...p, seed, ...dir, L, ...n, W, ...rgb.map((v) => v / 255), laid];
 export const store = (rows, room = 0) => { const d = new Float32Array(room ? room * 16 : rows.flat()); if (room) d.set(rows.flat()); return Object.assign(buffer(d, [4, 4, 4, 4], true, room ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW), { data: d }); };
 export const again = (b, rows) => { const d = rows.flat(); refill(b, new Float32Array(d)); return d.length / 16; };
+export const drop = (b) => { if (b) { gl.deleteBuffer(b.b); gl.deleteVertexArray(b.a); } };
 // boxes: [x0, y0, z0, x1, y1, z1, [r, g, b]]
 export function boxes(list) { const { v, box } = mesh(); for (const [i, b] of list.entries()) box(...b.slice(0, 6), i); const out = []; for (let i = 0; i < v.length; i += 9) out.push(...v.slice(i, i + 6), ...list[v[i + 6]][6].map((c) => c / 255)); return buffer(new Float32Array(out), [3, 3, 3], false); }
 // A picture drawn by hand: paint(x, w, h) gets a 2D context.

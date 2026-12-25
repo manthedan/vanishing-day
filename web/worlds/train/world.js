@@ -126,9 +126,9 @@ export default {
     if (s.first) { const nose = HOME + s.dz, off = me ? Math.hypot(me.x, me.z) / Math.max(nose, 1) : 0; s.paint = Math.min(ease(9, 19, me ? nose - me.z : 30), 1 - ease(.3, .62, off - .12)); if (!me && s.phase === 'home') s.paint = 1; } else s.paint = 0;
     wx.step(dt * calm);
     // ---- gold and white, and a trembling underfoot
-    const nose = HOME + s.dz, run = s.phase === 'run'; let hit = 0, tremble = 0; if (me && run) { const lat = Math.abs(me.x - TX * me.z - MID), along = me.z - nose; hit = Math.min(1, 1.35 * Math.exp(-(((along - 6) / 9) ** 2)) * (1 - ease(6, 24, lat))); tremble = (1 - ease(6, 26, lat)) * ease(-30, -2, along) * (1 - ease(LENGTH - 5, LENGTH + 25, along)); }
+    const nose = HOME + s.dz, run = s.phase === 'run', rush = Math.min(1, s.v / 3); let hit = 0, tremble = 0; if (me && run) { const lat = Math.abs(me.x - TX * me.z - MID), along = me.z - nose; hit = Math.min(1, 1.35 * Math.exp(-(((along - 6) / 9) ** 2)) * (1 - ease(6, 24, lat))); tremble = rush * (1 - ease(6, 26, lat)) * ease(-30, -2, along) * (1 - ease(LENGTH - 5, LENGTH + 25, along)); }
     s.flash += (hit - s.flash) * (1 - Math.exp(-dt * (hit > s.flash ? 4 : .75))); shake = calm * tremble * .016 * (Math.sin(s.t * 31) + .7 * Math.sin(s.t * 47 + 1));
-    const loud = me && run ? Math.exp(-Math.abs(me.z - nose - 14) / 34) * (1 - ease(10, 70, Math.abs(me.x - MID))) : 0; sound.wind = .5 + 2.2 * loud; sound.leaves = 1.6 * loud; sound.rain = .85 * (1 - .92 * s.open); sound.water = me && me.y < -6 ? 1 : .4;
+    const loud = me && run ? rush * Math.exp(-Math.abs(me.z - nose - 14) / 34) * (1 - ease(10, 70, Math.abs(me.x - MID))) : 0; sound.wind = .5 + 2.2 * loud; sound.leaves = 1.6 * loud; sound.rain = .85 * (1 - .92 * s.open); sound.water = me && me.y < -6 ? 1 : .4;
     // ---- wait on the bank, after it has passed, and the storm opens
     const bank = me && me.y < -7.5 && me.z < 34.5 && me.x < 0, spot = me ? Math.hypot(me.x - VIEW[0], me.z - VIEW[1]) : 99; if (bank && (s.passed || (run && nose < me.z - 30))) s.waited = Math.min(10, s.waited + dt * (spot < 14 ? 1 : .35)); else if (!bank) s.waited = Math.max(0, s.waited - dt);
     const want = s.waited > 3 ? 1 : 0; s.open = clamp(s.open + dt * (want ? 1 / 15 : bank ? 0 : -1 / 12), 0, 1); s.sunset.sail = s.open > 0 ? s.sunset.sail + dt * s.open : 0;
