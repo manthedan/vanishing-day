@@ -24,7 +24,7 @@ It needs node, `agent-browser` and a graphics card, and nothing has to be runnin
 | `far` | nothing far away ends in a long straight step of colour | 4 | shower's water without its fade |
 | `behind` | what stands behind a thing keeps its own colour, and the thing isn't painted there a second time | 5, 7 | harbour's bank coloured from her dress; ejiri's tree left in the flat picture |
 | `close` | brush marks that face you stay small however near you come; what is only painted for further off keeps you off | 14, 15 | no limit on their length in shaders.js; stacks that let you up to .2 m |
-| `still` | turning the head by a hair makes nothing flicker, at ten stops of each walk as well, **on two cards** | 18, 19, 20 | jatte's `flat` taken out; the whole of a504da2 |
+| `still` | turning the head by a hair makes nothing flicker, at ten stops of each walk as well, **on two cards** | 18, 19, 20 | jatte's `flat` taken out; the whole of a1566e4 |
 | `ways` | every place you can reach can be left again, and no step is higher than a person can take | 8 | the jetty 1.1 m higher |
 | `tours` | no guided walk is faster than 3 m/s, snags, or ends elsewhere than at its last key, wherever you started it from | 8, 9 | keys too close in time (sun); the wrong world in a key (stacks); walking through the benches |
 | `lives` | built, freed, put back, visited, card lost and given back, in any order: then it draws the same as a fresh one | 10, 11 | worlds that don't notice that the card has gone |
