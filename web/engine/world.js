@@ -1,5 +1,5 @@
 // A painted world: loads its files, keeps its buffers, and draws itself for any camera.
-import { gl, UNIT, compile, texture, textureInSteps, buffer, refill, cards, triangles, file, numbers, strokes, unpack, Ahead, gate, json, pixelsInSteps, inOrder, dims, seenAt, clamp, mix, ease, random, breathe, caughtUp } from './gl.js';
+import { gl, UNIT, compile, texture, textureInSteps, buffer, refill, cards, triangles, file, numbers, strokes, unpack, Ahead, gate, json, code, pixelsInSteps, inOrder, dims, seenAt, clamp, mix, ease, random, breathe, caughtUp } from './gl.js';
 import * as sh from './shaders.js';
 import { Brush, looks, closest, tinted, members, overhead } from './brush.js';
 export const hand = matchMedia('(pointer: coarse)').matches || /[?&]hand\b/.test(location.search);            // phones and tablets: smaller pictures on the graphics card, fewer worlds at once
@@ -26,7 +26,7 @@ export class World {
   // def: what museum.js says of it; more() fetches the rest, the default export of worlds/<name>/world.js. See ENGINE.md. Or def is both together, and there is no more().
   constructor(name, def, more = null) { Object.assign(this, { name, def, more, D: dims(def.frame), base: `worlds/${name}/`, kids: [], parent: null, pose: null, loading: null, card: OFF, time: 0, B: {}, P: {}, tex: [], state: {} }); }
   // All of def is there once this has come: until then a world can hang, but it doesn't know its own ground nor the walk through it.
-  learn() { return this.learned ??= (async () => { if (this.more) this.def = { ...this.def, ...(await this.more()).default }; for (const c of this.kids) c.pose.y = this.height(...c.at); })(); }
+  learn() { return this.learned ??= (async () => { if (this.more) this.def = { ...this.def, ...(await code(`${this.base}world.js`, this.more())).default }; for (const c of this.kids) c.pose.y = this.height(...c.at); })(); }
   height(x, z) { return this.def.height?.(x, z) ?? 0; }
   // How high the visitor's eye is above the ground at (x, z): the painter's height at the frame, coming down to 1.6 further in.
   eye(x, z) { const { D, def } = this; return def.eye ? def.eye(x, z) : mix(D.EYE, 1.6, ease(0, 1, (z - D.ZC) / (D.ZC * 2.5))); }

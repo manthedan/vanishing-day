@@ -50,7 +50,7 @@ Varnishing Day was the last day before an exhibition opened. The painters came i
 python3 tools/serve.py          # then open http://127.0.0.1:8791
 ```
 
-To rebuild a world from its scan you need Python 3.11 or later with `requirements.txt`, and the scan itself: they are too large to keep here, and [CREDITS.md](CREDITS.md) says where each one is. `tools/fetch_scan.py` fetches them from Wikimedia Commons.
+To rebuild a world from its scan you need Python 3.11 or later with `requirements.txt`, on Linux or a Mac (on Windows, inside WSL; only Linux has been tried), and the scan itself: they are too large to keep here, and [CREDITS.md](CREDITS.md) says where each one is. `tools/fetch_scan.py` fetches them from Wikimedia Commons.
 
 | | |
 |---|---|

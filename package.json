@@ -5,6 +5,6 @@
   "type": "module",
   "scripts": {
     "start": "python3 tools/serve.py",
-    "deploy": "wrangler pages deploy --branch main"
+    "deploy": "npx wrangler pages deploy --branch main"
   }
 }

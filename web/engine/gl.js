@@ -103,17 +103,27 @@ export async function caughtUp() { const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_C
 // index.html has asked for the first picture already, before there was any code (window.early).
 const early = (url) => { const r = window.early?.[url]; if (r) delete window.early[url]; return r; };
 // A line can break off, or fall silent and never say so. To listen for every byte costs a phone its smoothness, so at first only whole files count: once none has come to its end for a minute, everything that is open is given up, and from then on every byte is listened for. Something always comes on a slow line, if not of this file then of another: when nothing at all has come for half a minute, it is dead.
+// But a line may be so slow that a big picture alone takes that minute (the biggest are near 4 MB). It shows in the smaller files, which come first: from the first that crawls (SLOW: bytes in a thousandth of a second) every byte is listened for too, and there it costs nothing.
+const lines = new Set(), SLOW = 170; let watch = 0, wary = false;
+const heard = () => { clearTimeout(watch); if (lines.size) watch = setTimeout(() => { wary = true; for (const l of lines) l.abort(); }, [...lines].every((l) => l.wary) ? 30000 : 60000); };
+async function follow(what, job) {
+  const line = Object.assign(new AbortController(), { wary }), silent = new Promise((_, no) => { line.signal.onabort = () => no(new Error(`${what}: nothing comes any more`)); }); silent.catch(() => {}); lines.add(line); heard();
+  try { return await job((coming) => Promise.race([coming, silent]), line); } finally { lines.delete(line); heard(); }
+}
 // What was given up or broke off is asked for once more; what the server hasn't got is not.
-const lines = new Set(); let watch = 0, wary = false; const heard = () => { clearTimeout(watch); if (lines.size) watch = setTimeout(() => { wary = true; for (const l of lines) l.abort(); }, wary ? 30000 : 60000); };
 async function got(url, how, again = true) {
-  const line = new AbortController(), { signal } = line, silent = new Promise((_, no) => { signal.onabort = () => no(new Error(`${url}: nothing comes any more`)); }); silent.catch(() => {}); lines.add(line); heard();
   try {
-    let r = await Promise.race([early(url) ?? fetch(url, { signal }), silent]); if (!r.ok) { again = false; throw new Error(`${url} (${r.status})`); }
-    if (wary) r = new Response(r.body.pipeThrough(new TransformStream({ transform(bytes, on) { heard(); on.enqueue(bytes); } })), r); return await Promise.race([r[how](), silent]);
-  } catch (e) { if (!again) throw e; } finally { lines.delete(line); heard(); }
+    return await follow(url, async (wait, line) => {
+      let r = await wait(early(url) ?? fetch(url, { signal: line.signal })); if (!r.ok) { again = false; throw new Error(`${url} (${r.status})`); }
+      if (line.wary ||= wary) r = new Response(r.body.pipeThrough(new TransformStream({ transform(bytes, on) { heard(); on.enqueue(bytes); } })), r);
+      const from = Date.now(), all = await wait(r[how]()), ms = Date.now() - from; if (ms > 3000 && (how === 'text' ? all.length : all.size) / ms < SLOW) wary = true; return all;
+    });
+  } catch (e) { if (!again) throw e; }
   await new Promise((r) => setTimeout(r, 1000)); return got(url, how, false);
 }
 export const file = (url) => got(url, 'blob');
+// The code of a world is brought by the browser itself, which would wait for it for ever. It can't be asked for again.
+export const code = (what, coming) => follow(what, (wait, line) => { line.wary = false; return wait(coming); });
 // Raw numbers ('x.bin') travel as text ('x.bin.json', packed by tools/pack_bins.py), because a hosted page may not serve raw files. Gives back the bytes of x.bin.
 export async function numbers(url) {
   const t = (await got(`${url}.json`, 'text')).trim().slice(1, -1), parts = [];

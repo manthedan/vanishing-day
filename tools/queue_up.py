@@ -7,6 +7,7 @@ PLACES, NEED_GB, PATIENCE = 5, 5., 540
 
 
 def free_gb():
+    if not os.path.exists("/proc/meminfo"): return float("inf")                    # only Linux says; elsewhere just the places are counted
     with open("/proc/meminfo") as f: return next(int(l.split()[1]) for l in f if l.startswith("MemAvailable"))/1048576
 
 

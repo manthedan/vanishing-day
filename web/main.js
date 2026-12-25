@@ -52,7 +52,9 @@ const keys = new Map(), sound = new Sound(); const thumbs = new Set(); let drag 
 const turn = (dx, dy, k) => { S.yaw += dx * k; S.pitch = clamp(S.pitch - dy * k, -1.2, 1.35); };
 // keys: which are down, by their place on the keyboard, and what each said it was when it went down. With Option held a key says something else when it comes up; and while Cmd is held a Mac doesn't tell us that a key came up at all, so then none counts as down.
 addEventListener('keydown', (e) => { if (e.metaKey) keys.clear(); if (e.ctrlKey || e.metaKey || e.altKey || $('plan').open) return; const k = e.key.toLowerCase(); if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) { if (k !== 'shift') { stopTour(); e.preventDefault(); } keys.set(e.code, k); } });
-addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); thumbs.clear(); feel(); });
+// Lets go of everything that is held down: when the page loses the keyboard, when the list opens and when a guided walk begins. Otherwise you would walk on under the list, or once the walk is over.
+const letGo = () => { keys.clear(); thumbs.clear(); fingers.clear(); feel(); };
+addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', letGo);
 canvas.addEventListener('pointerdown', (e) => {
   stopTour(); drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId);
   if (e.pointerType === 'mouse' && !document.pointerLockElement && canvas.requestPointerLock) { try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* dragging still works */ } }
@@ -61,16 +63,18 @@ canvas.addEventListener('pointermove', (e) => {
   if (document.pointerLockElement === canvas) turn(e.movementX, e.movementY, .0022);
   else if (drag && e.pointerId === drag.id) { turn(-(e.clientX - drag.x), -(e.clientY - drag.y), .0045); drag.x = e.clientX; drag.y = e.clientY; }
 });
-for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, () => { drag = null; });
+for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, (e) => { if (e.pointerId === drag?.id) drag = null; });
 document.addEventListener('pointerlockchange', () => document.body.classList.toggle('locked', document.pointerLockElement === canvas));
 // thumbs: which of the two round buttons are held down, forward and back; and 'fast' while the thumb on the first has slid up, which hurries as Shift does.
 // The place it is measured from comes along behind the thumb, so that the way back down is always short. Until somebody has hurried, the page says how.
-let from = 0, known = false; const feel = () => { const fast = thumbs.has('fast'); known ||= fast; $('thumb').classList.toggle('fast', fast); $('faster').hidden = known || !thumbs.has('hold'); };
-$('hold').addEventListener('pointerdown', (e) => { from = e.clientY; });
-$('hold').addEventListener('pointermove', (e) => { if (!thumbs.has('hold')) return; const up = from - e.clientY; if (up > 40) { thumbs.add('fast'); from = Math.min(from, e.clientY + 60); } else if (up < 24) thumbs.delete('fast'); feel(); });
+// fingers: which finger holds each of them. A second one on the same button changes nothing.
+const fingers = new Map(); let from = 0, known = false; const feel = () => { const fast = thumbs.has('fast'); known ||= fast; $('thumb').classList.toggle('fast', fast); $('faster').hidden = known || !thumbs.has('hold'); };
+$('hold').addEventListener('pointermove', (e) => { if (e.pointerId !== fingers.get('hold')) return; const up = from - e.clientY; if (up > 40) { thumbs.add('fast'); from = Math.min(from, e.clientY + 60); } else if (up < 24) thumbs.delete('fast'); feel(); });
 // Without a finger (a keyboard, a switch, a screen reader) there is only a click: that is a stride, and Enter held down walks on.
 for (const n of ['hold', 'step']) {
-  const b = $(n); let end = 0; const go = () => { stopTour(); thumbs.add(n); clearTimeout(end); }; const off = () => { thumbs.delete(n); if (n === 'hold') thumbs.delete('fast'); feel(); }; b.addEventListener('pointerdown', (e) => { go(); feel(); b.setPointerCapture(e.pointerId); }); for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, off);
+  const b = $(n); let end = 0; const go = () => { stopTour(); thumbs.add(n); clearTimeout(end); };
+  b.addEventListener('pointerdown', (e) => { if (fingers.has(n) && b.hasPointerCapture(fingers.get(n))) return; fingers.set(n, e.pointerId); if (n === 'hold') from = e.clientY; go(); feel(); b.setPointerCapture(e.pointerId); });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, (e) => { if (e.pointerId !== fingers.get(n)) return; fingers.delete(n); thumbs.delete(n); if (n === 'hold') thumbs.delete('fast'); feel(); });
   b.addEventListener('click', (e) => { if (!e.detail) { go(); end = setTimeout(() => thumbs.delete(n), 600); } }); b.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 const want = () => { const down = new Set(keys.values()), k = (...n) => n.some((x) => down.has(x)); return { z: k('w', 'arrowup') - k('s', 'arrowdown') + thumbs.has('hold') - thumbs.has('step'), x: k('d') - k('a'), turn: k('arrowright') - k('arrowleft'), fast: k('shift') || thumbs.has('fast') }; };
@@ -80,10 +84,10 @@ let blinking = false; function blink(then) { if (blinking) return; blinking = tr
 const before = (w, back = 4.1) => { stopTour(); const [p, x, z, yaw] = front(w, back); place(p, x, z, yaw, -.02); };
 const outer = (w) => { while (w.parent && w.parent !== root) w = w.parent; return w; };
 let last = hung[0];                                                    // the picture the visitor was with most recently
-$('walk').addEventListener('click', () => { if (S.tour) return stopTour(); if (S.world === root) askTour(facing() ?? last); else { const w = outer(S.world); blink(() => askTour(w, { lead: false })); } });
+$('walk').addEventListener('click', () => { if (S.tour) return stopTour(); if (S.world === root) askTour(facing() ?? last); else { const w = outer(S.world); blink(() => { if (!$('plan').open) askTour(w, { lead: false }); }); } });
 $('back').addEventListener('click', () => { const w = outer(S.world); if (w === root) return; blink(() => { stopTour(); for (const v of W.values()) v.reset(); before(w); }); });
 $('sound').addEventListener('click', async () => { try { const x = await sound.toggle(); $('sound').textContent = x ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', x); listen(); } catch { $('sound').textContent = 'Sound unavailable'; } });
-$('list').addEventListener('click', () => { stopTour(); $('plan').showModal(); });
+$('list').addEventListener('click', () => { stopTour(); letGo(); $('plan').showModal(); });
 $('plan').addEventListener('click', (e) => { if (e.target === $('plan')) $('plan').close(); });
 for (const w of W.values()) {
   const b = document.createElement('button'), i = document.createElement('img'), t = document.createElement('span'), a = document.createElement('small'); b.type = 'button'; i.src = w.base + 'flat.jpg'; i.alt = ''; i.loading = 'lazy'; t.textContent = w.def.about.title; a.textContent = w.parent === root ? w.def.about.who : `${w.def.about.who}. Inside ${w.parent.def.about.title}`; b.append(i, t, a); $('pictures').append(b); buttons.set(w, b);
@@ -93,7 +97,7 @@ $('list').hidden = W.size < 2;
 for (const { def: { about } } of W.values()) if (about.credit) { const p = document.createElement('p'), t = document.createElement('i'); t.textContent = about.title; p.append(t, ' ', about.credit); $('credits').append(p); }
 
 on.cross = (w) => { document.body.classList.toggle('away', w !== root); };
-on.tour = (t) => { document.body.classList.toggle('touring', !!t); $('walk').textContent = t ? 'Stop' : 'Walk me in'; };
+on.tour = (t) => { if (t) letGo(); document.body.classList.toggle('touring', !!t); $('walk').textContent = t ? 'Stop' : 'Walk me in'; };
 function caption() { const w = S.world === root ? facing() : S.world; if (w) last = outer(w); const a = w?.def.about, text = a ? `${a.title}, ${a.who}` : ''; if ($('where').textContent !== text) $('where').textContent = text; }
 
 // ---------- the loop ----------

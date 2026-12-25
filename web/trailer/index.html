@@ -23,24 +23,29 @@
 <style>
 * { box-sizing: border-box; }
 body { min-height: 100vh; min-height: 100dvh; margin: 0; padding: 20px 16px; display: grid; place-content: center; justify-items: center; text-align: center; background: linear-gradient(#cfcac0 82%, #a99c86 82%); color: #2a261f; font: 17px/1.5 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
-video { display: block; width: min(1280px, calc(100vw - 32px), calc((100vh - 220px) * 16 / 9)); height: auto; min-width: min(340px, calc(100vw - 32px)); aspect-ratio: 16 / 9; background: #1b2f6b; border: clamp(7px, 1.2vw, 16px) solid #54391f; box-shadow: 0 10px 26px rgba(42, 38, 31, .4); box-sizing: content-box; margin: 0 calc(-1 * clamp(7px, 1.2vw, 16px)); }
-video:focus-visible, a:focus-visible { outline: 3px solid #16203c; outline-offset: 2px; }
-p { margin: 14px 0 0; font-size: 15px; } #say:empty { display: none; } .in { display: inline-block; margin: 18px 0 0; padding: 10px 18px; color: #16203c; background: #f0d43a; border-radius: 3px; font-weight: 600; text-decoration: none; } .in:hover { background: #ffe75e; } p a { color: inherit; }
+video { display: block; width: min(1280px, calc(100vw - 32px), calc((100vh - 270px) * 16 / 9)); height: auto; min-width: min(340px, calc(100vw - 32px)); aspect-ratio: 16 / 9; background: #1b2f6b; border: clamp(7px, 1.2vw, 16px) solid #54391f; box-shadow: 0 10px 26px rgba(42, 38, 31, .4); box-sizing: content-box; margin: 0 calc(-1 * clamp(7px, 1.2vw, 16px)); }
+video:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid #16203c; outline-offset: 2px; }
+p { max-width: 42em; margin: 14px 0 0; font-size: 15px; } p:has(#say:empty) { display: none; } details { max-width: 42em; margin: 10px 0 0; font-size: 15px; } summary { cursor: pointer; } details p { margin-top: 6px; } .in { display: inline-block; margin: 18px 0 0; padding: 10px 18px; color: #16203c; background: #f0d43a; border-radius: 3px; font-weight: 600; text-decoration: none; } .in:hover { background: #ffe75e; } p a { color: inherit; }
 </style>
 </head>
 <body>
-<video controls playsinline preload="metadata" poster="poster.jpg" width="1280" height="720" aria-label="The trailer of Vanishing Day, one minute long, with music">
-<a href="trailer.mp4">The trailer, as a file</a></video>
+<video controls playsinline preload="metadata" poster="poster.jpg" width="1280" height="720" aria-label="The trailer of Vanishing Day, one minute long, with music" aria-describedby="shows"></video>
 <a class="in" href="/">Walk in</a>
-<p id="say" role="status"></p>
+<p><span id="say" role="status"></span> <span id="far" aria-hidden="true"></span></p>
+<p>Doesn’t it play? Here it is <a href="trailer.mp4">as a file</a> (25 MB).</p>
 <p>Music: Maurice Ravel, <cite>String Quartet in F</cite>, second movement (1903), played by <a href="https://commons.wikimedia.org/wiki/File:Ravel_-_String_Quartet,_mvt_2_-_US_Army_Band.ogg">The United States Army Band</a>.</p>
+<details><summary>What the film shows</summary><p id="shows">Nobody speaks. You walk up to a painting, over its frame and into the wheatfield it shows; then through haystacks, a harbour, a park, a windy road and a train in the rain, a snowy night, a downpour, fireworks and a jungle; and at last through one frame after another, back to the wheatfield.</p></details>
 <script type="module">
 // Safari only plays a film that it can ask for in pieces, and this host sends files whole. So Safari gets it whole, and so does any browser that gives up on the first try.
-const film = document.querySelector('video'), say = document.getElementById('say'), url = 'trailer.mp4', apple = /^((?!chrome|chromium|crios|android|firefox).)*safari/i.test(navigator.userAgent) || /iPhone|iPad|iPod/.test(navigator.userAgent); let whole = false;
+const film = document.querySelector('video'), say = document.getElementById('say'), far = document.getElementById('far'), url = 'trailer.mp4', apple = /^((?!chrome|chromium|crios|android|firefox).)*safari/i.test(navigator.userAgent) || /iPhone|iPad|iPod/.test(navigator.userAgent); let whole = false;
 async function fetchWhole() {
-  if (whole) return; whole = true; say.textContent = 'The film is on its way…';
-  try { const r = await fetch(url); if (!r.ok) throw new Error(r.status); film.src = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'video/mp4' })); say.textContent = ''; }
-  catch { whole = false; say.innerHTML = 'The film did not arrive. <a href="">Try again</a>'; }
+  if (whole) return; whole = true; say.textContent = 'The film is on its way…'; const line = new AbortController(), parts = []; let come = 0, quiet = 0;
+  const heard = () => { clearTimeout(quiet); quiet = setTimeout(() => line.abort(), 30000); };      // a line can fall silent and never say so
+  try {
+    heard(); const r = await fetch(url, { signal: line.signal }); if (!r.ok) throw new Error(r.status); const size = +r.headers.get('content-length'), from = r.body.getReader();
+    for (let p; !(p = await from.read()).done;) { heard(); parts.push(p.value); come += p.value.length; if (size) far.textContent = `${Math.min(99, come / size * 100 | 0)}%`; }
+    film.src = URL.createObjectURL(new Blob(parts, { type: 'video/mp4' })); say.textContent = '';
+  } catch { whole = false; say.innerHTML = 'The film did not arrive. <a href="">Try again</a>'; } finally { clearTimeout(quiet); far.textContent = ''; }
 }
 film.addEventListener('error', () => { if (!whole) fetchWhole(); else say.textContent = 'This browser cannot play the film.'; });
 if (apple) fetchWhole(); else film.src = url;
